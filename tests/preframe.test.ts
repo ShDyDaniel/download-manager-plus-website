@@ -343,3 +343,20 @@ test('a whole round: a project, a person, an invitation, a room, the allowance',
   assert.equal((await call({ op: 'picture-take' }, 'token-maya')).body.ok, false)
   assert.equal((await call({ op: 'nonsense' }, 'token-maya')).status, 404)
 })
+
+test('lets the picture store take pictures from whoever edits a tab, and give them to anyone in the project', async () => {
+  const { call } = caller()
+  await call({ op: 'me' }, 'token-roni')
+  await call({ op: 'project-create', id: P, name: 'הבית', type: 'feature' }, 'token-maya')
+  const asset = async (token: string) => (await call({ op: 'asset', projectId: P }, token)).body
+  assert.deepEqual(await asset('token-maya'), { ok: true, uid: 'maya1', write: true })
+  // Not in the project: nothing.
+  assert.equal((await call({ op: 'asset', projectId: P }, 'token-roni')).status, 403)
+  await call({ op: 'member-add', projectId: P, email: 'roni@example.com', role: 'viewer' }, 'token-maya')
+  assert.deepEqual(await asset('token-roni'), { ok: true, uid: 'roni1', write: false })
+  await call({ op: 'member-role', projectId: P, uid: 'roni1', role: 'viewer', overrides: { board: 'edit' } }, 'token-maya')
+  assert.equal((await asset('token-roni')).write, true)
+  await call({ op: 'member-remove', projectId: P, uid: 'roni1' }, 'token-maya')
+  assert.equal((await call({ op: 'asset', projectId: P }, 'token-roni')).status, 403)
+  assert.equal((await call({ op: 'asset', projectId: 'nope' }, 'token-maya')).status, 403)
+})

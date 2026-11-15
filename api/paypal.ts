@@ -2560,6 +2560,14 @@ async function pfHandle(body: Record<string, unknown>, token: string, ctx: PfCon
         if (access.role !== 'viewer') await pfTouchProject(store, access.projectId, access.projectUpdatedAt, now)
         return ok({ uid: who.uid, projectId: access.projectId, kind: access.kind, role: access.role, tabs: access.tabs })
       }
+      // The sync server's picture store (Preframe's images in the cloud), with the person's
+      // token: anyone in the project reads its pictures; whoever may edit any of its tabs adds.
+      case 'asset': {
+        const found = await pfProjectWithRole(store, str('projectId'), who.uid)
+        if (!found?.role || !found.tabs) return no(403, 'אין לך גישה לפרויקט הזה.')
+        const write = found.role === 'manager' || Object.values(found.tabs).some((level) => level === 'edit')
+        return ok({ uid: who.uid, write })
+      }
       // The AI-pictures Worker, with the person's token.
       case 'quota': {
         await pfTouchUser(store, who, now)
