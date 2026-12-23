@@ -7534,6 +7534,42 @@ async function handleSyncTelemetryInit(req: VercelRequest, res: VercelResponse) 
     .json({ ok: true, eventPut, fingerprintPuts, timelinePuts, skipped })
 }
 
+/* Results that are not faults: the user cancelled, the video is private, the
+ * internet is down. The app stopped sending them in 1.9.560; this drops them
+ * for the versions before it. Same list as the app's
+ * electron/lib/expectedOutcomes.ts — keep the two in step. */
+const EXPECTED_WHOLE =
+  /^(?:cancell?ed|aborted|בוטל\.?|ההעלאה בוטלה|empty|unknown log|none_running|no_timeline|not_installed)$/i
+
+const EXPECTED_PARTS: RegExp[] = [
+  /user has cancell?ed/i,
+  // Firestore keeps trying by itself and works from its local copy meanwhile.
+  /could not reach cloud firestore backend/i,
+  /the play\(\) request was interrupted/i,
+  // The video or the link itself.
+  /^(?:הסרטון (?:לא זמין|פרטי|פתוח לחברים בלבד|מוגבל גיל|הוסר|דורש התחברות)|זה לא קישור תקין|הקישור לא (?:נתמך|נמצא|נראה כמו קישור))/,
+  // The user's own network, disk or plan.
+  /^(?:אין חיבור לאינטרנט|אין מקום פנוי|אין מספיק מקום פנוי|אין הרשאת כתיבה)/,
+  /הגעת למגבלת הפרויקטים/,
+]
+
+/** Channels whose plain 'no' is an answer: a closed dialog, a window that
+ *  isn't open, a component that isn't installed yet. */
+const EXPECTED_ANSWERS = new Set([
+  'revisions:seekVideoWindow',
+  'revisions:pickVideo',
+  'audioOnnx:probe',
+  'sync:probeEditor',
+  'sync:seekEditor',
+])
+
+function isExpectedOutcome(message: string): boolean {
+  const m = /^\[([\w-]+:[\w-]+)\]\s*([\s\S]*)$/.exec(message)
+  const text = (m ? m[2] : message).trim()
+  if (m && EXPECTED_ANSWERS.has(m[1]) && /^(?:operation failed|none_running|no_timeline|not_installed)$/.test(text)) return true
+  return EXPECTED_WHOLE.test(text) || EXPECTED_PARTS.some((r) => r.test(text))
+}
+
 async function handleClientLogIngest(req: VercelRequest, res: VercelResponse) {
   const verified = await verifyOwnerAuth(req)
   if (!verified) return res.status(401).json({ ok: false, error: 'unauthorized' })
@@ -7575,6 +7611,7 @@ async function handleClientLogIngest(req: VercelRequest, res: VercelResponse) {
     const message = String(e.message || '').slice(0, 1000)
     const stack = String(e.stack || '').slice(0, 4000)
     if (!message && !stack) continue
+    if (isExpectedOutcome(message)) continue
     const fp = errorFingerprint(level, message)
     let g = groups.get(fp)
     if (!g) {
