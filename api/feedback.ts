@@ -95,6 +95,48 @@ function formatFeedbackHtml(p: {
   ].join('\n')
 }
 
+/** Cut formatted text without leaving a tag or an entity open: Telegram refuses
+ *  the whole message otherwise, and the picture is lost with it. */
+function cutHtml(html: string, max: number): string {
+  if (html.length <= max) return html
+  let cut = html.slice(0, max).replace(/<[^>]*$/, '').replace(/&[^;\s]{0,8}$/, '')
+  if (cut.lastIndexOf('<pre>') > cut.lastIndexOf('</pre>')) cut += '</pre>'
+  return cut
+}
+
+/** The app's log, as a file next to the report it belongs to. */
+async function sendLogToTelegram(
+  token: string,
+  chatId: string,
+  caption: string,
+  logText: string,
+): Promise<string | undefined> {
+  try {
+    const form = new FormData()
+    form.append('chat_id', chatId)
+    form.append('caption', caption)
+    form.append(
+      'document',
+      new Blob([logText], { type: 'text/plain;charset=utf-8' }),
+      'frameline-log.txt',
+    )
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
+      method: 'POST',
+      body: form,
+    })
+    const j = (await res.json().catch(() => null)) as {
+      ok?: boolean
+      description?: string
+      result?: { document?: { file_id?: string } }
+    } | null
+    if (!res.ok) console.warn('feedback log file failed:', j?.description)
+    return j?.result?.document?.file_id
+  } catch (err) {
+    console.warn('feedback log file failed:', err)
+    return undefined
+  }
+}
+
 function dataUrlToBuffer(
   dataUrl: string,
 ): { buffer: Buffer; mime: string } | null {
@@ -138,7 +180,7 @@ async function sendToTelegram(
     } else if (images.length === 1) {
       const trimmed =
         fullText.length > TELEGRAM_CAPTION_MAX
-          ? fullText.slice(0, TELEGRAM_CAPTION_MAX - 30) +
+          ? cutHtml(fullText, TELEGRAM_CAPTION_MAX - 60) +
             '\n…\n<i>(המשך בהודעה הבאה)</i>'
           : fullText
       const form = new FormData()
@@ -162,7 +204,7 @@ async function sendToTelegram(
       // item per Telegram's protocol; the rest stay caption-less.
       const trimmed =
         fullText.length > TELEGRAM_CAPTION_MAX
-          ? fullText.slice(0, TELEGRAM_CAPTION_MAX - 30) +
+          ? cutHtml(fullText, TELEGRAM_CAPTION_MAX - 60) +
             '\n…\n<i>(המשך בהודעה הבאה)</i>'
           : fullText
       const form = new FormData()
@@ -384,7 +426,9 @@ async function handleGetImage(
           ? 'image/gif'
           : ext === 'webp'
             ? 'image/webp'
-            : 'image/jpeg'
+            : ext === 'txt'
+              ? 'text/plain; charset=utf-8'
+              : 'image/jpeg'
     const buf = Buffer.from(await bin.arrayBuffer())
     res.setHeader('Content-Type', mime)
     // Short cache so the admin panel doesn't refetch every render
@@ -411,12 +455,16 @@ async function handlePostSubmit(
     appVersion?: string
     platform?: string | null
     imageDataUrls?: string[]
+    /** The tail of the app's logs (the in-app problem window). */
+    logText?: string
   }
   const idToken = (body.idToken || '').trim()
   const kind = body.kind === 'feature' ? 'feature' : 'bug'
   const message = (body.message || '').trim()
   const appVersion = (body.appVersion || '0.0.0').trim()
   const platform = (body.platform || '').toString().trim() || null
+  const logText =
+    typeof body.logText === 'string' ? body.logText.trim().slice(0, 300_000) : ''
 
   if (!idToken) {
     return res.status(401).json({ ok: false, error: 'אסימון אימות חסר' })
@@ -466,6 +514,7 @@ async function handlePostSubmit(
     // 2) Best-effort Telegram mirror. Caps at 10 images (Telegram
     //    media-group limit) and silently drops bad data URLs.
     let telegramFileIds: string[] | undefined
+    let telegramLogFileId: string | undefined
     let telegramError: string | undefined
 
     const token = process.env.TELEGRAM_BOT_TOKEN
@@ -494,16 +543,27 @@ async function handlePostSubmit(
         telegramError = tgResult.error
         console.warn('feedback Telegram mirror failed:', tgResult.error)
       }
+      if (logText) {
+        telegramLogFileId = await sendLogToTelegram(
+          token,
+          chatId,
+          `יומן התוכנה · ${name || email || uid.slice(0, 8)}`,
+          logText,
+        )
+      }
     }
 
     // 3) Persist the Telegram fileIds onto the doc (when we got
     //    any). Failure here is non-fatal — the feedback is already
     //    saved, the admin just won't see thumbnails inline.
-    if (telegramFileIds && telegramFileIds.length > 0) {
+    if (telegramFileIds?.length || telegramLogFileId) {
       await db
         .collection('feedback')
         .doc(id)
-        .update({ telegramFileIds })
+        .update({
+          ...(telegramFileIds?.length ? { telegramFileIds } : {}),
+          ...(telegramLogFileId ? { telegramLogFileId } : {}),
+        })
         .catch((err) =>
           console.warn('feedback: attaching fileIds failed', err),
         )

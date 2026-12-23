@@ -12,6 +12,7 @@ import {
   MessageSquare,
   Mail,
   Send,
+  FileText,
   X,
 } from 'lucide-react'
 import { adminApi, getAdminIdToken } from '../../lib/adminApi'
@@ -36,6 +37,8 @@ interface FeedbackDoc {
   createdAt?: string
   telegramFileId?: string
   telegramFileIds?: string[]
+  /** The app's log, sent with a report from the in-app problem window. */
+  telegramLogFileId?: string
   replies?: FeedbackReply[]
   lastRepliedAt?: string
 }
@@ -274,6 +277,30 @@ function FeedbackRow({
     }
   }
 
+  const [log, setLog] = useState<string | null>(null)
+  const [logBusy, setLogBusy] = useState(false)
+  const [logErr, setLogErr] = useState('')
+
+  async function toggleLog() {
+    if (log !== null) return setLog(null)
+    setLogBusy(true)
+    setLogErr('')
+    try {
+      const idToken = await getAdminIdToken()
+      if (!idToken) return onAuthExpired()
+      const r = await fetch(
+        `/api/feedback?fileId=${encodeURIComponent(it.telegramLogFileId || '')}`,
+        { headers: { Authorization: `Bearer ${idToken}` } },
+      )
+      if (!r.ok) throw new Error()
+      setLog(await r.text())
+    } catch {
+      setLogErr('טעינת היומן נכשלה. נסו שוב.')
+    } finally {
+      setLogBusy(false)
+    }
+  }
+
   const isBug = it.kind === 'bug'
   const isContact = it.kind === 'contact'
   const kindLabel = isContact ? 'פנייה' : isBug ? 'באג' : 'הצעה'
@@ -373,6 +400,35 @@ function FeedbackRow({
                   )}
                   הצג {fileIds.length} צילומי מסך
                 </button>
+              )}
+            </div>
+          )}
+
+          {it.telegramLogFileId && (
+            <div className="mt-2">
+              <button
+                type="button"
+                onClick={toggleLog}
+                disabled={logBusy}
+                className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-[11px] text-fg-muted hover:text-fg disabled:opacity-50"
+              >
+                {logBusy ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <FileText className="h-3 w-3" />
+                )}
+                {log === null ? 'הצגת יומן התוכנה' : 'הסתרת היומן'}
+              </button>
+              {logErr && (
+                <span className="ms-2 text-[11px] text-destructive">{logErr}</span>
+              )}
+              {log !== null && (
+                <pre
+                  dir="ltr"
+                  className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-background p-3 text-left text-[11px] leading-relaxed text-fg-muted"
+                >
+                  {log}
+                </pre>
               )}
             </div>
           )}
