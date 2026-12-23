@@ -249,6 +249,19 @@ function AppConfigCard({ onErr }: { onErr: (e: unknown) => void }) {
   const [ytMsg, setYtMsg] = useState('')
   const [ytErr, setYtErr] = useState('')
 
+  // The download engine users with an older app should fetch; '' = none.
+  const [engine, setEngine] = useState('')
+  const [engineLatest, setEngineLatest] = useState<string | null>(null)
+  const [engineBusy, setEngineBusy] = useState(false)
+  const [engineMsg, setEngineMsg] = useState('')
+  const [engineErr, setEngineErr] = useState('')
+
+  useEffect(() => {
+    adminApi<{ latest: string }>('admin-ytdlp-latest')
+      .then((r) => setEngineLatest(r.latest))
+      .catch(() => setEngineLatest(''))
+  }, [])
+
   useEffect(() => {
     void (async () => {
       try {
@@ -259,6 +272,7 @@ function AppConfigCard({ onErr }: { onErr: (e: unknown) => void }) {
           trialStorageGb?: number
           freeTranscriptionWeeklySec?: number
           ytExtractorArgs?: string[]
+          ytdlpApproved?: string
         }>('admin-get-app-config')
         setBeta(r.betaMode)
         setLogsPw(r.logsPassword || '')
@@ -269,6 +283,7 @@ function AppConfigCard({ onErr }: { onErr: (e: unknown) => void }) {
           setFreeTransMin(String(Math.round(r.freeTranscriptionWeeklySec / 60)))
         if (Array.isArray(r.ytExtractorArgs))
           setYtArgs(r.ytExtractorArgs.join(' '))
+        setEngine(r.ytdlpApproved || '')
       } catch (e) {
         onErr(e)
       } finally {
@@ -364,6 +379,28 @@ function AppConfigCard({ onErr }: { onErr: (e: unknown) => void }) {
       setYtErr(err.message || 'שמירה נכשלה')
     } finally {
       setYtBusy(false)
+    }
+  }
+
+  async function approveEngine(version: string) {
+    setEngineBusy(true)
+    setEngineMsg('')
+    setEngineErr('')
+    try {
+      await adminApi('admin-set-app-config', { ytdlpApproved: version })
+      setEngine(version)
+      setEngineMsg(
+        version
+          ? 'אושר ✓ — כל מחשב יוריד אותה ברקע'
+          : 'האישור בוטל ✓ — כל מחשב חוזר לרכיב שהגיע עם התוכנה',
+      )
+      setTimeout(() => setEngineMsg(''), 5000)
+    } catch (e) {
+      const err = e as Error & { code?: string }
+      if (err.code === 'auth') return onErr(err)
+      setEngineErr(err.message || 'שמירה נכשלה')
+    } finally {
+      setEngineBusy(false)
     }
   }
 
@@ -586,6 +623,65 @@ function AppConfigCard({ onErr }: { onErr: (e: unknown) => void }) {
           </Button>
         </div>
         {transMsg && <div className="text-xs text-success">{transMsg}</div>}
+      </div>
+
+      {/* The download engine: a newer yt-dlp for apps that weren't updated */}
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-4 text-right">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-red-500 to-red-600 shadow-md shadow-red-500/40">
+            <Youtube className="h-5 w-5 text-white" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-bold text-foreground">
+              רכיב ההורדה מיוטיוב
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              יוטיוב משתנה כל כמה שבועות, ואז צריך רכיב הורדה חדש. אחרי אישור
+              כאן, כל מחשב שהרכיב שלו ישן יותר מוריד את הגירסה ברקע, בלי לעדכן
+              את התוכנה. חל על גרסה 1.9.561 ומעלה.
+            </p>
+          </div>
+        </div>
+        <dl className="grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <dt className="text-muted-foreground">הגירסה האחרונה שיצאה</dt>
+            <dd className="mt-0.5 font-mono text-sm text-foreground">
+              {engineLatest === null ? '…' : engineLatest || 'לא ניתן לבדוק כרגע'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">הגירסה שאישרת</dt>
+            <dd className="mt-0.5 font-mono text-sm text-foreground">
+              {engine || 'אין'}
+            </dd>
+          </div>
+        </dl>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={() => void approveEngine(engineLatest || '')}
+            disabled={engineBusy || !engineLatest || engineLatest === engine}
+            size="sm"
+          >
+            {engineBusy ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <CheckCircle className="h-3.5 w-3.5" />
+            )}
+            {engineLatest && engineLatest === engine
+              ? 'הגירסה האחרונה מאושרת'
+              : 'אישור הגירסה האחרונה'}
+          </Button>
+          <Button
+            onClick={() => void approveEngine('')}
+            disabled={engineBusy || !engine}
+            size="sm"
+            variant="outline"
+          >
+            ביטול האישור
+          </Button>
+        </div>
+        {engineMsg && <div className="text-xs text-success">{engineMsg}</div>}
+        {engineErr && <div className="text-xs text-destructive">{engineErr}</div>}
       </div>
 
       {/* YouTube extraction override — the emergency valve */}

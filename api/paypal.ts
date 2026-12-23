@@ -2943,6 +2943,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return await handleAdminIssueUsagePull(req, res)
       case 'admin-get-app-config':
         return await handleAdminGetAppConfig(req, res)
+      case 'admin-ytdlp-latest':
+        return await handleAdminYtdlpLatest(req, res)
       case 'admin-set-app-config':
         return await handleAdminSetAppConfig(req, res)
       case 'admin-create-backup':
@@ -13079,6 +13081,44 @@ function sanitizeExtractorArgs(value: unknown): string[] | null {
   return out
 }
 
+/** yt-dlp's newest official release. The version is in the address its
+ *  "latest" page redirects to — GitHub's API would answer the same, but counts
+ *  requests per address and Vercel's are shared. '' when it can't be read. */
+async function latestYtdlpVersion(): Promise<string> {
+  try {
+    const r = await fetch('https://github.com/yt-dlp/yt-dlp/releases/latest', {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(6000),
+    })
+    const to = r.headers.get('location') || ''
+    return /\/tag\/(\d{4}\.\d{1,2}\.\d{1,2}(?:\.\d{1,6})?)$/.exec(to)?.[1] || ''
+  } catch {
+    return ''
+  }
+}
+
+/** Is this a real release with a signed checksum list? (The desktop checks the
+ *  signature itself; this only stops a typo from being approved.) */
+async function isYtdlpRelease(version: string): Promise<boolean> {
+  if (!/^\d{4}\.\d{1,2}\.\d{1,2}(?:\.\d{1,6})?$/.test(version)) return false
+  try {
+    const r = await fetch(
+      `https://github.com/yt-dlp/yt-dlp/releases/download/${version}/SHA2-512SUMS.sig`,
+      { method: 'HEAD', signal: AbortSignal.timeout(6000) },
+    )
+    return r.ok
+  } catch {
+    return false
+  }
+}
+
+async function handleAdminYtdlpLatest(req: VercelRequest, res: VercelResponse) {
+  if (!(await verifyAdmin2FA(req))) {
+    return res.status(403).json({ ok: false, error: 'forbidden' })
+  }
+  return res.status(200).json({ ok: true, latest: await latestYtdlpVersion() })
+}
+
 async function handleAdminGetAppConfig(
   req: VercelRequest,
   res: VercelResponse,
@@ -13104,6 +13144,7 @@ async function handleAdminGetAppConfig(
     clientLogsDisabled?: boolean
     freeTranscriptionWeeklySec?: number
     ytExtractorArgs?: unknown
+    ytdlpApproved?: unknown
   }
   // Sensitive fields (logs password + storage quotas) now live in the
   // admin-only adminConfig/global (clients can't read it). Prefer those;
@@ -13171,6 +13212,9 @@ async function handleAdminGetAppConfig(
     // Emergency valve for YouTube extraction (desktop 1.9.513+). Empty is the
     // normal, healthy state: yt-dlp's own defaults.
     ytExtractorArgs: sanitizeExtractorArgs(d.ytExtractorArgs) ?? [],
+    // The yt-dlp version computers with an older copy should fetch (desktop
+    // 1.9.561+). '' = each app uses the copy it was packed with.
+    ytdlpApproved: typeof d.ytdlpApproved === 'string' ? d.ytdlpApproved : '',
   })
 }
 
@@ -13198,6 +13242,7 @@ async function handleAdminSetAppConfig(
     clientLogsDisabled?: boolean
     freeTranscriptionWeeklySec?: number
     ytExtractorArgs?: unknown
+    ytdlpApproved?: unknown
     rtdbMonthlyCapMb?: number
     rtdbAutoBlock?: boolean
     rtdbBlocked?: boolean
@@ -13242,6 +13287,17 @@ async function handleAdminSetAppConfig(
       })
     }
     patch.ytExtractorArgs = clean
+  }
+  // Only a version number is ever pushed. The desktop fetches that release
+  // from yt-dlp itself and checks its signature before anything runs.
+  if (body.ytdlpApproved !== undefined) {
+    const v = String(body.ytdlpApproved || '').trim()
+    if (v && !(await isYtdlpRelease(v))) {
+      return res
+        .status(400)
+        .json({ ok: false, error: 'לא נמצאה גירסה רשמית כזאת של רכיב ההורדה' })
+    }
+    patch.ytdlpApproved = v
   }
   // Logs/DevTools password for the desktop Ctrl+Shift+1 shortcut —
   // admin-only (verified server-side via verify-logs-password).

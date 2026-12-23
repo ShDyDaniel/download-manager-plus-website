@@ -494,6 +494,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // ─── Transcription-history cloud expiry ───────────────────
     const historyExpiry = await runHistoryExpirySweep(db)
 
+    // ─── A new yt-dlp release waits for approval ──────────────
+    const ytdlp = await notifyNewYtdlp(db)
+
     // NOTE: Firestore backups used to run here too. They've moved
     // entirely to the dedicated Cloudflare backup worker
     // (dmplus-backup-cron → admin-run-auto-backup), so the two systems
@@ -514,6 +517,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       audit: auditResults,
       supportPurge,
       historyExpiry,
+      ytdlp,
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'שגיאה לא ידועה'
@@ -975,6 +979,49 @@ async function runDeliveryExpirySweep(
     return { ran: false, expired, filesDeleted, reason: 'sweep error' }
   }
   return { ran: true, expired, filesDeleted }
+}
+
+/** yt-dlp's newest official release. The version is in the address its
+ *  "latest" page redirects to — GitHub's API would answer the same, but counts
+ *  requests per address and Vercel's are shared. '' when it can't be read. */
+async function latestYtdlpVersion(): Promise<string> {
+  try {
+    const r = await fetch('https://github.com/yt-dlp/yt-dlp/releases/latest', {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(6000),
+    })
+    const to = r.headers.get('location') || ''
+    return /\/tag\/(\d{4}\.\d{1,2}\.\d{1,2}(?:\.\d{1,6})?)$/.exec(to)?.[1] || ''
+  } catch {
+    return ''
+  }
+}
+
+/** Tell the owner, once per version, that a newer download engine is out: it
+ *  reaches users only after it is approved in the admin panel. */
+async function notifyNewYtdlp(
+  db: ReturnType<typeof getFirestore>,
+): Promise<string> {
+  try {
+    const latest = await latestYtdlpVersion()
+    if (!latest) return 'unknown'
+    const seenRef = db.collection('adminConfig').doc('global')
+    const [cfg, seen] = await Promise.all([
+      db.collection('appConfig').doc('global').get(),
+      seenRef.get(),
+    ])
+    if (cfg.data()?.ytdlpApproved === latest) return 'approved'
+    if (seen.data()?.ytdlpNotified === latest) return 'already told'
+    await sendPurgeTelegramAlert(
+      `⬇️ יצאה גירסה חדשה של רכיב ההורדה מיוטיוב: ${latest}\n` +
+        'היא תגיע למשתמשים רק אחרי אישור: פאנל ניהול ← הגדרות ← רכיב ההורדה מיוטיוב.',
+    )
+    await seenRef.set({ ytdlpNotified: latest }, { merge: true })
+    return latest
+  } catch (e) {
+    console.error('[cron] ytdlp notice failed:', e)
+    return 'failed'
+  }
 }
 
 /** Best-effort owner alert in Telegram (same channel as the rest of the
