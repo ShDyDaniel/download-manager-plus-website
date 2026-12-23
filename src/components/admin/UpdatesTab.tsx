@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Loader2,
   AlertTriangle,
@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/Input'
 import { Switch } from '@/components/ui/Switch'
 import { Portal } from '@/components/ui/Portal'
 import { cn } from '@/lib/cn'
+import { NOTE_MARKS, parseNotes, setMark } from '@/lib/releaseNotes'
 
 interface ReleaseDoc {
   version: string
@@ -336,10 +337,16 @@ export default function UpdatesTab({
                 : 'שמור כטיוטה כדי להמשיך מאוחר יותר, או פרסם כדי שכל המשתמשים יקבלו את הגרסה הזאת.'}
             </p>
           </div>
-          <Button variant="ghost" size="sm" onClick={cancelEdit}>
-            <X className="h-4 w-4" />
-            ביטול
-          </Button>
+          <div className="flex shrink-0 gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setPreview(draft)}>
+              <Eye className="h-3.5 w-3.5" />
+              תצוגה מקדימה
+            </Button>
+            <Button variant="ghost" size="sm" onClick={cancelEdit}>
+              <X className="h-4 w-4" />
+              ביטול
+            </Button>
+          </div>
         </header>
 
         <Card className="space-y-4">
@@ -353,16 +360,7 @@ export default function UpdatesTab({
             />
           </label>
 
-          <label className="block space-y-1.5">
-            <span className="text-xs text-muted-foreground">תיאור / מה חדש</span>
-            <textarea
-              value={draft.notes}
-              onChange={(e) => patch('notes', e.target.value)}
-              rows={6}
-              placeholder={'• ...\n• ...'}
-              className="w-full rounded-lg border border-border bg-input/60 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </label>
+          <NotesField value={draft.notes} onChange={(v) => patch('notes', v)} />
 
           <div className="space-y-3">
             <div className="text-xs font-semibold text-foreground">
@@ -533,9 +531,7 @@ export default function UpdatesTab({
         </div>
 
         {release.notes ? (
-          <pre className="whitespace-pre-wrap rounded-xl border border-border bg-card p-3 text-xs leading-relaxed text-foreground/85">
-            {release.notes}
-          </pre>
+          <NotesList notes={release.notes} mandatory={release.mandatory} className="rounded-xl border border-border bg-card p-3" />
         ) : (
           <p className="text-xs italic text-muted-foreground">אין תיאור עדיין.</p>
         )}
@@ -584,9 +580,7 @@ export default function UpdatesTab({
           </div>
 
           {draftRelease.notes ? (
-            <pre className="whitespace-pre-wrap rounded-xl border border-border bg-card p-3 text-xs leading-relaxed text-foreground/85">
-              {draftRelease.notes}
-            </pre>
+            <NotesList notes={draftRelease.notes} mandatory={draftRelease.mandatory} className="rounded-xl border border-border bg-card p-3" />
           ) : (
             <p className="text-xs italic text-muted-foreground">
               עדיין לא הוזן תיאור לטיוטה.
@@ -836,6 +830,83 @@ function ExemptVersionsField({
   )
 }
 
+/** The text of "what's new", with a mark for each line. */
+function NotesField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const box = useRef<HTMLTextAreaElement>(null)
+  function mark(char: string) {
+    const el = box.current
+    if (!el) return
+    const r = setMark(value, el.selectionStart, el.selectionEnd, char)
+    onChange(r.notes)
+    requestAnimationFrame(() => {
+      el.focus()
+      el.setSelectionRange(r.from, r.to)
+    })
+  }
+  const btn =
+    'inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-foreground/85 transition-colors hover:bg-popover'
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor="release-notes" className="block text-xs text-muted-foreground">
+        תיאור / מה חדש
+      </label>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="סימון לשורה">
+        {NOTE_MARKS.map((m) => (
+          <button key={m.char} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => mark(m.char)} className={btn}>
+            {m.icon ? <m.icon className="h-3.5 w-3.5 text-accent" /> : <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
+            {m.label}
+          </button>
+        ))}
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => mark('')} className={btn}>
+          בלי סימון
+        </button>
+      </div>
+      <textarea
+        id="release-notes"
+        ref={box}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        rows={8}
+        placeholder={'• ...\n✨ ...'}
+        className="w-full rounded-lg border border-border bg-input/60 px-3 py-2 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+      <p className="text-[11px] text-muted-foreground">
+        עומדים על שורה ולוחצים על סימון. אפשר לסמן כמה שורות יחד, או לכתוב בתחילת השורה כל אימוג׳י אחר.
+      </p>
+    </div>
+  )
+}
+
+/** The notes with their marks, the way the app's update screen shows them. */
+function NotesList({ notes, mandatory, className }: { notes: string; mandatory?: boolean; className?: string }) {
+  const tint = mandatory ? 'text-destructive' : 'text-accent'
+  return (
+    <ul className={cn('space-y-2 text-right text-sm leading-relaxed', className)}>
+      {parseNotes(notes).map((l, i) => (
+        <li
+          key={i}
+          className={
+            l.heading ? 'pt-2 text-base font-bold text-foreground first:pt-0' : 'flex items-start gap-2.5 text-foreground/90'
+          }
+        >
+          {l.mark && (
+            <span className={cn('flex h-[1.625em] w-4 shrink-0 items-center justify-center', tint)}>
+              {'icon' in l.mark ? (
+                <l.mark.icon className="h-3.5 w-3.5" strokeWidth={2.5} />
+              ) : 'dot' in l.mark ? (
+                <span className="h-1.5 w-1.5 rounded-full bg-current" />
+              ) : (
+                l.mark.emoji
+              )}
+            </span>
+          )}
+          <span className="min-w-0">{l.text}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function PreviewModal({
   release,
   onClose,
@@ -882,9 +953,11 @@ function PreviewModal({
               </span>
             )}
             {release.notes && (
-              <pre className="mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border bg-background/40 p-3 text-right text-xs text-foreground">
-                {release.notes}
-              </pre>
+              <NotesList
+                notes={release.notes}
+                mandatory={release.mandatory}
+                className="mt-4 max-h-[40vh] overflow-y-auto border-t border-border pt-4"
+              />
             )}
             <div className="mt-4 flex flex-col gap-2">
               <div className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
