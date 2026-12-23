@@ -13,10 +13,24 @@ import {
   Mail,
   Send,
   FileText,
+  Download,
   X,
 } from 'lucide-react'
 import { adminApi, getAdminIdToken } from '../../lib/adminApi'
 import { Portal } from '@/components/ui/Portal'
+import { buildZip } from '../../lib/zip'
+import { collectFeedback, imageIds } from '../../lib/feedbackExport'
+
+/** A picture or a log that is kept in Telegram, through our server. */
+async function getFeedbackFile(fileId: string): Promise<Blob> {
+  const idToken = await getAdminIdToken()
+  if (!idToken) throw Object.assign(new Error('auth'), { code: 'auth' })
+  const r = await fetch(`/api/feedback?fileId=${encodeURIComponent(fileId)}`, {
+    headers: { Authorization: `Bearer ${idToken}` },
+  })
+  if (!r.ok) throw new Error(`file ${r.status}`)
+  return r.blob()
+}
 
 interface FeedbackReply {
   reply: string
@@ -39,6 +53,8 @@ interface FeedbackDoc {
   telegramFileIds?: string[]
   /** The app's log, sent with a report from the in-app problem window. */
   telegramLogFileId?: string
+  /** The same log, when Telegram did not take the file. */
+  logText?: string
   replies?: FeedbackReply[]
   lastRepliedAt?: string
 }
@@ -104,6 +120,33 @@ export default function FeedbackTab({
     }
   }
 
+  const [zipState, setZipState] = useState('')
+  const [zipNote, setZipNote] = useState('')
+
+  async function downloadAll() {
+    if (zipState || !items?.length) return
+    setZipNote('')
+    setZipState('מכין…')
+    try {
+      if (!(await getAdminIdToken())) return onAuthExpired()
+      const { entries, missing } = await collectFeedback(items, getFeedbackFile, (d, t) =>
+        setZipState(`${d} מתוך ${t}`),
+      )
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(buildZip(entries))
+      a.download = `frameline-inquiries-${new Date().toISOString().slice(0, 10)}.zip`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+      if (missing) setZipNote(missing === 1
+            ? 'הקובץ ירד, אבל צרופה אחת לא נטענה. היא רשומה בתוכו.'
+            : `הקובץ ירד, אבל ${missing} צרופות לא נטענו. הן רשומות בתוכו.`)
+    } catch {
+      setZipNote('הכנת הקובץ נכשלה. נסו שוב.')
+    } finally {
+      setZipState('')
+    }
+  }
+
   const list = (items ?? []).filter((it) =>
     view === 'open' ? !it.resolved : it.resolved,
   )
@@ -120,14 +163,32 @@ export default function FeedbackTab({
           <h2 className="text-3xl font-bold font-display text-fg">פניות</h2>
           <p className="mt-1 text-sm text-fg-muted">פניות מהאתר, באגים ובקשות פיצ׳רים ממשתמשים.</p>
         </div>
-        <button
-          type="button"
-          onClick={load}
-          className="flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-fg transition-colors hover:bg-popover"
-        >
-          <RefreshCw className="h-3.5 w-3.5" /> רענן
-        </button>
+        <div className="flex shrink-0 gap-2">
+          <button
+            type="button"
+            onClick={() => void downloadAll()}
+            disabled={!items?.length || !!zipState}
+            title="כל הפניות, עם צילומי המסך והלוגים"
+            className="flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-fg transition-colors hover:bg-popover disabled:opacity-50"
+          >
+            {zipState ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            {zipState || 'הורדת הכול'}
+          </button>
+          <button
+            type="button"
+            onClick={load}
+            className="flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-fg transition-colors hover:bg-popover"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> רענן
+          </button>
+        </div>
       </header>
+
+      {zipNote && <div className="text-xs text-fg-muted">{zipNote}</div>}
 
       {items !== null && (
         <div className="grid grid-cols-3 gap-3">
@@ -247,29 +308,17 @@ function FeedbackRow({
       setReplyBusy(false)
     }
   }
-  const fileIds =
-    it.telegramFileIds && it.telegramFileIds.length
-      ? it.telegramFileIds
-      : it.telegramFileId
-        ? [it.telegramFileId]
-        : []
+  const fileIds = imageIds(it)
 
   async function loadImages() {
     if (loadingImg || images) return
     setLoadingImg(true)
     try {
-      const idToken = await getAdminIdToken()
-      if (!idToken) return onAuthExpired()
+      if (!(await getAdminIdToken())) return onAuthExpired()
       const urls: string[] = []
       for (const fid of fileIds) {
-        const r = await fetch(
-          `/api/feedback?fileId=${encodeURIComponent(fid)}`,
-          { headers: { Authorization: `Bearer ${idToken}` } },
-        )
-        if (r.ok) {
-          const blob = await r.blob()
-          urls.push(URL.createObjectURL(blob))
-        }
+        const blob = await getFeedbackFile(fid).catch(() => null)
+        if (blob) urls.push(URL.createObjectURL(blob))
       }
       setImages(urls)
     } finally {
@@ -283,19 +332,14 @@ function FeedbackRow({
 
   async function toggleLog() {
     if (log !== null) return setLog(null)
+    if (it.logText) return setLog(it.logText)
     setLogBusy(true)
     setLogErr('')
     try {
-      const idToken = await getAdminIdToken()
-      if (!idToken) return onAuthExpired()
-      const r = await fetch(
-        `/api/feedback?fileId=${encodeURIComponent(it.telegramLogFileId || '')}`,
-        { headers: { Authorization: `Bearer ${idToken}` } },
-      )
-      if (!r.ok) throw new Error()
-      setLog(await r.text())
+      if (!(await getAdminIdToken())) return onAuthExpired()
+      setLog(await (await getFeedbackFile(it.telegramLogFileId || '')).text())
     } catch {
-      setLogErr('טעינת היומן נכשלה. נסו שוב.')
+      setLogErr('טעינת הלוג נכשלה. נסו שוב.')
     } finally {
       setLogBusy(false)
     }
@@ -398,13 +442,13 @@ function FeedbackRow({
                   ) : (
                     <ImageIcon className="h-3 w-3" />
                   )}
-                  הצג {fileIds.length} צילומי מסך
+                  {fileIds.length === 1 ? 'הצגת צילום המסך' : `הצגת ${fileIds.length} צילומי מסך`}
                 </button>
               )}
             </div>
           )}
 
-          {it.telegramLogFileId && (
+          {(it.telegramLogFileId || it.logText) && (
             <div className="mt-2">
               <button
                 type="button"
@@ -417,7 +461,7 @@ function FeedbackRow({
                 ) : (
                   <FileText className="h-3 w-3" />
                 )}
-                {log === null ? 'הצגת יומן התוכנה' : 'הסתרת היומן'}
+                {log === null ? 'הצגת הלוג' : 'הסתרת הלוג'}
               </button>
               {logErr && (
                 <span className="ms-2 text-[11px] text-destructive">{logErr}</span>

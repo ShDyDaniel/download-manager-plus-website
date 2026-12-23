@@ -556,13 +556,17 @@ async function handlePostSubmit(
     // 3) Persist the Telegram fileIds onto the doc (when we got
     //    any). Failure here is non-fatal — the feedback is already
     //    saved, the admin just won't see thumbnails inline.
-    if (telegramFileIds?.length || telegramLogFileId) {
+    //    A log Telegram didn't take is kept on the doc itself: without it
+    //    the report has nothing to work from.
+    const keepLog = logText && !telegramLogFileId ? logText.slice(-200_000) : ''
+    if (telegramFileIds?.length || telegramLogFileId || keepLog) {
       await db
         .collection('feedback')
         .doc(id)
         .update({
           ...(telegramFileIds?.length ? { telegramFileIds } : {}),
           ...(telegramLogFileId ? { telegramLogFileId } : {}),
+          ...(keepLog ? { logText: keepLog } : {}),
         })
         .catch((err) =>
           console.warn('feedback: attaching fileIds failed', err),
