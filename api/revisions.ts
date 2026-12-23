@@ -8279,6 +8279,34 @@ async function handleTranscriptionModels(req: VercelRequest, res: VercelResponse
   }
 }
 
+// action=model-key  Body: { idToken, system: 'transcribe' | 'music', deviceId }
+// The key that opens the models the desktop app keeps locked on disk. Made here
+// from our own secret and the computer's id: the same computer always gets the
+// same key, another computer's key opens nothing on it, and nothing is stored.
+// CHANGING RENEW_TOKEN_SECRET makes every customer download the models again.
+async function handleModelKey(req: VercelRequest, res: VercelResponse) {
+  const verified = await verifyOwnerAuth(req)
+  if (!verified) return res.status(401).json({ ok: false, error: 'unauthorized' })
+  const { system, deviceId } = (req.body || {}) as { system?: unknown; deviceId?: unknown }
+  if (
+    (system !== 'transcribe' && system !== 'music') ||
+    typeof deviceId !== 'string' ||
+    !/^[0-9a-f]{32}$/.test(deviceId)
+  ) {
+    return res.status(400).json({ ok: false, error: 'bad-request' })
+  }
+  // Transcription is in every plan (metered); separation starts at Basic.
+  if (!(await requireTier(res, verified, system === 'music' ? 'basic' : 'free'))) return
+  const secret = process.env.RENEW_TOKEN_SECRET
+  if (!secret) return res.status(503).json({ ok: false, error: 'not-configured' })
+  const key = crypto
+    .createHmac('sha256', secret)
+    .update(`model-lock-v1:${system}:${deviceId}`)
+    .digest('hex')
+  res.setHeader('Cache-Control', 'no-store')
+  return res.status(200).json({ ok: true, key })
+}
+
 /** אורך הכתוביות בשניות — חותמת-הסיום האחרונה ב-SRT. */
 function srtDurationSeconds(srt: string): number {
   let last = 0
@@ -10462,6 +10490,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return await handleR2UploadComplete(req, res)
       case 'r2-upload-abort':
         return await handleR2UploadAbort(req, res)
+      case 'model-key':
+        return await handleModelKey(req, res)
       case 'transcription-models':
         return await handleTranscriptionModels(req, res)
       case 'glossary-packs':
