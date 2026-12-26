@@ -16256,7 +16256,12 @@ async function handleAdmin2faVerify(req: VercelRequest, res: VercelResponse) {
 
 const WEBAUTHN_RP_ID = process.env.WEBAUTHN_RP_ID || 'dmplus.net'
 const WEBAUTHN_RP_NAME = 'פריימליין'
+// The passkeys were made on dmplus.net and stay bound to it. The panel lives on
+// framelineapp.com: browsers let that origin use them because
+// dmplus.net/.well-known/webauthn (public/.well-known) names it — WebAuthn
+// "related origins". dmplus.net/admin keeps working for browsers without it.
 const WEBAUTHN_ORIGINS = [
+  'https://www.framelineapp.com',
   'https://dmplus.net',
   'https://www.dmplus.net',
 ]

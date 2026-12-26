@@ -1,7 +1,7 @@
 {
   "redirects": [
     {
-      "source": "/:path((?!api/|oauth/|admin|assets/|fonts/).*)",
+      "source": "/:path((?!api/|oauth/|admin|assets/|fonts/|\\.well-known/).*)",
       "has": [
         {
           "type": "host",
@@ -12,7 +12,7 @@
       "permanent": true
     },
     {
-      "source": "/:path((?!api/|oauth/|admin|assets/|fonts/).*)",
+      "source": "/:path((?!api/|oauth/|admin|assets/|fonts/|\\.well-known/).*)",
       "has": [
         {
           "type": "host",
@@ -21,28 +21,6 @@
       ],
       "destination": "https://www.framelineapp.com/:path",
       "permanent": true
-    },
-    {
-      "source": "/admin/:path*",
-      "has": [
-        {
-          "type": "host",
-          "value": "www.framelineapp.com"
-        }
-      ],
-      "destination": "https://dmplus.net/admin/:path*",
-      "permanent": false
-    },
-    {
-      "source": "/admin/:path*",
-      "has": [
-        {
-          "type": "host",
-          "value": "framelineapp.com"
-        }
-      ],
-      "destination": "https://dmplus.net/admin/:path*",
-      "permanent": false
     }
   ],
   "rewrites": [
@@ -66,6 +44,15 @@
     }
   ],
   "headers": [
+    {
+      "source": "/.well-known/webauthn",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        }
+      ]
+    },
     {
       "source": "/fonts/(.*)",
       "headers": [

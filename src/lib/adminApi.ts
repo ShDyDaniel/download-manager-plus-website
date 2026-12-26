@@ -59,6 +59,18 @@ export function storeGateKey(key: string): void {
   }
 }
 
+/** Why a passkey prompt ended. The passkeys belong to dmplus.net; a browser
+ *  without WebAuthn "related origins" refuses them on the new address, and
+ *  there the old address is the way in. */
+function passkeyErrorText(err: unknown): string {
+  const e = err as { name?: string; code?: string; cause?: { name?: string } } | null
+  const refused =
+    e?.name === 'SecurityError' || e?.cause?.name === 'SecurityError' || e?.code === 'ERROR_INVALID_RP_ID'
+  return refused
+    ? 'הדפדפן הזה לא תומך באימות הביומטרי בכתובת הזאת. אפשר להיכנס בכתובת www.dmplus.net/admin, או לעדכן את הדפדפן.'
+    : 'האימות הביומטרי בוטל'
+}
+
 /** Pull the secret key out of the URL (`#k=…` preferred — fragments
  *  never reach the server; `?k=…` also accepted), persist it, then
  *  scrub it from the address bar so it doesn't linger in history. */
@@ -215,8 +227,8 @@ export async function tryPasskeyLogin(): Promise<{
   markWebauthnCeremony()
   try {
     assertion = await startAuthentication({ optionsJSON: opt.options as never })
-  } catch {
-    return { ok: false, error: 'האימות הביומטרי בוטל' }
+  } catch (err) {
+    return { ok: false, error: passkeyErrorText(err) }
   }
   const v = await adminAuthCall<{ adminToken: string }>(
     'admin-passkey-auth-verify',
@@ -490,8 +502,8 @@ export async function ensureStepUp(): Promise<string> {
   markWebauthnCeremony()
   try {
     assertion = await startAuthentication({ optionsJSON: opt.options as never })
-  } catch {
-    const err = new Error('האימות הביומטרי בוטל') as Error & { code?: string }
+  } catch (e) {
+    const err = new Error(passkeyErrorText(e)) as Error & { code?: string }
     err.code = 'cancelled'
     throw err
   }
