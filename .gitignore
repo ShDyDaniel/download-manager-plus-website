@@ -11,3 +11,6 @@ tests/sandbox/.env.sandbox
 
 # Preframe tests: the section cut out of api/paypal.ts (tests/load-preframe.ts)
 tests/.gen/
+
+# emulator output of the payment tests
+tests/flow/*.log

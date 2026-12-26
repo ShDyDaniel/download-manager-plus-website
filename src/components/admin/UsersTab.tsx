@@ -555,8 +555,7 @@ function UserRow({
   }
   /** Ask before taking a paying customer down. These chips sit side by side,
    *  one slip from "חינם", and that path releases the key the customer paid
-   *  for — while PayPal keeps charging them, because nothing here cancels the
-   *  subscription. Returns true when it's fine to proceed. */
+   *  for and stops their PayPal subscription, without a refund. Returns true when it's fine to proceed. */
   function confirmDowngrade(targetLabel: string, releasesKey: boolean): boolean {
     if (!hasPaidSub || !redeemedKey) return true
     const until = redeemedKey.expiresAt
@@ -567,7 +566,9 @@ function UserRow({
       : 'שים לב: המנוי בתשלום נשאר בתוקף וממשיך לקבוע את הרמה, כך שהשינוי הזה לא יוריד אותו בפועל.'
     const billing =
       redeemedKey.subscriptionStatus === 'active'
-        ? 'המנוי ב-PayPal ממשיך לחייב אותו — הפעולה הזאת לא מבטלת אותו.'
+        ? releasesKey
+          ? 'המנוי ב-PayPal ייעצר והוא לא יחויב יותר. כסף שכבר שילם לא מוחזר בפעולה הזאת.'
+          : 'המנוי ב-PayPal ממשיך לחייב אותו — הפעולה הזאת לא מבטלת אותו.'
         : 'המנוי ב-PayPal כבר בוטל, אבל התקופה ששילם עליה עדיין בתוקף.'
     return window.confirm(
       `${user.email} משלם כרגע על מסלול ${TIER_NAME[effectiveTier] || effectiveTier}, בתוקף עד ${until}.\n\n` +

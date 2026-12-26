@@ -287,6 +287,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const priorKeyIds = priorKeysSnap.docs
       .map((d) => d.id)
       .filter((id) => id !== rawKey)
+    // A key the account is paying for right now is never pushed aside: PayPal
+    // would go on charging for a key the account no longer holds.
+    const payingFor = priorKeysSnap.docs.some((d) => {
+      const k = d.data() as {
+        subscriptionId?: string | null
+        subscriptionStatus?: string | null
+        expiresAt?: string | null
+      }
+      return (
+        d.id !== rawKey &&
+        !!k.subscriptionId &&
+        k.subscriptionStatus === 'active' &&
+        Date.parse(String(k.expiresAt || '')) > Date.now()
+      )
+    })
+    if (payingFor) {
+      return res.status(409).json({
+        ok: false,
+        error:
+          'בחשבון הזה כבר יש מנוי פעיל בתשלום. כדי להשתמש במפתח החדש, בטלו קודם את המנוי הקיים בחשבון שלי באתר, וכך לא תחויבו פעמיים.',
+      })
+    }
 
     // Atomic read+write inside a transaction. If two clients race
     // to redeem the same key, Firestore retries one and the second

@@ -1475,11 +1475,18 @@ function ActiveSubscriptions({
       const amt = refundAmount.trim()
       const r = await adminApi<{
         refunded?: { value: string; currency: string }
+        cancelled?: boolean
       }>('admin-refund-subscription', {
         subscriptionId: sub.subscriptionId,
         amount: amt ? Number(amt) : undefined,
       })
       const info = r.refunded
+      if (r.cancelled === false) {
+        // Money went back but PayPal didn't stop the billing: keep the row, so
+        // the subscription can be stopped from here.
+        setError('ההחזר בוצע, אבל פייפאל לא עצרו את המנוי והלקוח יחויב שוב. לחצו על עצירת החידוש בעוד רגע.')
+        return
+      }
       // A refund also stops the subscription server-side, so it's no
       // longer "active" → drop it from the list and flash at the top.
       setSubs((prev) =>

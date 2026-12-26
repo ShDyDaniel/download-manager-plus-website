@@ -141,7 +141,7 @@ export default function KeysTab({
 
   async function del(id: string) {
     if (busy) return
-    if (!window.confirm('למחוק את המפתח הזה?')) return
+    if (!window.confirm('למחוק את המפתח הזה? אם יש עליו מנוי בתשלום, החיוב שלו ייעצר.')) return
     setBusy(true)
     try {
       await adminApi('admin-delete-key', { keyId: id })

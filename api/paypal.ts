@@ -3089,6 +3089,13 @@ interface PayPalWebhookEvent {
   resource?: Record<string, unknown>
 }
 
+/** What handling a webhook came to. `retry` = it couldn't be finished now but
+ *  may be in a minute (PayPal or Firestore down, a payment PayPal doesn't show
+ *  yet): we answer with an error, and PayPal delivers the event again — up to
+ *  25 times over 3 days. Everything a handler does must therefore be safe to
+ *  repeat. `quiet` = an expected retry, nothing to tell the owner. */
+type WebhookResult = { ok: boolean; summary: string; error?: string; retry?: boolean; quiet?: boolean }
+
 async function handleWebhook(req: VercelRequest, res: VercelResponse) {
   const event = req.body as PayPalWebhookEvent
   if (!event || typeof event.id !== 'string' || !event.event_type) {
@@ -3138,7 +3145,7 @@ async function handleWebhook(req: VercelRequest, res: VercelResponse) {
     { merge: true },
   )
 
-  let result: { ok: boolean; summary: string; error?: string }
+  let result: WebhookResult
   try {
     switch (event.event_type) {
       case 'PAYMENT.SALE.COMPLETED':
@@ -3172,6 +3179,12 @@ async function handleWebhook(req: VercelRequest, res: VercelResponse) {
       case 'BILLING.SUBSCRIPTION.PAYMENT.FAILED':
         result = await handlePaymentFailed(event)
         break
+      case 'PAYMENT.SALE.REFUNDED':
+      case 'PAYMENT.SALE.REVERSED':
+      case 'PAYMENT.CAPTURE.REFUNDED':
+      case 'PAYMENT.CAPTURE.REVERSED':
+        result = await handleMoneyReturned(event)
+        break
       case 'CUSTOMER.DISPUTE.CREATED':
         console.error('[webhook] DISPUTE — manual review needed:', event.id)
         result = { ok: true, summary: `dispute logged for event ${event.id}` }
@@ -3182,8 +3195,11 @@ async function handleWebhook(req: VercelRequest, res: VercelResponse) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.error('[webhook] processing failed for', event.id, message)
-    result = { ok: false, summary: 'processing failed', error: message }
+    result = { ok: false, summary: 'processing failed', error: message, retry: true }
   }
+  // One alert per failing event, not one per delivery.
+  const alreadyAlerted = !!(existing.data() as { alertedAt?: string } | undefined)?.alertedAt
+  const alertFailure = !result.ok && !result.quiet && !alreadyAlerted
 
   await eventRef.set(
     {
@@ -3191,6 +3207,7 @@ async function handleWebhook(req: VercelRequest, res: VercelResponse) {
       processedAt: new Date().toISOString(),
       summary: result.summary,
       error: result.error ?? null,
+      ...(alertFailure ? { alertedAt: new Date().toISOString() } : {}),
     },
     { merge: true },
   )
@@ -3200,9 +3217,11 @@ async function handleWebhook(req: VercelRequest, res: VercelResponse) {
   // forget) so it isn't truncated when the serverless function returns.
   try {
     if (!result.ok) {
-      await sendTelegramAlert(
-        `🔴 Webhook נכשל (${event.event_type})\n${result.error || result.summary}\nאירוע: ${event.id}`,
-      )
+      if (alertFailure) {
+        await sendTelegramAlert(
+          `🔴 Webhook נכשל (${event.event_type})\n${result.error || result.summary}${result.retry ? '\nפייפאל ישלחו את האירוע שוב, וננסה שוב לבד.' : ''}\nאירוע: ${event.id}`,
+        )
+      }
     } else if (event.event_type === 'BILLING.SUBSCRIPTION.PAYMENT.FAILED') {
       await sendTelegramAlert(`⚠️ חיוב נכשל ללקוח\n${result.summary}`)
     } else if (event.event_type === 'CUSTOMER.DISPUTE.CREATED') {
@@ -3224,12 +3243,35 @@ async function handleWebhook(req: VercelRequest, res: VercelResponse) {
     /* alerts are best-effort — never fail the webhook over them */
   }
 
+  if (!result.ok && result.retry) {
+    return res.status(503).json({ ok: false, status: result.summary })
+  }
   return res.status(200).json({ ok: true, status: result.summary })
 }
 
-async function handleSaleCompleted(
-  event: PayPalWebhookEvent,
-): Promise<{ ok: boolean; summary: string; error?: string }> {
+/** Runs `fn` while holding a short lock on a document, so two deliveries (or
+ *  two paid checkouts of one key) never work on it at the same moment. The
+ *  lock lapses by itself if the function dies. null = someone else holds it. */
+async function withDocLock<T>(
+  ref: FirebaseFirestore.DocumentReference,
+  field: string,
+  fn: () => Promise<T>,
+): Promise<T | null> {
+  const got = await getDb().runTransaction(async (tx) => {
+    const at = Date.parse(String((await tx.get(ref)).data()?.[field] || ''))
+    if (Number.isFinite(at) && Date.now() - at < 90_000) return false
+    tx.set(ref, { [field]: new Date().toISOString() }, { merge: true })
+    return true
+  })
+  if (!got) return null
+  try {
+    return await fn()
+  } finally {
+    await ref.update({ [field]: null }).catch(() => {})
+  }
+}
+
+async function handleSaleCompleted(event: PayPalWebhookEvent): Promise<WebhookResult> {
   const resource = event.resource as
     | {
         id: string
@@ -3277,11 +3319,26 @@ async function handleSaleCompleted(
   if (keys.empty) {
     // PayPal's exact fee arrives only on this event — keep it for the
     // activation, which records this charge in the ledger.
-    await db
-      .collection('pendingSubscriptions')
-      .doc(subscriptionId)
-      .set({ firstSaleFee: parseFloat(resource.transaction_fee?.value || '0') || 0 }, { merge: true })
+    const pendingRef = db.collection('pendingSubscriptions').doc(subscriptionId)
+    const createdAt = Date.parse(String((await pendingRef.get()).data()?.createdAt || ''))
+    await pendingRef
+      .set(
+        {
+          firstSaleFee: parseFloat(resource.transaction_fee?.value || '0') || 0,
+          firstSaleAmount: parseFloat(resource.amount.total) || 0,
+          firstSaleId: resource.id,
+        },
+        { merge: true },
+      )
       .catch(() => {})
+    // Not a checkout that's just finishing: someone is being charged and has
+    // no key for it (deleted, or left behind by a plan change).
+    if (!(Date.now() - createdAt < 4 * DAY_MS)) {
+      await sendTelegramAlert(
+        `🚨 חיוב על מנוי שאין לו מפתח: ${resource.amount.total} ${resource.amount.currency}\nמנוי: ${subscriptionId}\nצריך לבדוק בפייפאל אם לעצור אותו ולהחזיר את הכסף.`,
+      )
+      return { ok: true, summary: `sale for ${subscriptionId} without a key — owner told` }
+    }
     // The key isn't created yet (this SALE.COMPLETED arrived before
     // BILLING.SUBSCRIPTION.ACTIVATED). The charge STILL happened, so we
     // must issue a receipt here — otherwise the FIRST payment would
@@ -3327,6 +3384,9 @@ async function handleSaleCompleted(
   // swallowed, even if PayPal never sends this event.
   const ac = (key as { activationCharge?: { subscriptionId?: string; amount?: number; at?: string; saleId?: string } | null })
     .activationCharge
+  if (!scheduled && ac?.subscriptionId === subscriptionId && ac.saleId === resource.id) {
+    return { ok: true, summary: `activation charge on ${keyDoc.id} already counted — delivered again, ignored` }
+  }
   if (
     !scheduled &&
     ac &&
@@ -3340,7 +3400,7 @@ async function handleSaleCompleted(
     // ...and onto the ledger entry the activation wrote (same charge).
     for (const id of [`initial-${subscriptionId}`, `renew-${subscriptionId}`]) {
       const ref = db.collection('casualLedger').doc(id)
-      if ((await ref.get()).exists) await ref.set({ fee: saleFee }, { merge: true })
+      if ((await ref.get()).exists) await ref.set({ fee: saleFee, saleId: resource.id }, { merge: true })
     }
     if (sumitConfigured() && (await receiptsEnabled())) {
       try {
@@ -3364,73 +3424,91 @@ async function handleSaleCompleted(
     }
   }
 
-  if (scheduled) {
-    // Switch the key to the new plan, then extend it below like any renewal.
-    const nowIso = new Date().toISOString()
-    const switchFields = {
-      tier: scheduled.tier,
-      planDays: scheduled.planDays,
-      subscriptionPlanDays: scheduled.planDays,
-      subscriptionId,
-      planId: scheduled.planId,
-      subscriptionPrice: scheduled.price,
-      subscriptionCurrency: scheduled.currency,
-      subscriptionStartedAt: nowIso,
-      subscriptionCancelledAt: null,
-      scheduledChange: null,
-      planChangeAppliedAt: nowIso,
+  // Extend the key once per charge. In a transaction, and checked against the
+  // key's own history: PayPal repeats events, sometimes at the same moment.
+  const nowIso = new Date().toISOString()
+  const applied = await db.runTransaction(async (tx) => {
+    const fresh = (await tx.get(keyDoc.ref)).data() as
+      | (KeyDoc & {
+          scheduledChange?: ScheduledChange | null
+          billingHistory?: Array<{ eventId?: string; saleId?: string; at?: string }>
+        })
+      | undefined
+    const counted = fresh?.billingHistory?.find((h) => h.eventId === event.id || h.saleId === resource.id)
+    if (counted) return { was: 'counted' as const, at: counted.at || nowIso, eventId: counted.eventId || event.id }
+    const next = fresh?.scheduledChange?.subscriptionId === subscriptionId ? fresh.scheduledChange : null
+    if (!fresh || (!next && fresh.subscriptionId !== subscriptionId)) {
+      throw new Error(`key ${keyDoc.id} moved to another subscription while ${subscriptionId} was charged`)
     }
-    await keyDoc.ref.update(switchFields)
-    key = { ...key, ...switchFields } as unknown as KeyDoc
-  }
-  if (
-    typeof key.subscriptionPrice === 'number' &&
-    Math.abs(paidAmount - key.subscriptionPrice) > 0.01
-  ) {
+    // A scheduled plan takes over: switch the key, and extend it like any renewal.
+    const switchFields = next
+      ? {
+          tier: next.tier,
+          planDays: next.planDays,
+          subscriptionPlanDays: next.planDays,
+          subscriptionId,
+          planId: next.planId,
+          subscriptionPrice: next.price,
+          subscriptionCurrency: next.currency,
+          subscriptionStartedAt: nowIso,
+          subscriptionCancelledAt: null,
+          scheduledChange: null,
+          planChangeAppliedAt: nowIso,
+        }
+      : {}
+    const k = { ...fresh, ...switchFields } as unknown as KeyDoc
+    if (typeof k.subscriptionPrice === 'number' && Math.abs(paidAmount - k.subscriptionPrice) > 0.01) {
+      return { was: 'mismatch' as const, price: k.subscriptionPrice }
+    }
+    const days = k.planDays || 30
+    // Calendar-aware extension — matches PayPal's same-day-next-month
+    // billing rhythm. See addCalendarSubscriptionPeriod for the rationale.
+    const newExpiresAt = addCalendarSubscriptionPeriod(
+      new Date(Math.max(k.expiresAt ? new Date(k.expiresAt).getTime() : 0, Date.now())),
+      days,
+    )
+    tx.update(keyDoc.ref, {
+      ...switchFields,
+      expiresAt: newExpiresAt.toISOString(),
+      lastRenewalAt: nowIso,
+      subscriptionStatus: 'active',
+      reminder10dSentAt: null,
+      reminder2dSentAt: null,
+      // Clear payment-failure stamps — a successful charge means the
+      // buyer either updated their card or the prior failure was a
+      // transient blip that PayPal retried through. Without this
+      // reset, paymentFailureCount would accumulate forever and the
+      // admin panel's "at risk" filter would surface customers who
+      // are actually fine.
+      paymentFailedAt: null,
+      paymentFailureCount: 0,
+      billingHistory: FieldValue.arrayUnion({
+        eventId: event.id,
+        saleId: resource.id,
+        amount: paidAmount,
+        currency: resource.amount.currency,
+        // Exact PayPal fee for this charge (0 if PayPal omitted it).
+        fee: saleFee,
+        at: nowIso,
+      }),
+    })
+    return { was: 'extended' as const, key: k, days, newExpiresAt }
+  })
+  if (applied.was === 'mismatch') {
     return {
       ok: false,
-      summary: `amount mismatch ${paidAmount} vs ${key.subscriptionPrice}`,
+      summary: `amount mismatch ${paidAmount} vs ${applied.price}`,
       error: `Refusing to extend key ${keyDoc.id} — paid amount doesn't match grandfathered price`,
     }
   }
-  const days = key.planDays || 30
-  const baseTime = Math.max(
-    key.expiresAt ? new Date(key.expiresAt).getTime() : 0,
-    Date.now(),
-  )
-  // Calendar-aware extension — matches PayPal's same-day-next-month
-  // billing rhythm. See addCalendarSubscriptionPeriod for the
-  // rationale.
-  const newExpiresAt = addCalendarSubscriptionPeriod(new Date(baseTime), days)
-  await keyDoc.ref.update({
-    expiresAt: newExpiresAt.toISOString(),
-    lastRenewalAt: new Date().toISOString(),
-    subscriptionStatus: 'active',
-    reminder10dSentAt: null,
-    reminder2dSentAt: null,
-    // Clear payment-failure stamps — a successful charge means the
-    // buyer either updated their card or the prior failure was a
-    // transient blip that PayPal retried through. Without this
-    // reset, paymentFailureCount would accumulate forever and the
-    // admin panel's "at risk" filter would surface customers who
-    // are actually fine.
-    paymentFailedAt: null,
-    paymentFailureCount: 0,
-    billingHistory: FieldValue.arrayUnion({
-      eventId: event.id,
-      amount: paidAmount,
-      currency: resource.amount.currency,
-      // Exact PayPal fee for this charge (0 if PayPal omitted it).
-      fee: saleFee,
-      at: new Date().toISOString(),
-    }),
-  })
+  if (applied.was === 'extended') key = applied.key
 
   // Durable tax ledger — this recurring charge (mirrors the
   // billingHistory entry above, same event.id).
   await recordCasualCharge({
-    id: event.id,
-    at: new Date().toISOString(),
+    id: applied.was === 'counted' ? applied.eventId : event.id,
+    at: applied.was === 'counted' ? applied.at : nowIso,
+    saleId: resource.id,
     email:
       key.buyerEmail ||
       (key as { redeemedByEmail?: string }).redeemedByEmail ||
@@ -3443,6 +3521,10 @@ async function handleSaleCompleted(
     kind: 'renewal',
     referredBy: (key as { referredBy?: string }).referredBy || null,
   })
+  if (applied.was === 'counted') {
+    return { ok: true, summary: `charge ${resource.id} on ${keyDoc.id} already counted — delivered again, ignored` }
+  }
+  const { days, newExpiresAt } = applied
 
   // Issue + email + log a SUMIT tax receipt for this charge. Fully
   // best-effort: any failure is logged and ignored so it can never
@@ -3501,46 +3583,248 @@ async function handleSaleCompleted(
   }
 }
 
-/** Stops a subscription another one replaced (plan change / renewal), so the
- *  buyer is never billed twice. Already-ended or unknown subscriptions are
- *  exactly the state we want; anything else is logged for the operator. */
-async function cancelReplacedSub(subId: string, reason: string, keyId: string): Promise<void> {
+/** Stops a subscription. Already ended or unknown to PayPal is exactly the
+ *  state we want. false = PayPal may still be charging for it. */
+async function stopPaypalSub(subId: string, reason: string): Promise<boolean> {
   try {
-    await paypalCall('POST', `/v1/billing/subscriptions/${subId}/cancel`, { reason })
+    await paypalCall('POST', `/v1/billing/subscriptions/${encodeURIComponent(subId)}/cancel`, { reason })
+    return true
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    if (!msg.includes('SUBSCRIPTION_STATUS_INVALID') && !msg.includes('RESOURCE_NOT_FOUND')) {
-      console.error(`[plan-change] failed to cancel replaced sub ${subId} (key ${keyId}):`, err)
-    }
+    if (/SUBSCRIPTION_STATUS_INVALID|RESOURCE_NOT_FOUND|INVALID_RESOURCE_ID/.test(msg)) return true
+    console.error(`[paypal] failed to stop subscription ${subId}:`, err)
+    return false
   }
+}
+
+/** Stops the subscriptions a key left behind (`subsToCancel`, written together
+ *  with the change that replaced them), so the buyer is never billed twice.
+ *  One that PayPal didn't stop stays on the list: the webhook answers "retry"
+ *  and the next delivery comes back here. */
+async function stopReplacedSubs(
+  ref: FirebaseFirestore.DocumentReference,
+  reason: string,
+  done: string,
+): Promise<WebhookResult> {
+  const list = ((await ref.get()).data() as { subsToCancel?: string[] } | undefined)?.subsToCancel || []
+  const left: string[] = []
+  for (const subId of list) {
+    if (await stopPaypalSub(subId, reason)) await ref.update({ subsToCancel: FieldValue.arrayRemove(subId) })
+    else left.push(subId)
+  }
+  return left.length
+    ? {
+        ok: false,
+        retry: true,
+        summary: `${done}; old subscription still billing: ${left.join(', ')}`,
+        error: `הלקוח עבר למנוי חדש, אבל פייפאל לא עצרו את המנוי הקודם והוא עלול להיות מחויב פעמיים.\nמנוי ישן: ${left.join(', ')}`,
+      }
+    : { ok: true, summary: done }
+}
+
+/** The subscriptions a key is (or will be) billed by. */
+function billingSubsOf(k: {
+  subscriptionId?: string | null
+  subscriptionStatus?: string | null
+  scheduledChange?: { subscriptionId?: string } | null
+  subsToCancel?: string[] | null
+}): string[] {
+  const ended = k.subscriptionStatus === 'cancelled' || k.subscriptionStatus === 'expired'
+  return [
+    ...new Set([ended ? null : k.subscriptionId, k.scheduledChange?.subscriptionId, ...(k.subsToCancel || [])]),
+  ].filter((x): x is string => typeof x === 'string' && x.length > 0)
 }
 
 /** Cancelling a key that waits for a scheduled plan change must stop the
  *  NEW subscription too — the old one is already cancelled, and the new one
- *  would otherwise make its first charge at the period end. */
+ *  would otherwise make its first charge at the period end. false = PayPal
+ *  didn't stop it, and nothing was changed. */
 async function cancelScheduledChange(
-  key: { scheduledChange?: { subscriptionId?: string } | null },
+  key: { scheduledChange?: { subscriptionId?: string } | null; subsToCancel?: string[] | null },
   ref: FirebaseFirestore.DocumentReference,
   reason: string,
-): Promise<void> {
-  const subId = key.scheduledChange?.subscriptionId
-  if (!subId) return
-  await cancelReplacedSub(subId, reason, ref.id)
-  await ref.update({ scheduledChange: null }).catch(() => {})
+): Promise<boolean> {
+  const subs = [key.scheduledChange?.subscriptionId, ...(key.subsToCancel || [])].filter((x): x is string => !!x)
+  if (!subs.length) return true
+  for (const subId of subs) if (!(await stopPaypalSub(subId, reason))) return false
+  await ref.update({ scheduledChange: null, subsToCancel: null }).catch(() => {})
+  return true
 }
 
-async function ensureKeyForSubscription(
+/** Before an admin takes a key away from its holder: stop every subscription
+ *  that pays for it, or the customer goes on paying for nothing. Returns the
+ *  ones PayPal didn't stop — then the caller changes nothing. */
+async function stopBillingOf(docs: FirebaseFirestore.DocumentSnapshot[], reason: string): Promise<string[]> {
+  const failed: string[] = []
+  for (const d of docs) {
+    const subs = billingSubsOf((d.data() || {}) as KeyDoc)
+    if (!subs.length) continue
+    const left: string[] = []
+    for (const subId of subs) if (!(await stopPaypalSub(subId, reason))) left.push(subId)
+    failed.push(...left)
+    if (left.length) continue
+    await d.ref.update({
+      subscriptionStatus: 'cancelled',
+      subscriptionCancelledAt: new Date().toISOString(),
+      subscriptionCancelReason: reason,
+      scheduledChange: null,
+      subsToCancel: null,
+    })
+  }
+  return failed
+}
+const PAYING_ACCOUNT =
+  'לחשבון הזה יש מנוי פעיל בתשלום. קודם צריך לעצור אותו, אחרת הלקוח ימשיך לשלם על מפתח שכבר לא מחובר אליו.'
+const STILL_BILLING = 'פייפאל לא עצרו את החיוב של הלקוח, ולכן לא שינינו כלום. נסו שוב בעוד רגע.'
+
+/** The key a subscription bills — now, or once its scheduled change starts. */
+async function findKeyBySubscription(
   subscriptionId: string,
-): Promise<{ ok: boolean; summary: string; error?: string }> {
-  if (!subscriptionId) return { ok: false, summary: 'no subscription id' }
+): Promise<FirebaseFirestore.QueryDocumentSnapshot | null> {
+  for (const field of ['subscriptionId', 'scheduledChange.subscriptionId']) {
+    const snap = await getDb().collection('productKeys').where(field, '==', subscriptionId).limit(1).get()
+    if (!snap.empty) return snap.docs[0]
+  }
+  return null
+}
+
+/** The paying key an account already has: checked with PayPal, so a stale
+ *  "active" on our side never blocks a purchase. */
+async function payingKeyOf(uid: string | null, email: string): Promise<string | null> {
+  const col = getDb().collection('productKeys')
+  const [held, bought] = await Promise.all([
+    (uid ? col.where('redeemedBy', '==', uid) : col.where('redeemedByEmail', '==', email)).limit(50).get(),
+    col.where('buyerEmail', '==', email).limit(50).get(),
+  ])
+  for (const d of [...held.docs, ...bought.docs]) {
+    // Bought with this address and used by someone else (a gift) doesn't count.
+    const k = d.data() as KeyDoc
+    if (k.redeemedBy && (uid ? k.redeemedBy !== uid : (k.redeemedByEmail || '').toLowerCase() !== email)) continue
+    for (const subId of billingSubsOf(d.data() as KeyDoc)) {
+      const sub = await paypalCall<{ status?: string }>(
+        'GET',
+        `/v1/billing/subscriptions/${encodeURIComponent(subId)}`,
+      ).catch(() => null)
+      if (sub?.status === 'ACTIVE') return d.id
+    }
+  }
+  return null
+}
+
+/** PAYMENT.*.REFUNDED / REVERSED — money that went back to the buyer. Our own
+ *  refunds are already on the ledger (same refund id → nothing to do); this
+ *  catches the ones made in PayPal's own site, and chargebacks. Access isn't
+ *  touched: that stays the owner's decision. */
+async function handleMoneyReturned(event: PayPalWebhookEvent): Promise<WebhookResult> {
+  const r = event.resource as
+    | {
+        id?: string
+        sale_id?: string
+        billing_agreement_id?: string
+        amount?: { total?: string; value?: string; currency?: string; currency_code?: string }
+        links?: Array<{ rel?: string; href?: string }>
+      }
+    | undefined
+  const amount = Math.abs(parseFloat(r?.amount?.total ?? r?.amount?.value ?? ''))
+  if (!r?.id || !(amount > 0)) return { ok: true, summary: 'refund without an amount — ignored' }
+  const currency = r.amount?.currency || r.amount?.currency_code || 'ILS'
   const db = getDb()
-  const existing = await db
+  const linked = r.links?.find((l) => l.rel === 'sale' || l.rel === 'up')?.href?.split('/').pop()
+  const saleIds = [r.sale_id, linked, r.id].filter((x): x is string => !!x)
+  let saleId: string | null = null
+  let subscriptionId = r.billing_agreement_id || ''
+  for (const x of saleIds) {
+    const hit = await db.collection('casualLedger').where('saleId', '==', x).limit(1).get()
+    if (hit.empty) continue
+    saleId = x
+    subscriptionId = subscriptionId || String(hit.docs[0].data().subscriptionId || '')
+    break
+  }
+  const what = event.event_type.endsWith('REVERSED') ? 'חיוב בוטל על ידי הבנק או פייפאל' : 'החזר שבוצע באתר של פייפאל'
+  if (!subscriptionId) {
+    await sendTelegramAlert(`⚠️ ${what}: ${amount} ${currency}\nלא זוהה לאיזה מנוי הוא שייך. אם הוא של פריימליין, צריך לרשום אותו ידנית.\nעסקה: ${r.id}`)
+    return { ok: true, summary: `refund ${r.id} matched no subscription` }
+  }
+  const keyDoc = await findKeyBySubscription(subscriptionId)
+  const key = (keyDoc?.data() || {}) as KeyDoc & { cancelLockAt?: string }
+  // Our own cancel/refund is running right now and will write this itself.
+  if (Date.now() - Date.parse(String(key.cancelLockAt || '')) < 2 * 60 * 1000) {
+    return { ok: false, retry: true, quiet: true, summary: 'our own refund is in progress' }
+  }
+  const isNew = await recordCasualRefund({ subscriptionId, key, amount, refundId: r.id, saleId })
+  if (isNew) {
+    await sendTelegramAlert(
+      `↩️ ${what}: ${amount} ${currency} · ${key.buyerEmail || key.redeemedByEmail || subscriptionId}\nההכנסות עודכנו. הגישה והמנוי לא השתנו; אם צריך לעצור אותם, זה מפאנל הניהול.`,
+    )
+  }
+  return { ok: true, summary: `refund ${r.id} of ${amount} on ${subscriptionId} ${isNew ? 'recorded' : 'already recorded'}` }
+}
+
+/** One activation at a time per subscription: PayPal may deliver the same
+ *  activation twice at once, and each would mint its own key. */
+async function ensureKeyForSubscription(subscriptionId: string): Promise<WebhookResult> {
+  if (!subscriptionId) return { ok: false, summary: 'no subscription id' }
+  const busy: WebhookResult = { ok: false, retry: true, quiet: true, summary: `${subscriptionId} is being activated right now` }
+  const ref = getDb().collection('pendingSubscriptions').doc(subscriptionId)
+  const run = async (): Promise<WebhookResult> => {
+    // Two paid checkouts of the same key (two open windows) take turns, so the
+    // second one sees — and stops — the subscription the first one started.
+    const keyId = (await ref.get()).data()?.renewKeyId
+    const keyRef = typeof keyId === 'string' && keyId ? getDb().collection('productKeys').doc(keyId) : null
+    if (!keyRef || !(await keyRef.get()).exists) return activateSubscription(subscriptionId)
+    return (await withDocLock(keyRef, 'billingLockAt', () => activateSubscription(subscriptionId))) ?? busy
+  }
+  return (await withDocLock(ref, 'activationLockAt', run)) ?? busy
+}
+
+async function activateSubscription(subscriptionId: string): Promise<WebhookResult> {
+  const db = getDb()
+  const already = await findKeyBySubscription(subscriptionId)
+  if (already) {
+    // Delivered again. The key is written first, so finish whatever a crash or
+    // an error left undone after it: the ledger entry, the old subscription.
+    const k = already.data() as KeyDoc & {
+      activationCharge?: { subscriptionId?: string; amount?: number; at?: string; fee?: number; saleId?: string } | null
+      buyerName?: string
+      referredBy?: string
+    }
+    const ac = k.activationCharge
+    if (ac?.subscriptionId === subscriptionId && ac.amount) {
+      const col = db.collection('casualLedger')
+      const [initial, renewal] = await Promise.all([
+        col.doc(`initial-${subscriptionId}`).get(),
+        col.doc(`renew-${subscriptionId}`).get(),
+      ])
+      if (!initial.exists && !renewal.exists) {
+        const isInitial = (k as { billingHistory?: Array<{ eventId?: string }> }).billingHistory?.some(
+          (h) => h.eventId === `initial-${subscriptionId}`,
+        )
+        await recordCasualCharge({
+          id: `${isInitial ? 'initial' : 'renew'}-${subscriptionId}`,
+          at: ac.at || new Date().toISOString(),
+          email: k.buyerEmail || k.redeemedByEmail || '',
+          name: k.buyerName || '',
+          amount: ac.amount,
+          currency: k.subscriptionCurrency || 'ILS',
+          fee: ac.fee,
+          saleId: ac.saleId,
+          subscriptionId,
+          kind: isInitial ? 'initial' : 'renewal',
+          referredBy: k.referredBy || null,
+        })
+      }
+    }
+    return stopReplacedSubs(already.ref, 'Replaced by a new subscription', `key already exists for ${subscriptionId}`)
+  }
+  // An old activation of a subscription that was replaced since: it must not
+  // get a key of its own — only stop.
+  const left = await db
     .collection('productKeys')
-    .where('subscriptionId', '==', subscriptionId)
+    .where('subsToCancel', 'array-contains', subscriptionId)
     .limit(1)
     .get()
-  if (!existing.empty) {
-    return { ok: true, summary: `key already exists for ${subscriptionId}` }
+  if (!left.empty) {
+    return stopReplacedSubs(left.docs[0].ref, 'Replaced by a new subscription', `${subscriptionId} was already replaced`)
   }
   const sub = await paypalCall<{
     id: string
@@ -3611,8 +3895,9 @@ async function ensureKeyForSubscription(
   // hasn't billed them again.
   const initialExpiresAt = addCalendarSubscriptionPeriod(new Date(), planDays)
 
-  // Read the pendingSubscriptions context for this subscription
-  // — linkToUid (auto-redeem hint) and renewKeyId (extend-existing
+  // Read the pendingSubscriptions context for this subscription (a failed
+  // read throws, and PayPal delivers again: guessing here would turn a paid
+  // plan change into a separate new key) — linkToUid (auto-redeem hint) and renewKeyId (extend-existing
   // -key hint). Guests have neither; signed-in buyers from
   // /account have linkToUid; renewals (email link OR /account
   // "renew" button) have renewKeyId AND linkToUid.
@@ -3629,7 +3914,9 @@ async function ensureKeyForSubscription(
   let pendingSetupFee = 0
   // PayPal's fee for the first charge, when its sale event came first.
   let pendingFirstSaleFee = 0
-  try {
+  let pendingFirstSaleAmount = 0
+  let pendingFirstSaleId: string | null = null
+  {
     const pendingDoc = await db
       .collection('pendingSubscriptions')
       .doc(subscriptionId)
@@ -3644,7 +3931,11 @@ async function ensureKeyForSubscription(
         change?: string | null
         setupFee?: number | null
         firstSaleFee?: number | null
+        firstSaleAmount?: number | null
+        firstSaleId?: string | null
       }
+      pendingFirstSaleAmount = Number(data.firstSaleAmount) || 0
+      pendingFirstSaleId = data.firstSaleId || null
       if (typeof data.linkToUid === 'string' && data.linkToUid) {
         linkToUid = data.linkToUid
       }
@@ -3663,11 +3954,6 @@ async function ensureKeyForSubscription(
       if (typeof data.setupFee === 'number' && data.setupFee > 0) pendingSetupFee = data.setupFee
       if (typeof data.firstSaleFee === 'number' && data.firstSaleFee > 0) pendingFirstSaleFee = data.firstSaleFee
     }
-  } catch (err) {
-    console.warn(
-      '[webhook/sale-completed] pendingSubscriptions lookup failed:',
-      err,
-    )
   }
 
   // Coupon consumption — the activation is PayPal-confirmed at this
@@ -3710,6 +3996,7 @@ async function ensureKeyForSubscription(
         expiresAt?: string
         subscriptionId?: string
         subscriptionPlanDays?: number
+        scheduledChange?: { subscriptionId?: string } | null
         planDays?: number
         tier?: string
         buyerEmail?: string
@@ -3743,6 +4030,12 @@ async function ensureKeyForSubscription(
       const currentExpMs = existing.expiresAt
         ? Date.parse(existing.expiresAt)
         : 0
+      // Everything that billed (or was about to bill) this key until now stops,
+      // including a change that was planned for the period end.
+      const replacedSubs = [...new Set([previousSubId, existing.scheduledChange?.subscriptionId])].filter(
+        (x): x is string => !!x && x !== subscriptionId,
+      )
+      const toCancel = replacedSubs.length ? { subsToCancel: FieldValue.arrayUnion(...replacedSubs) } : {}
 
       // SCHEDULED change (an interval change on an upgrade, or a downgrade):
       // the paid period is used up first, on the current tier. Approval
@@ -3769,18 +4062,13 @@ async function ensureKeyForSubscription(
             at: new Date().toISOString(),
           },
           ...(replaced ? { planChangeCancelledSubId: replaced } : {}),
+          ...toCancel,
         })
-        if (replaced) {
-          await cancelReplacedSub(
-            replaced,
-            `Plan change to ${pendingTier} ${planDays === 30 ? 'monthly' : 'yearly'} at period end`,
-            renewKeyId,
-          )
-        }
-        return {
-          ok: true,
-          summary: `scheduled key ${renewKeyId} → ${pendingTier} ${planDays === 30 ? 'monthly' : 'yearly'} from ${sub.start_time} (subscription ${subscriptionId})`,
-        }
+        return stopReplacedSubs(
+          existingRef,
+          `Plan change to ${pendingTier} ${planDays === 30 ? 'monthly' : 'yearly'} at period end`,
+          `scheduled key ${renewKeyId} → ${pendingTier} ${planDays === 30 ? 'monthly' : 'yearly'} from ${sub.start_time} (subscription ${subscriptionId})`,
+        )
       }
 
       // PRORATED upgrade: the setup fee paid the difference for the time
@@ -3789,10 +4077,14 @@ async function ensureKeyForSubscription(
       // Never hand out the higher tier unless the fee was actually paid.
       const prorated = pendingChange === 'prorated'
       if (prorated && pendingSetupFee > 0) {
-        const paid = parseFloat(sub.billing_info?.last_payment?.amount?.value || '0')
+        const paid = Math.max(
+          parseFloat(sub.billing_info?.last_payment?.amount?.value || '0'),
+          pendingFirstSaleAmount,
+        )
         if (!(paid >= pendingSetupFee - 0.01)) {
           return {
             ok: false,
+            retry: true, // PayPal may show the payment a moment later
             summary: `prorated upgrade of ${renewKeyId}: setup fee not paid`,
             error: `setup fee ${pendingSetupFee} not seen on ${subscriptionId} (last payment ${paid}) — key not upgraded`,
           }
@@ -3806,9 +4098,6 @@ async function ensureKeyForSubscription(
           : addCalendarSubscriptionPeriod(new Date(Math.max(currentExpMs, Date.now())), planDays)
       // What PayPal charged on approval.
       const chargeNow = prorated ? pendingSetupFee : initialChargePrice
-      const billingHistory = Array.isArray(existing.billingHistory)
-        ? existing.billingHistory.slice()
-        : []
       // A renewal via the renew/switch flow always mints a NEW
       // subscriptionId, so `renew-<subId>` is unique per renewal charge
       // — a stable id for both billingHistory dedup and the durable
@@ -3817,14 +4106,17 @@ async function ensureKeyForSubscription(
       const renewChargeId = `renew-${subscriptionId}`
       // What PayPal charged NOW — for a prorated upgrade that's the
       // difference, not the recurring price (which starts at the expiry).
-      if (chargeNow > 0) {
-        billingHistory.push({
-          at: renewChargeAt,
-          amount: chargeNow,
-          currency: planCurrency,
-          eventId: renewChargeId,
-        })
-      }
+      const billingHistory =
+        chargeNow > 0
+          ? {
+              billingHistory: FieldValue.arrayUnion({
+                at: renewChargeAt,
+                amount: chargeNow,
+                currency: planCurrency,
+                eventId: renewChargeId,
+              }),
+            }
+          : {}
 
       // ── ORDER MATTERS: update key BEFORE cancelling old sub ──
       //
@@ -3861,11 +4153,20 @@ async function ensureKeyForSubscription(
         // subscription wipes the slate.
         paymentFailedAt: null,
         paymentFailureCount: 0,
-        billingHistory,
+        ...billingHistory,
+        ...toCancel,
         // The charge counted here — so its PAYMENT.SALE.COMPLETED, if PayPal
         // sends one, isn't counted (and the key extended) a second time.
         activationCharge:
-          chargeNow > 0 ? { subscriptionId, amount: chargeNow, at: renewChargeAt } : null,
+          chargeNow > 0
+            ? {
+                subscriptionId,
+                amount: chargeNow,
+                at: renewChargeAt,
+                fee: pendingFirstSaleFee,
+                ...(pendingFirstSaleId ? { saleId: pendingFirstSaleId } : {}),
+              }
+            : null,
         scheduledChange: null,
         buyerName: buyerName || existing.buyerName || '',
         // Clear reminder stamps so the next cycle's cron emails
@@ -3895,6 +4196,9 @@ async function ensureKeyForSubscription(
             .get()
           for (const d of others.docs) {
             if (d.id === renewKeyId) continue
+            // That key's own subscription must not go on billing a key nobody holds.
+            const subs = billingSubsOf(d.data() as KeyDoc).filter((x) => x !== subscriptionId)
+            if (subs.length) await existingRef.update({ subsToCancel: FieldValue.arrayUnion(...subs) })
             await d.ref
               .update({
                 redeemedBy: null,
@@ -3938,6 +4242,7 @@ async function ensureKeyForSubscription(
         amount: chargeNow,
         currency: planCurrency,
         fee: pendingFirstSaleFee,
+        saleId: pendingFirstSaleId,
         subscriptionId,
         kind: 'renewal',
         referredBy: (existing as { referredBy?: string }).referredBy || null,
@@ -3952,46 +4257,18 @@ async function ensureKeyForSubscription(
       // buyer is double-charged until they manually cancel inside
       // PayPal — bad UX and an unambiguous bug.
       //
-      // We only cancel when the IDs differ (a literal renewal that
-      // happened to mint the same sub id is a no-op) and we
-      // swallow SUBSCRIPTION_STATUS_INVALID, which means the old
-      // sub is already cancelled/expired/suspended — exactly the
-      // states where cancel-again would error. Any other failure
-      // is logged loudly so it shows up in Vercel logs and the
-      // operator can manually clean up.
-      if (previousSubId && previousSubId !== subscriptionId) {
-        try {
-          await paypalCall(
-            'POST',
-            `/v1/billing/subscriptions/${previousSubId}/cancel`,
-            {
-              reason: isPlanSwitch
-                ? `Replaced by plan switch to ${planDays === 30 ? 'monthly' : 'yearly'}`
-                : 'Replaced by new subscription via renewal',
-            },
-          )
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err)
-          // SUBSCRIPTION_STATUS_INVALID = already cancelled / expired
-          // / suspended — exactly the states we WANT (we just want
-          // the old sub to stop billing). RESOURCE_NOT_FOUND = the
-          // old sub id doesn't exist on PayPal's side, probably a
-          // legacy data issue. Both are harmless; everything else
-          // is a real failure worth surfacing in logs.
-          if (
-            msg.includes('SUBSCRIPTION_STATUS_INVALID') ||
-            msg.includes('RESOURCE_NOT_FOUND')
-          ) {
-            // Old sub already not-active or doesn't exist. Nothing
-            // to do.
-          } else {
-            console.error(
-              `[upgrade] failed to cancel prior sub ${previousSubId} (key ${renewKeyId}):`,
-              err,
-            )
-          }
-        }
-      }
+      // The ids were written to the key (`subsToCancel`) together with the
+      // change itself, so one PayPal doesn't stop now is tried again on the
+      // next delivery instead of being forgotten.
+      const stopped = await stopReplacedSubs(
+        existingRef,
+        isPlanSwitch
+          ? `Replaced by plan switch to ${planDays === 30 ? 'monthly' : 'yearly'}`
+          : 'Replaced by new subscription via renewal',
+        isPlanSwitch
+          ? `switched plan for key ${renewKeyId} (${previousPlanDays}d→${planDays}d) via subscription ${subscriptionId} until ${newExpiresAt.toISOString()}`
+          : `renewed key ${renewKeyId} via subscription ${subscriptionId} until ${newExpiresAt.toISOString()}`,
+      )
       try {
         if (isPlanSwitch) {
           // Plan-switch path — dedicated email explaining the
@@ -4026,12 +4303,7 @@ async function ensureKeyForSubscription(
       } catch (err) {
         console.error('[webhook] renewal email failed for', renewKeyId, err)
       }
-      return {
-        ok: true,
-        summary: isPlanSwitch
-          ? `switched plan for key ${renewKeyId} (${previousPlanDays}d→${planDays}d) via subscription ${subscriptionId} until ${newExpiresAt.toISOString()}`
-          : `renewed key ${renewKeyId} via subscription ${subscriptionId} until ${newExpiresAt.toISOString()}`,
-      }
+      return stopped
     }
   }
 
@@ -4106,8 +4378,17 @@ async function ensureKeyForSubscription(
     }],
     // The charge counted here — so its PAYMENT.SALE.COMPLETED, if PayPal
     // sends one after this activation, doesn't extend the key again.
-    activationCharge: { subscriptionId, amount: initialChargePrice, at: new Date().toISOString() },
+    activationCharge: {
+      subscriptionId,
+      amount: initialChargePrice,
+      at: new Date().toISOString(),
+      fee: pendingFirstSaleFee,
+      ...(pendingFirstSaleId ? { saleId: pendingFirstSaleId } : {}),
+    },
   }
+  // Checkout refuses a second subscription for a paying account; if one got
+  // through anyway, the key it replaces stops billing.
+  const subsToCancel: string[] = []
 
   if (linkToUid) {
     // Account-lock: find any other keys this uid has redeemed and
@@ -4122,6 +4403,7 @@ async function ensureKeyForSubscription(
     for (const d of priorKeys.docs) {
       if (d.id === key) continue
       replacedPriorKeys.push(d.id)
+      subsToCancel.push(...billingSubsOf(d.data() as KeyDoc).filter((x) => x !== subscriptionId))
       try {
         await d.ref.update({
           redeemedBy: null,
@@ -4143,6 +4425,7 @@ async function ensureKeyForSubscription(
       redeemedAt: new Date().toISOString(),
       autoRedeemedFromWebhook: true,
       replacedPriorKeys,
+      ...(subsToCancel.length ? { subsToCancel } : {}),
     })
   } else {
     await db.collection('productKeys').doc(key).set({
@@ -4164,6 +4447,7 @@ async function ensureKeyForSubscription(
     amount: initialChargePrice, // what was charged now (intro price for a "first" coupon)
     currency: planCurrency,
     fee: pendingFirstSaleFee,
+    saleId: pendingFirstSaleId,
     subscriptionId,
     kind: 'initial',
     referredBy: keyReferredBy || null,
@@ -4214,10 +4498,11 @@ async function ensureKeyForSubscription(
       console.error('[webhook] pro-activated email failed for', key, err)
     }
   }
-  return {
-    ok: true,
-    summary: `created key ${key} for subscription ${subscriptionId}`,
-  }
+  return stopReplacedSubs(
+    db.collection('productKeys').doc(key),
+    'Replaced by a new subscription',
+    `created key ${key} for subscription ${subscriptionId}`,
+  )
 }
 
 async function handleSubscriptionEnded(
@@ -4942,7 +5227,14 @@ async function handleCreateSubscription(
     // shared RENEW_TOKEN_SECRET means tokens minted by either
     // file verify identically.
     const claims = verifyRenewTokenLocal(body.renewToken.trim())
-    if (claims) {
+    // Never fall through to a new purchase: the buyer meant to extend a key,
+    // and would pay full price for a second one.
+    if (!claims) {
+      return res
+        .status(400)
+        .json({ ok: false, error: 'הקישור לחידוש כבר לא בתוקף. היכנסו לחשבון שלי ולחצו שוב על חידוש או שינוי תוכנית.' })
+    }
+    {
       renewKeyId = claims.key
       // The renew token's uid also implies the linkToUid — useful
       // for the email-link renewal flow where there's no session
@@ -4974,7 +5266,12 @@ async function handleCreateSubscription(
               billingHistory?: Array<{ amount?: number }> | null
             }
           | undefined
-        if (keyData) {
+        if (!keyData) {
+          return res
+            .status(404)
+            .json({ ok: false, error: 'המנוי שרציתם לחדש כבר לא קיים. אפשר לרכוש מנוי חדש, או לפנות אלינו לעזרה.' })
+        }
+        {
           currentKeyCouponPct = carriedCouponPct(keyData)
           currentKeyTier = normTier(keyData.tier)
           currentKeyExpiresAt = keyData.expiresAt ?? null
@@ -4990,6 +5287,7 @@ async function handleCreateSubscription(
           '[paypal/create-subscription] renewToken key lookup failed:',
           err,
         )
+        return res.status(503).json({ ok: false, error: 'לא הצלחנו לטעון את פרטי המנוי. נסו שוב בעוד רגע.' })
       }
     }
   }
@@ -5000,6 +5298,14 @@ async function handleCreateSubscription(
   }
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ ok: false, error: 'כתובת מייל לא תקינה' })
+  }
+  // One subscription per customer: a plan change goes through the account page
+  // (renewToken), which keeps the key and stops the old subscription.
+  if (!renewKeyId && (await payingKeyOf(linkToUid, email))) {
+    return res.status(409).json({
+      ok: false,
+      error: 'כבר יש לכם מנוי פעיל. כדי לשנות תוכנית או לחדש, היכנסו לחשבון שלי באתר, וכך לא תחויבו פעמיים.',
+    })
   }
   // No rate-limit on this endpoint by design.
   //
@@ -5916,14 +6222,17 @@ async function refundSubscriptionCharge(
 
 /** Put a refund on the tax ledger so revenue, VAT and partner commission stop
  *  counting money that went back. It lands on the ledger entry of the charge
- *  it refunds (the latest charge of that subscription); if that charge only
- *  lives in the key's billingHistory, the ledger entry is created from it. */
+ *  it refunds (`saleId`, or the latest charge of that subscription); if that
+ *  charge only lives in the key's billingHistory, the ledger entry is created
+ *  from it. A refund is counted once, however often it's reported: true only
+ *  the first time. */
 async function recordCasualRefund(args: {
   subscriptionId: string
   key: KeyDoc & { billingHistory?: Array<{ at?: string; amount?: number; currency?: string; fee?: number; eventId?: string }>; buyerName?: string; referredBy?: string }
   amount: number
   refundId: string
-}): Promise<void> {
+  saleId?: string | null
+}): Promise<boolean> {
   try {
     const db = getDb()
     const at = new Date().toISOString()
@@ -5931,15 +6240,19 @@ async function recordCasualRefund(args: {
       .collection('casualLedger')
       .where('subscriptionId', '==', args.subscriptionId)
       .get()
-    let target = snap.docs
-      .map((d) => ({ ref: d.ref, at: String((d.data() as { at?: string }).at || '') }))
-      .sort((a, b) => b.at.localeCompare(a.at))[0]?.ref
+    const known = (d: { refunds?: Array<{ id?: string }> } | undefined) =>
+      !!d?.refunds?.some((r) => r.id === args.refundId)
+    if (snap.docs.some((d) => known(d.data()))) return false
+    let target = (
+      (args.saleId && snap.docs.find((d) => d.data().saleId === args.saleId)) ||
+      [...snap.docs].sort((a, b) => String(b.data().at || '').localeCompare(String(a.data().at || '')))[0]
+    )?.ref
     if (!target) {
       const hist = Array.isArray(args.key.billingHistory) ? args.key.billingHistory : []
       const last = hist
         .filter((h) => typeof h.amount === 'number' && h.amount > 0 && h.at)
         .sort((a, b) => String(b.at).localeCompare(String(a.at)))[0]
-      if (!last) return
+      if (!last) throw new Error('no charge to record the refund on')
       const id = last.eventId || `${args.subscriptionId}:${last.at}:${last.amount}`
       target = db.collection('casualLedger').doc(id)
       await target.set(
@@ -5958,18 +6271,25 @@ async function recordCasualRefund(args: {
         { merge: true },
       )
     }
-    await target.set(
-      {
-        refundedAmount: FieldValue.increment(args.amount),
-        refunds: FieldValue.arrayUnion({ id: args.refundId, amount: args.amount, at }),
-      },
-      { merge: true },
-    )
+    const ref = target
+    return await db.runTransaction(async (tx) => {
+      if (known((await tx.get(ref)).data())) return false
+      tx.set(
+        ref,
+        {
+          refundedAmount: FieldValue.increment(args.amount),
+          refunds: FieldValue.arrayUnion({ id: args.refundId, amount: args.amount, at }),
+        },
+        { merge: true },
+      )
+      return true
+    })
   } catch (err) {
     console.warn('[casualLedger] refund write failed (ignored):', err)
-    void sendTelegramAlert(
+    await sendTelegramAlert(
       `⚠️ החזר של ${args.amount} בוצע אבל לא נרשם ביומן ההכנסות (מנוי ${args.subscriptionId}). צריך לרשום ידנית.`,
     )
+    return false
   }
 }
 
@@ -6107,7 +6427,10 @@ async function handleCancel(req: VercelRequest, res: VercelResponse) {
     })
   }
 
-  await cancelScheduledChange(key as Parameters<typeof cancelScheduledChange>[0], keyDoc.ref, reason)
+  if (!(await cancelScheduledChange(key as Parameters<typeof cancelScheduledChange>[0], keyDoc.ref, reason))) {
+    await releaseLock()
+    return res.status(502).json({ ok: false, error: 'פייפאל לא הגיבו לבקשת הביטול, והמנוי עדיין פעיל. נסו שוב בעוד רגע.' })
+  }
   let alreadyCancelledAtPaypal = false
   try {
     await paypalCall(
@@ -6168,6 +6491,7 @@ async function handleCancel(req: VercelRequest, res: VercelResponse) {
       key: key as Parameters<typeof recordCasualRefund>[0]['key'],
       amount: refunded.amount,
       refundId: refunded.id,
+      saleId: captureId,
     })
   }
 
@@ -6855,6 +7179,8 @@ async function recordCasualCharge(args: {
   amount: number
   currency: string
   fee?: number
+  /** PayPal's id of the payment itself — finds the charge a refund belongs to. */
+  saleId?: string | null
   subscriptionId?: string | null
   kind: 'initial' | 'renewal'
   /** Partner code this charge is attributed to. Stored on the ledger so
@@ -6875,6 +7201,7 @@ async function recordCasualCharge(args: {
           amount: args.amount,
           currency: (args.currency || 'ILS').toUpperCase(),
           fee: typeof args.fee === 'number' ? args.fee : 0,
+          ...(args.saleId ? { saleId: args.saleId } : {}),
           subscriptionId: args.subscriptionId || null,
           kind: args.kind,
           referredBy: args.referredBy || null,
@@ -10097,6 +10424,9 @@ async function handleAdminGrantPro(req: VercelRequest, res: VercelResponse) {
     .collection('productKeys')
     .where('redeemedBy', '==', targetUid)
     .get()
+  if (priorKeysSnap.docs.some((d) => billingSubsOf(d.data() as KeyDoc).length)) {
+    return res.status(409).json({ ok: false, error: PAYING_ACCOUNT })
+  }
   const replacedAt = new Date().toISOString()
 
   const newKey = generateKeyString()
@@ -10988,31 +11318,34 @@ async function handleAdminDeleteUser(req: VercelRequest, res: VercelResponse) {
 
   // ── Product keys — cancel active PayPal subs, then delete the keys ──
   try {
-    const keys = await db
-      .collection('productKeys')
-      .where('redeemedBy', '==', uid)
-      .get()
+    // Held now, released earlier, or bought with this email and never entered
+    // in the app — each may still be billing.
+    const col = db.collection('productKeys')
+    const found = await Promise.all([
+      col.where('redeemedBy', '==', uid).get(),
+      col.where('releasedFromUid', '==', uid).get(),
+      ...(email ? [col.where('buyerEmail', '==', email).get()] : []),
+    ])
+    const docs = new Map(
+      found
+        .flatMap((s) => s.docs)
+        .filter((d) => !d.data().redeemedBy || d.data().redeemedBy === uid)
+        .map((d) => [d.id, d]),
+    )
     let n = 0
     let cancelled = 0
-    for (const doc of keys.docs) {
-      const k = doc.data() as {
-        subscriptionId?: string
-        subscriptionStatus?: string
-        scheduledChange?: { subscriptionId?: string } | null
+    for (const doc of docs.values()) {
+      const subs = billingSubsOf(doc.data() as KeyDoc)
+      const left = await stopBillingOf([doc], 'account deleted by admin')
+      if (left.length) {
+        // Keep the key: it is the only record of who is being billed.
+        errors.push(`paypal: subscription still billing ${left.join(', ')}`)
+        await sendTelegramAlert(
+          `🚨 חשבון נמחק אבל פייפאל לא עצרו את המנוי שלו, והלקוח ימשיך להיות מחויב.\nמנוי: ${left.join(', ')}\nצריך לעצור אותו באתר של פייפאל.`,
+        )
+        continue
       }
-      await cancelScheduledChange(k, doc.ref, 'account deleted by admin')
-      if (k.subscriptionId && k.subscriptionStatus === 'active') {
-        try {
-          await paypalCall(
-            'POST',
-            `/v1/billing/subscriptions/${k.subscriptionId}/cancel`,
-            { reason: 'account deleted by admin' },
-          )
-          cancelled += 1
-        } catch {
-          /* already cancelled / not found — fine */
-        }
-      }
+      cancelled += subs.length
       await doc.ref.delete()
       n += 1
     }
@@ -11233,11 +11566,12 @@ async function handleAdminSetUserSubscription(
   const db = getDb()
 
   if (sub === 'free') {
+    const held = await db.collection('productKeys').where('redeemedBy', '==', uid).get()
+    if ((await stopBillingOf(held.docs, 'Set to free by admin')).length) {
+      return res.status(502).json({ ok: false, error: STILL_BILLING })
+    }
     try {
-      const keysSnap = await db
-        .collection('productKeys')
-        .where('redeemedBy', '==', uid)
-        .get()
+      const keysSnap = held
       await Promise.all(
         keysSnap.docs.map((k) =>
           k.ref.update(
@@ -11292,6 +11626,10 @@ async function handleAdminApproveTrial(
   const db = getDb()
 
   if (body.demoteFirst) {
+    const held = await db.collection('productKeys').where('redeemedBy', '==', uid).get()
+    if ((await stopBillingOf(held.docs, 'Moved to a trial by admin')).length) {
+      return res.status(502).json({ ok: false, error: STILL_BILLING })
+    }
     await db
       .collection('users')
       .doc(uid)
@@ -12635,7 +12973,9 @@ async function handleAdminCancelSubscription(
     return res.status(200).json({ ok: true, alreadyCancelled: true })
   }
 
-  await cancelScheduledChange(key as Parameters<typeof cancelScheduledChange>[0], keyDoc.ref, reason)
+  if (!(await cancelScheduledChange(key as Parameters<typeof cancelScheduledChange>[0], keyDoc.ref, reason))) {
+    return res.status(502).json({ ok: false, error: STILL_BILLING })
+  }
   try {
     await paypalCall(
       'POST',
@@ -12706,6 +13046,7 @@ async function handleAdminRefundSubscription(
   const start = new Date(end.getTime() - 730 * 24 * 60 * 60 * 1000)
   let latest: {
     id: string
+    status: string
     value: string
     currency: string
     time: string
@@ -12720,12 +13061,16 @@ async function handleAdminRefundSubscription(
       )}&end_time=${encodeURIComponent(end.toISOString())}`,
     )
     for (const t of payload.transactions ?? []) {
-      if ((t.status || '').toUpperCase() !== 'COMPLETED') continue
+      // A refunded charge stays "the last charge": pressing refund again must
+      // never move on to the month before it.
+      const status = (t.status || '').toUpperCase()
+      if (!['COMPLETED', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(status)) continue
       const g = t.amount_with_breakdown?.gross_amount
-      if (!t.id || !g?.value) continue
+      if (!t.id || !g?.value || !(Number(g.value) > 0)) continue
       if (!latest || String(t.time || '') > latest.time) {
         latest = {
           id: t.id,
+          status,
           value: g.value,
           currency: g.currency_code || 'ILS',
           time: String(t.time || ''),
@@ -12744,8 +13089,14 @@ async function handleAdminRefundSubscription(
       .json({ ok: false, error: 'לא נמצאה עסקה שניתן להחזיר עליה כסף' })
   }
 
+  if (latest.status !== 'COMPLETED') {
+    return res.status(409).json({
+      ok: false,
+      error: 'על החיוב האחרון כבר בוצע החזר. אם צריך להחזיר סכום נוסף, זה נעשה באתר של פייפאל, וההכנסות יתעדכנו לבד.',
+    })
+  }
+
   // Optional partial amount; default = full refund of the last charge.
-  let refundBody: unknown = undefined
   const reqAmount =
     typeof body.amount === 'number'
       ? body.amount
@@ -12759,30 +13110,28 @@ async function handleAdminRefundSubscription(
         error: `הסכום גדול מהחיוב האחרון (${latest.value} ${latest.currency})`,
       })
     }
-    refundBody = {
-      amount: { value: reqAmount.toFixed(2), currency_code: latest.currency },
-      note_to_payer: (body.note || 'Refund issued by support').slice(0, 250),
-    }
-  } else if (body.note) {
-    refundBody = { note_to_payer: String(body.note).slice(0, 250) }
   }
+  const adminRefundAmount =
+    Number.isFinite(reqAmount) && reqAmount > 0 ? reqAmount : Number(latest.value)
 
   let adminRefundId = ''
   try {
-    const r = await paypalCall<{ id?: string }>(
-      'POST',
-      `/v2/payments/captures/${encodeURIComponent(latest.id)}/refund`,
-      refundBody,
-    )
-    adminRefundId = r?.id || ''
+    // A double click is one refund: the request id is the charge + amount.
+    adminRefundId = (
+      await refundSubscriptionCharge(
+        latest.id,
+        adminRefundAmount,
+        latest.currency,
+        body.note || 'Refund issued by support',
+      )
+    ).id
   } catch (err) {
     const message = err instanceof Error ? err.message : 'שגיאה'
     return res
       .status(502)
       .json({ ok: false, error: `החזר דרך PayPal נכשל: ${message}` })
   }
-  const adminRefundAmount =
-    Number.isFinite(reqAmount) && reqAmount > 0 ? reqAmount : Number(latest.value)
+  let stopped = true
 
   // A refund always also STOPS the subscription — no point refunding a
   // charge and then letting it bill again. Best-effort: the refund
@@ -12803,31 +13152,21 @@ async function handleAdminRefundSubscription(
         subscriptionId,
         key: key as Parameters<typeof recordCasualRefund>[0]['key'],
         amount: adminRefundAmount,
-        refundId: adminRefundId || `admin-${latest.id}-${Date.now()}`,
+        refundId: adminRefundId,
+        saleId: latest.id,
       })
       if (
         key.subscriptionStatus !== 'cancelled' &&
         key.subscriptionStatus !== 'expired'
       ) {
-        await cancelScheduledChange(
-          key as Parameters<typeof cancelScheduledChange>[0],
-          keyDoc.ref,
-          'Refund issued by support',
-        )
-        await paypalCall(
-          'POST',
-          `/v1/billing/subscriptions/${subscriptionId}/cancel`,
-          { reason: 'Refund issued by support' },
-        ).catch((e) =>
-          console.warn('[admin-refund] auto-cancel warn:', e),
-        )
-        await keyDoc.ref.update({
-          subscriptionStatus: 'cancelled',
-          subscriptionCancelledAt: new Date().toISOString(),
-          subscriptionCancelReason: `Refunded by admin (${admin})`,
-        })
+        stopped = !(await stopBillingOf([keyDoc], `Refunded by admin (${admin})`)).length
+        if (!stopped) {
+          await sendTelegramAlert(
+            `🚨 ההחזר בוצע אבל פייפאל לא עצרו את המנוי, והלקוח יחויב שוב.\nמנוי: ${subscriptionId}\nצריך לעצור אותו מפאנל הניהול או באתר של פייפאל.`,
+          )
+        }
         const recipient = key.buyerEmail || key.redeemedByEmail
-        if (recipient) {
+        if (recipient && stopped) {
           void sendCancellationEmail({
             to: recipient,
             validUntil: key.expiresAt ? new Date(key.expiresAt) : null,
@@ -12850,7 +13189,7 @@ async function handleAdminRefundSubscription(
       : latest.value
   return res.status(200).json({
     ok: true,
-    cancelled: true,
+    cancelled: stopped,
     refunded: { value: refundedValue, currency: latest.currency },
   })
 }
@@ -12913,6 +13252,9 @@ async function handleAdminLinkSubscription(
     .collection('productKeys')
     .where('redeemedBy', '==', targetUid)
     .get()
+  if (priorSnap.docs.some((d) => d.id !== keyDoc.id && billingSubsOf(d.data() as KeyDoc).length)) {
+    return res.status(409).json({ ok: false, error: PAYING_ACCOUNT })
+  }
   const replacedAt = new Date().toISOString()
   for (const d of priorSnap.docs) {
     if (d.id === keyDoc.id) continue
@@ -12982,7 +13324,11 @@ async function handleAdminDeleteKey(req: VercelRequest, res: VercelResponse) {
   const body = (req.body || {}) as { keyId?: string }
   const keyId = String(body.keyId || '').trim()
   if (!keyId) return res.status(400).json({ ok: false, error: 'keyId' })
-  await getDb().collection('productKeys').doc(keyId).delete()
+  const ref = getDb().collection('productKeys').doc(keyId)
+  if ((await stopBillingOf([await ref.get()], 'Key deleted by admin')).length) {
+    return res.status(502).json({ ok: false, error: STILL_BILLING })
+  }
+  await ref.delete()
   return res.status(200).json({ ok: true })
 }
 
