@@ -104,6 +104,8 @@ async function handleInfo(req: VercelRequest, res: VercelResponse) {
     buyerEmail?: string
     redeemedByEmail?: string
     expiresAt?: string
+    paidThrough?: string | null
+    paidThroughOf?: string | null
     tier?: string
     // Read the subscription metadata so the BuyPage can decide
     // whether to lock the buyer's current plan card with a
@@ -133,6 +135,7 @@ async function handleInfo(req: VercelRequest, res: VercelResponse) {
     emailMasked: maskEmail(displayEmail),
     tier: data.tier || 'pro',
     expiresAt: expiresAt.toISOString(),
+    paidThrough: paidEndR(data),
     isExpired: expiresAt.getTime() < Date.now(),
     // planDays falls back through both schemas: the newer
     // `planDays` is the canonical field; older keys may have
@@ -144,6 +147,11 @@ async function handleInfo(req: VercelRequest, res: VercelResponse) {
     // the buy page quotes the same prices the checkout charges.
     couponPct: carriedCouponPctR(data),
   })
+}
+
+/** Copy of paidEndOf in api/paypal.ts: a change of plan is priced from here. */
+function paidEndR(k: { expiresAt?: string; paidThrough?: string | null; paidThroughOf?: string | null }): string | null {
+  return (k.paidThrough && k.paidThroughOf === k.expiresAt ? k.paidThrough : k.expiresAt) || null
 }
 
 /** Copy of carriedCouponPct in api/paypal.ts (no shared modules in api/). */
@@ -216,6 +224,8 @@ async function handleSignin(req: VercelRequest, res: VercelResponse) {
       const data = doc.data() as {
         key?: string
         expiresAt?: string
+        paidThrough?: string | null
+        paidThroughOf?: string | null
         tier?: string
         blocked?: boolean
         // Subscription metadata needed by BuyPage to lock the
@@ -242,6 +252,7 @@ async function handleSignin(req: VercelRequest, res: VercelResponse) {
         keyMasked: maskKey(key),
         tier: data.tier || 'pro',
         expiresAt: new Date(expiresMs).toISOString(),
+        paidThrough: paidEndR(data),
         isExpired: expiresMs < now,
         renewToken: signRenewToken(uid, key),
         planDays: data.planDays || data.subscriptionPlanDays || null,

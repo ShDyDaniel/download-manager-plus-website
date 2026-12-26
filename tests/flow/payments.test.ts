@@ -735,3 +735,30 @@ test('admin sets a paying account to free: PayPal stops charging', async () => {
   assert.equal((await admin('admin-set-user-subscription', { uid: 'u1', subscription: 'free' })).status, 200)
   assert.equal(pp.live().length, 0, 'the customer keeps paying and has no access')
 })
+
+/* ── Getting the higher plan for less than it costs ── */
+test('months of Basic bought ahead, then an upgrade: the difference is paid for all of them', async () => {
+  await buy({ uid: 'u1', tier: 'basic' })
+  const k = await onlyKey()
+  for (let i = 0; i < 3; i++) await buy({ tier: 'basic', renewToken: renewToken('u1', k.id) })
+  const total = async () => (await ledger()).reduce((s, x) => s + x.amount, 0)
+  const before = await total()
+  await buy({ tier: 'ultra', renewToken: renewToken('u1', k.id) })
+  const paid = (await total()) - before
+  assert.ok(paid > 225 && paid < 250, `paid ${paid} for four months of a 60 difference`)
+  assert.equal((await onlyKey()).tier, 'ultra')
+})
+test('an upgrade approved after a year of Basic was added: the year is not turned into Ultra', async () => {
+  await buy({ uid: 'u1', tier: 'basic' })
+  const k = await onlyKey()
+  await daysPass(k.id, 24)
+  const up = await api('create-subscription', { plan: 'monthly', tier: 'ultra', renewToken: renewToken('u1', k.id) })
+  assert.ok(up.json.ok, up.json.error)
+  await buy({ tier: 'basic', plan: 'yearly', renewToken: renewToken('u1', k.id) })
+  approve(up.json.subscriptionId)
+  await flush()
+  const now = await onlyKey()
+  assert.equal(now.tier, 'ultra')
+  const left = (Date.parse(now.expiresAt) - Date.now()) / DAY
+  assert.ok(left > 90 && left < 125, `${left} days of Ultra`)
+})

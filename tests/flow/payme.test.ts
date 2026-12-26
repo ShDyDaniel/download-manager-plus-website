@@ -375,3 +375,100 @@ test('someone else’s purchase number tells them nothing', async () => {
   const s = (await status(`PM-${c.id.replace(/-/g, '').toUpperCase()}`)).json
   assert.deepEqual(Object.keys(s).sort(), ['ok', 'state', 'subscriptionId'])
 })
+
+/* ── More attempts to cheat ── */
+test('one purchase number, two different orders at once: what was paid for is what is given', async () => {
+  for (let i = 0; i < 8; i++) {
+    await w.resetWorld()
+    const c = card('OK')
+    await Promise.all([
+      buyWith(c, { tier: 'basic', email: 'a@gmail.com' }),
+      ...[1, 2, 3].map((n) => buyWith(c, { tier: 'ultra', plan: 'yearly', email: `b${n}@gmail.com` })),
+    ])
+    await flush()
+    const k = await onlyKey()
+    const price = { basic: 29.9, ultra: 899 }[k.tier as 'basic' | 'ultra']
+    assert.equal(charged(), price, `paid ${charged()} for ${k.tier}`)
+    assert.equal(k.planDays, k.tier === 'ultra' ? 365 : 30)
+  }
+})
+test('changing the plan again every day does not add free days', async () => {
+  await buy({ uid: 'u1', tier: 'basic' })
+  const k = await onlyKey()
+  await daysPass(k.id, daysLeft(k.expiresAt) - 0.6)
+  const paid = charged()
+  let free = 0
+  for (let day = 0; day < 12 && charged() === paid; day++) {
+    const now = await onlyKey()
+    if (Date.parse(now.expiresAt) < Date.now()) break
+    await change(k.id, day % 2 ? 'basic' : now.tier === 'ultra' ? 'pro' : 'ultra', card('OK'), { plan: day % 2 ? 'yearly' : 'monthly' })
+    await flush()
+    await daysPass(k.id, 1)
+    free++
+  }
+  assert.ok(free <= 5, `${free} days without paying`)
+})
+test('an upgrade priced for a few days, approved after a year was added: not a year of the higher plan', async () => {
+  await buy({ uid: 'u1', tier: 'basic' })
+  const k = await onlyKey()
+  await daysPass(k.id, 24)
+  const up = await change(k.id, 'ultra', card('CHALLENGE'))
+  assert.equal(up.json.state, 'challenge', up.json.error)
+  const year = await change(k.id, 'basic', card('OK'), { plan: 'yearly' })
+  assert.equal(year.json.state, 'done', year.json.error)
+  await flush()
+  assert.ok(daysLeft((await onlyKey()).expiresAt) > 360)
+  approve(up.json.subscriptionId)
+  await flush()
+  const now = await onlyKey()
+  assert.equal(now.tier, 'ultra')
+  // 299 for a year of Basic is worth about 100 days of Ultra.
+  const left = daysLeft(now.expiresAt)
+  assert.ok(left > 90 && left < 125, `${left} days of Ultra`)
+})
+test('one key, two e-mail addresses at the same moment: one charge', async () => {
+  await buy({ uid: 'u1', tier: 'basic' })
+  const k = await onlyKey()
+  const before = charged()
+  await Promise.all(['x@gmail.com', 'y@gmail.com', MAIL].map((email) => change(k.id, 'ultra', card('OK'), { email })))
+  await flush()
+  assert.ok(charged() - before <= 60.01, `charged ${charged() - before}`)
+  assert.equal(pp.live().length, 1)
+})
+test('made-up fields in the request change nothing', async () => {
+  for (const x of [{ tier: 'free' }, { plan: 'lifetime' }, { plan: 'daily' }, { renewToken: 'x.y.z' }, { email: '' }]) {
+    const r = await buyWith(card('OK'), x)
+    assert.ok(r.status >= 400, JSON.stringify(x))
+  }
+  for (const c of [{ charge: 0 }, { charge: -1 }, { charge: 'NaN' }, { recurring: 1 }, { charge: null }]) {
+    assert.equal((await buyWith(card('OK', c))).status, 409, JSON.stringify(c))
+  }
+  for (const c of [{ id: '../x' }, { id: 5 }, { token: '' }, { token: { a: 1 } }, { client: '' }, { name: ' ' }]) {
+    assert.equal((await buyWith(card('OK', c))).status, 400, JSON.stringify(c))
+  }
+  assert.equal(charged(), 0)
+  assert.equal((await keys()).length, 0)
+  const r = await buyWith(card('OK', { firstCharge: 1, price: 1, paidAt: 'x' }), { price: 1, lockedPrice: 1, firstCharge: 0, scheduled: true })
+  assert.equal(r.json.state, 'done')
+  assert.equal(charged(), 49.9)
+})
+test('a plan cannot be bought on someone else’s key', async () => {
+  await buy({ uid: 'u1', tier: 'basic' })
+  const k = await onlyKey()
+  const forged = renewToken('u2', k.id).split('.')
+  forged[1] = renewToken('u1', k.id).split('.')[1]
+  const r = await api('create-subscription', { plan: 'monthly', tier: 'ultra', renewToken: forged.join('.'), card: card('OK') })
+  assert.ok(r.status >= 400)
+  assert.equal((await onlyKey()).tier, 'basic')
+})
+test('many stolen cards from many addresses: stopped, and the owner is told', async () => {
+  telegrams.length = 0
+  let stopped = 0
+  for (let i = 0; i < 70; i++) {
+    const r = await api('create-subscription', { plan: 'monthly', tier: 'pro', email: `t${i}@gmail.com`, card: card('DECLINE') }, { 'x-forwarded-for': `10.1.${i}.1` })
+    if (r.status === 429) stopped++
+  }
+  assert.ok(calls('pay-sale').length <= 60, `${calls('pay-sale').length} cards were tried`)
+  assert.ok(stopped >= 10)
+  assert.ok(telegrams.length >= 1 && telegrams.length <= 2, `${telegrams.length} notices`)
+})

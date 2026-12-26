@@ -95,6 +95,9 @@ interface RenewInfo {
   emailMasked: string
   tier: string
   expiresAt: string
+  /** Where the paid time ends — a change of plan is priced from here. Access
+   *  (expiresAt) may run up to a few days longer. */
+  paidThrough?: string | null
   isExpired: boolean
   /** The current plan's cycle length (30 for monthly, 365 for
    *  yearly). Null only for legacy keys created before the field
@@ -119,6 +122,9 @@ interface RenewableKey {
   keyMasked: string
   tier: string
   expiresAt: string
+  /** Where the paid time ends — a change of plan is priced from here. Access
+   *  (expiresAt) may run up to a few days longer. */
+  paidThrough?: string | null
   isExpired: boolean
   renewToken: string
   planDays: number | null
@@ -386,8 +392,9 @@ export function BuyPage() {
     const currentEff = ownPrice(currentTier, plan)
     const newEff = ownPrice(targetTier, plan)
     const kind = tierRank(targetTier) > tierRank(currentTier) ? ('upgrade' as const) : ('downgrade' as const)
-    const expMs = Date.parse(renewInfo.expiresAt || '')
-    const base = { kind, currentTier, targetTier, recurring: newEff, effectiveDate: renewInfo.expiresAt }
+    const paidEnd = renewInfo.paidThrough || renewInfo.expiresAt
+    const expMs = Date.parse(paidEnd || '')
+    const base = { kind, currentTier, targetTier, recurring: newEff, effectiveDate: paidEnd }
     if (!(expMs > Date.now())) return { ...base, payNow: newEff, later: false, prorated: false }
     const currentPlan =
       renewInfo.planDays === 365 ? 'yearly' : renewInfo.planDays === 30 ? 'monthly' : null
@@ -396,12 +403,12 @@ export function BuyPage() {
     }
     const diff = Math.round((newEff - currentEff) * 100) / 100
     if (!(diff > 0)) return { ...base, payNow: newEff, later: false, prorated: false }
-    // The share of the paid period that's left, by time (the server's
+    // All the paid time that's left, in periods (the server's
     // upgradeProration).
     const start = new Date(expMs)
     start.setMonth(start.getMonth() - (plan === 'yearly' ? 12 : 1))
     const periodMs = expMs - start.getTime()
-    const leftMs = Math.min(periodMs, expMs - Date.now())
+    const leftMs = expMs - Date.now()
     const payNow = periodMs > 0 ? Math.round(((diff * leftMs) / periodMs) * 100) / 100 : 0
     return { ...base, payNow, later: false, prorated: true }
   })()
@@ -1012,6 +1019,7 @@ export function BuyPage() {
       emailMasked: maskEmail(signinEmail),
       tier: item.tier,
       expiresAt: item.expiresAt,
+      paidThrough: item.paidThrough,
       isExpired: item.isExpired,
       planDays: item.planDays,
       subscriptionStatus: item.subscriptionStatus,

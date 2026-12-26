@@ -169,6 +169,13 @@ test('proration = the difference × the share of the period left, by time', () =
   assert.equal(upgradeProration({ diff: 200, plan: 'yearly', expiresAtMs: exp, nowMs: exp }), 0)
   assert.equal(upgradeProration({ diff: 200, plan: 'yearly', expiresAtMs: exp, nowMs: exp + DAY_MS }), 0)
 })
+test('months bought ahead are all paid for in an upgrade, not just one', () => {
+  const start = new Date(2026, 8, 14, 12)
+  const one = addCalendarSubscriptionPeriod(start, 30).getTime()
+  const three = addCalendarSubscriptionPeriod(new Date(addCalendarSubscriptionPeriod(new Date(one), 30)), 30).getTime()
+  const cost = upgradeProration({ diff: 60, plan: 'monthly', expiresAtMs: three, nowMs: start.getTime() })
+  assert.ok(Math.abs(cost - 180) < 4, String(cost))
+})
 test('yearly Basic, upgraded to Pro a day later: pays the difference for 364 of 365 days, now', () => {
   const exp = yearEnd(1)
   const r = q({ tier: 'pro', plan: 'yearly', renewal: true, currentTier: 'basic', currentPlan: 'yearly', currentExpiresAtMs: exp })!

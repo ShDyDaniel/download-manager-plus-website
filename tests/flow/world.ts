@@ -549,6 +549,7 @@ export async function daysPass(keyId: string, days: number) {
   const back = (iso?: string | null) => (iso ? new Date(Date.parse(iso) - days * DAY).toISOString() : iso)
   await ref.update({
     expiresAt: back(k.expiresAt),
+    ...(k.paidThrough ? { paidThrough: back(k.paidThrough), paidThroughOf: back(k.paidThroughOf) } : {}),
     subscriptionStartedAt: back(k.subscriptionStartedAt) ?? null,
     ...(k.activationCharge ? { 'activationCharge.at': back(k.activationCharge.at) } : {}),
     ...(k.scheduledChange ? { 'scheduledChange.startAt': back(k.scheduledChange.startAt) } : {}),

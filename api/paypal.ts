@@ -3419,6 +3419,7 @@ async function paymeAdapter(
       status,
       ...(d.scheduled ? { start_time: d.startAt } : {}),
       paid_until: d.paidUntil,
+      paid_through: d.nextFrom,
       billing_info: d.paidAt ? { last_payment: { amount: { value: d.firstCharge.toFixed(2) } } } : {},
       subscriber: { email_address: d.email, name: { given_name, surname: rest.join(' ') } },
     },
@@ -3513,7 +3514,10 @@ async function advancePayme(id: string): Promise<PaymeDoc | null> {
         .doc(id)
         .set({ firstSaleId: d.saleId, firstSaleAmount: d.firstCharge, firstSaleFee: fee }, { merge: true })
     } else {
-      if (sale && d.state !== 'declined') await save({ state: 'declined', redirectUrl: null, error: paymeDeclined(sale.sale_error_text) })
+      if (sale && d.state !== 'declined') {
+        await save({ state: 'declined', redirectUrl: null, error: paymeDeclined(sale.sale_error_text) })
+        await paymeCountDecline()
+      }
       return d
     }
   }
@@ -3707,6 +3711,37 @@ async function paymePurchase(browserId: unknown): Promise<PaymeDoc | undefined> 
   return isPaymeSub(id) ? ((await paymeRef(id).get()).data() as PaymeDoc | undefined) : undefined
 }
 
+/** Refused cards, over the whole site. Thieves try out lists of stolen cards
+ *  from many addresses at once, which the limits per buyer don't see: the owner
+ *  is told early, and past PAYME_DECLINES_STOP in an hour the form pauses. */
+const PAYME_DECLINES_TELL = 20
+const PAYME_DECLINES_STOP = 50
+const paymeDeclinesRef = () => getDb().collection('rateLimits').doc('payme-declines')
+async function paymeTooManyDeclines(): Promise<boolean> {
+  const x = (await paymeDeclinesRef().get()).data() as { windowStart?: number; count?: number } | undefined
+  return !!x && Date.now() - (x.windowStart || 0) < 3_600_000 && (x.count || 0) >= PAYME_DECLINES_STOP
+}
+async function paymeCountDecline(): Promise<void> {
+  try {
+    const count = await getDb().runTransaction(async (tx) => {
+      const x = (await tx.get(paymeDeclinesRef())).data() as { windowStart?: number; count?: number } | undefined
+      const fresh = !x || Date.now() - (x.windowStart || 0) >= 3_600_000
+      const n = fresh ? 1 : (x.count || 0) + 1
+      tx.set(paymeDeclinesRef(), { windowStart: fresh ? Date.now() : x.windowStart, count: n })
+      return n
+    })
+    if (count === PAYME_DECLINES_TELL || count === PAYME_DECLINES_STOP) {
+      await sendTelegramAlert(
+        count === PAYME_DECLINES_STOP
+          ? `🛑 ${count} כרטיסים נדחו בפיימי בתוך שעה. התשלום באתר הושהה עד סוף השעה.`
+          : `⚠️ ${count} כרטיסים נדחו בפיימי בתוך שעה. ייתכן שמישהו מנסה כרטיסים גנובים. אם זה יימשך, התשלום באתר יושהה לבד.`,
+      )
+    }
+  } catch (err) {
+    console.error('[payme] counting a refused card failed:', err instanceof Error ? err.message : err)
+  }
+}
+
 type PaymeCard = {
   /** The purchase's id, made by the browser: pressing twice is one purchase. */
   id?: unknown
@@ -3774,9 +3809,16 @@ async function paymeCheckout(
   if (!(await tryRateLimit(`payme-ip-${hash(ip)}`, 15, 3600)) || !(await tryRateLimit(`payme-mail-${hash(email)}`, 10, 3600))) {
     return res.status(429).json({ ok: false, error: 'היו יותר מדי ניסיונות תשלום. נסו שוב בעוד שעה, או פנו אלינו.' })
   }
+  if (await paymeTooManyDeclines()) {
+    return res.status(429).json({ ok: false, error: 'התשלום באתר מושהה לזמן קצר. לא חויבתם. נסו שוב בעוד שעה, או פנו אלינו.' })
+  }
 
-  const buyerLock = getDb().collection('rateLimits').doc(`payme-buyer-${hash(email)}`)
-  const done = await withDocLock(buyerLock, 'lockAt', async () => {
+  // One purchase at a time for an e-mail address, and for a key (its owner can
+  // type any address).
+  const lock = (what: string) => getDb().collection('rateLimits').doc(`payme-buyer-${hash(what)}`)
+  const oneAtATime = <T,>(fn: () => Promise<T>) =>
+    withDocLock(lock(email), 'lockAt', () => (a.renewKeyId ? withDocLock(lock(`key:${a.renewKeyId}`), 'lockAt', fn) : fn()))
+  const done = await oneAtATime(async () => {
     // An earlier press whose answer got lost may have been paid.
     const recent = await getDb().collection('paymeSubs').where('email', '==', email).get()
     for (const x of recent.docs) {
@@ -3827,20 +3869,21 @@ async function paymeCheckout(
       buyerKey: token,
       ended: false,
     }
-    await getDb()
-      .collection('pendingSubscriptions')
-      .doc(id)
-      .set({
-        ...a.pending,
-        subscriptionId: id,
-        planId: `PLAN-${id}`,
-        provider: 'payme',
-        status: 'APPROVAL_PENDING',
-        lockedPrice: firstCharge,
-        setupFee: quote.shape === 'setup' ? firstCharge : 0,
-      })
+    // Both or neither: two different orders sent under one id must not mix,
+    // one's price with the other's plan.
+    const both = getDb().batch()
+    both.create(ref, doc)
+    both.set(getDb().collection('pendingSubscriptions').doc(id), {
+      ...a.pending,
+      subscriptionId: id,
+      planId: `PLAN-${id}`,
+      provider: 'payme',
+      status: 'APPROVAL_PENDING',
+      lockedPrice: firstCharge,
+      setupFee: quote.shape === 'setup' ? firstCharge : 0,
+    })
     try {
-      await ref.create(doc)
+      await both.commit()
     } catch (err) {
       // This very purchase is already running (pressed twice at one moment).
       const running = (await ref.get()).data() as PaymeDoc | undefined
@@ -3888,6 +3931,7 @@ async function paymeCheckout(
           console.error('[payme] pay-sale failed:', err instanceof Error ? err.message : err)
           if (refused) {
             await ref.set({ state: 'declined', buyerKey: null, error: paymeDeclined((err as PaymeError).details) }, { merge: true })
+            await paymeCountDecline()
           }
           // No answer: advancePayme asks PayMe whether it was paid.
         }
@@ -4752,8 +4796,10 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
     plan_id: string
     status: string
     start_time?: string
-    /** PayMe only: the end of the day of the next charge (paymeSchedule). */
+    /** PayMe only: the end of the day of the next charge (paymeSchedule), and
+     *  where the paid time itself ends (paidEndOf). */
     paid_until?: string
+    paid_through?: string
     billing_info?: { last_payment?: { amount?: { value?: string } } }
     subscriber: {
       email_address: string
@@ -4835,6 +4881,7 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
   // the prorated difference it charged as a setup fee.
   let pendingChange: string | null = null
   let pendingSetupFee = 0
+  let pendingPricedUntil = 0
   // PayPal's fee for the first charge, when its sale event came first.
   let pendingFirstSaleFee = 0
   let pendingFirstSaleAmount = 0
@@ -4853,11 +4900,13 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
         tier?: string | null
         change?: string | null
         setupFee?: number | null
+        pricedUntil?: string | null
         firstSaleFee?: number | null
         firstSaleAmount?: number | null
         firstSaleId?: string | null
       }
       pendingFirstSaleAmount = Number(data.firstSaleAmount) || 0
+      pendingPricedUntil = Date.parse(data.pricedUntil || '') || 0
       pendingFirstSaleId = data.firstSaleId || null
       if (typeof data.linkToUid === 'string' && data.linkToUid) {
         linkToUid = data.linkToUid
@@ -4917,6 +4966,9 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
     } else {
       const existing = existingSnap.data() as {
         expiresAt?: string
+        paidThrough?: string | null
+        paidThroughOf?: string | null
+        subscriptionPrice?: number
         subscriptionId?: string
         subscriptionPlanDays?: number
         scheduledChange?: { subscriptionId?: string } | null
@@ -4986,7 +5038,9 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
           },
           // The new plan's first charge may fall a little after the paid
           // period ends (PayMe): access runs until it.
-          ...(sub.paid_until && Date.parse(sub.paid_until) > currentExpMs ? { expiresAt: sub.paid_until } : {}),
+          ...(sub.paid_until && Date.parse(sub.paid_until) > currentExpMs
+            ? { expiresAt: sub.paid_until, paidThrough: paidEndOf(existing), paidThroughOf: sub.paid_until }
+            : {}),
           ...(replaced ? { planChangeCancelledSubId: replaced } : {}),
           ...toCancel,
         })
@@ -5018,11 +5072,25 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
       }
       // Otherwise calendar-aware extension anchored at MAX(current, now), so
       // an early renewal keeps the remaining days.
-      const newExpiresAt = sub.paid_until
+      let newExpiresAt = sub.paid_until
         ? new Date(Math.max(Date.parse(sub.paid_until), currentExpMs))
         : prorated && currentExpMs > Date.now()
           ? new Date(currentExpMs)
           : addCalendarSubscriptionPeriod(new Date(Math.max(currentExpMs, Date.now())), planDays)
+      let paidThroughMs = sub.paid_through ? Math.max(Date.parse(sub.paid_through), 0) : 0
+      // Time added to the key after the upgrade was priced (it was approved
+      // later) was paid at the lower tier's price, and the difference paid now
+      // doesn't cover it. It's worth fewer days of the higher tier.
+      const paidEndMs = Date.parse(paidEndOf(existing) || '') || 0
+      if (prorated && pendingPricedUntil && paidEndMs > pendingPricedUntil + 3_600_000) {
+        const oldDaily = (Number(existing.subscriptionPrice) || 0) / (previousPlanDays || 30)
+        const worth = oldDaily > 0 ? Math.min(1, oldDaily / (planPrice / planDays)) : 1
+        paidThroughMs = Math.max(pendingPricedUntil, Date.now()) + (paidEndMs - Math.max(pendingPricedUntil, Date.now())) * worth
+        newExpiresAt = new Date(Math.max(paidThroughMs, Date.parse(sub.paid_until || '') || 0))
+        await sendTelegramAlert(
+          `ℹ️ שדרוג אושר אחרי שנוסף זמן למנוי: ${buyerEmail}\nהזמן שנוסף הומר לפי המחיר של המסלול החדש. בתוקף עד ${newExpiresAt.toISOString().slice(0, 10)}.\nמנוי: ${subscriptionId}`,
+        )
+      }
       // What PayPal charged on approval.
       const chargeNow = prorated ? pendingSetupFee : initialChargePrice
       // A renewal via the renew/switch flow always mints a NEW
@@ -5064,6 +5132,9 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
       // key has already been moved off the old subscriptionId.
       await existingRef.update({
         expiresAt: newExpiresAt.toISOString(),
+        ...(paidThroughMs > 0 && paidThroughMs < newExpiresAt.getTime()
+          ? { paidThrough: new Date(paidThroughMs).toISOString(), paidThroughOf: newExpiresAt.toISOString() }
+          : { paidThrough: null, paidThroughOf: null }),
         // Tier change (upgrade/downgrade) applies to the SAME key.
         tier: pendingTier,
         subscriptionId,
@@ -5265,6 +5336,7 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
     key,
     tier: pendingTier,
     expiresAt: initialExpiresAt.toISOString(),
+    ...(sub.paid_through ? { paidThrough: sub.paid_through, paidThroughOf: initialExpiresAt.toISOString() } : {}),
     createdAt: new Date().toISOString(),
     createdBy: `${isPaymeSub(subscriptionId) ? 'payme' : 'paypal'}-subscription-${pendingTier}-${planDays === 30 ? 'monthly' : 'yearly'}`,
     buyerEmail,
@@ -5719,9 +5791,19 @@ function tierPrice(c: TierConfigS, plan: 'monthly' | 'yearly'): { regular: numbe
   return { regular, effective: sale > 0 && sale < regular ? sale : regular }
 }
 
-/** The part of a price difference that covers what's left of the paid
- *  period, by time (to the agora). The period is the calendar month/year
- *  ending at `expiresAtMs`. */
+/** Until when a key is PAID for. Access may run a little longer than that: PayMe
+ *  can't charge on every day, and the customer isn't cut off while the charge
+ *  is on its way (paymeSchedule). Prices and new periods count from here and
+ *  never from the longer date — otherwise changing the plan again every day
+ *  would add a free day each time. The note holds only for the expiry it was
+ *  written with: a renewal, or a change by the admin, makes it void. */
+function paidEndOf(k: { expiresAt?: string | null; paidThrough?: string | null; paidThroughOf?: string | null } | undefined): string | null {
+  return (k?.paidThrough && k.paidThroughOf === k.expiresAt ? k.paidThrough : k?.expiresAt) || null
+}
+
+/** The part of a price difference that covers ALL the paid time that's left
+ *  (to the agora): more than one period when several were bought ahead. A
+ *  period is the calendar month/year ending at `expiresAtMs`. */
 function upgradeProration(a: {
   diff: number
   plan: 'monthly' | 'yearly'
@@ -5731,7 +5813,7 @@ function upgradeProration(a: {
   const start = new Date(a.expiresAtMs)
   start.setMonth(start.getMonth() - (a.plan === 'yearly' ? 12 : 1))
   const periodMs = a.expiresAtMs - start.getTime()
-  const leftMs = Math.min(periodMs, Math.max(0, a.expiresAtMs - a.nowMs))
+  const leftMs = Math.max(0, a.expiresAtMs - a.nowMs)
   return periodMs > 0 ? round2((a.diff * leftMs) / periodMs) : 0
 }
 
@@ -6192,6 +6274,8 @@ async function handleCreateSubscription(
               buyerEmail?: string
               tier?: string
               expiresAt?: string | null
+              paidThrough?: string | null
+              paidThroughOf?: string | null
               planDays?: number
               subscriptionPlanDays?: number
               subscriptionId?: string | null
@@ -6209,7 +6293,7 @@ async function handleCreateSubscription(
         {
           currentKeyCouponPct = carriedCouponPct(keyData)
           currentKeyTier = normTier(keyData.tier)
-          currentKeyExpiresAt = keyData.expiresAt ?? null
+          currentKeyExpiresAt = paidEndOf(keyData)
           currentKeyPlanDays = keyData.planDays || keyData.subscriptionPlanDays || 0
           currentKeySubId = keyData.subscriptionId ?? null
           if (!email) {
@@ -6346,6 +6430,7 @@ async function handleCreateSubscription(
         change: quote.change,
         scheduledStartAt,
         recurringPrice: quote.recurring,
+        pricedUntil: currentKeyExpiresAt,
         replacesSubId: renewKeyId && currentKeySubId ? currentKeySubId : null,
       },
     })
@@ -6443,6 +6528,8 @@ async function handleCreateSubscription(
     scheduledStartAt: scheduledStartAt || null,
     setupFee,
     recurringPrice: quote.recurring,
+    // The paid time the difference was priced for.
+    pricedUntil: currentKeyExpiresAt,
     replacesSubId: renewKeyId && currentKeySubId ? currentKeySubId : null,
   })
   return res.status(200).json({
@@ -7077,7 +7164,7 @@ async function computeCancelTerms(
     regularMonthly: finalCfg[tier].priceMonthly,
     feePct: settings.cancelFeePct,
     nowMs: Date.now(),
-    expiresAt: key.expiresAt || null,
+    expiresAt: paidEndOf(key),
   })
   return { terms, captureId: latest.id }
 }
