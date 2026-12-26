@@ -176,6 +176,27 @@ export function PaymentTrustStrip() {
 }
 
 /**
+ * PayPal's card window opens with "save my details and open a PayPal account"
+ * switched on, which adds a password, a birth date and an ID number to the
+ * form. PayPal has no setting for that default (checked 2026-12: not in the
+ * Subscriptions API, the JS SDK or the page's own parameters), so the buyer is
+ * told here, right above the button, that the switch can be turned off.
+ */
+export function NoAccountNote() {
+  return (
+    <div className="noacc">
+      <span className="tgl" aria-hidden>
+        <i />
+      </span>
+      <span>
+        <b>אין צורך לפתוח חשבון PayPal.</b> בחלון התשלום מכבים את ״שמירת הפרטים
+        שלך ופתיחת חשבון״, וממלאים רק את פרטי הכרטיס והכתובת.
+      </span>
+    </div>
+  )
+}
+
+/**
  * The pay area shared by every checkout flow: platform sentence, error, then
  * either the "what's missing" hint (with a dimmed stand-in where the card
  * button will appear), the PayPal loading / failure line, or the container
@@ -233,13 +254,16 @@ export function PayArea({
           טוען את PayPal…
         </div>
       ) : (
-        <div
-          id={containerId}
-          ref={containerRef}
-          className="ppwrap"
-          role="group"
-          aria-label="אפשרויות תשלום של PayPal"
-        />
+        <>
+          <NoAccountNote />
+          <div
+            id={containerId}
+            ref={containerRef}
+            className="ppwrap"
+            role="group"
+            aria-label="אפשרויות תשלום של PayPal"
+          />
+        </>
       )}
       <PaymentTrustStrip />
       <p className="fline">
