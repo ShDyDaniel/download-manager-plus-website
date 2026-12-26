@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { formatPrice } from '../../lib/pricing'
+import { usePayme } from './CardForm'
 
 /**
  * Presentational pieces of the /buy checkout (styles: .pg-buy in
@@ -164,6 +165,17 @@ export function PlatformNote() {
  * it.
  */
 export function PaymentTrustStrip() {
+  if (usePayme()) {
+    return (
+      <div className="trust">
+        <span className="l1">
+          <Lock className="ic" aria-hidden />
+          תשלום מאובטח, מעובד על־ידי <b>PayMe</b>
+        </span>
+        <span className="l2">פרטי הכרטיס מוקלדים ישירות אצל PayMe ולא מגיעים אלינו</span>
+      </div>
+    )
+  }
   return (
     <div className="trust">
       <span className="l1">
@@ -212,7 +224,11 @@ export function PayArea({
   amount,
   sym,
   cycleWord,
+  card,
 }: {
+  /** PayMe's card form — shown instead of PayPal's button when it's in use.
+   *  It shows `error` itself, next to its button. */
+  card?: ReactNode
   /** Hint shown instead of the button while the form isn't complete. */
   gate: string | null
   error: string | null
@@ -227,7 +243,7 @@ export function PayArea({
   return (
     <div className="pay">
       <PlatformNote />
-      {error && (
+      {error && !(card && !gate) && (
         <div className="note err" role="alert">
           <TriangleAlert className="ic" aria-hidden />
           <span>{error}</span>
@@ -243,6 +259,8 @@ export function PayArea({
             כרטיס חיוב או אשראי
           </div>
         </>
+      ) : card ? (
+        card
       ) : sdkError ? (
         <div className="note err" role="alert">
           <TriangleAlert className="ic" aria-hidden />
@@ -292,6 +310,7 @@ export function TermsDialog({
   /** Extra auto-renew line for a locked sale price (off today). */
   saleNote?: ReactNode
 }) {
+  const company = usePayme() ? 'PayMe' : 'PayPal'
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   useEffect(() => {
@@ -347,7 +366,7 @@ export function TermsDialog({
             ששולם, בלי החזר. לפני הביטול מוצג בדיוק כמה יחזור.
           </li>
           <li>
-            <b>אבטחה:</b> התשלום מתבצע ישירות אצל PayPal. אנחנו לא מאחסנים פרטי
+            <b>אבטחה:</b> התשלום מתבצע ישירות אצל {company}. אנחנו לא מאחסנים פרטי
             כרטיס.
           </li>
         </ul>

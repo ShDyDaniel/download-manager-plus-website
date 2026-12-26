@@ -6,17 +6,22 @@
 // that file points at the sandbox and the emulator — never at live data.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..', '..')
 
-for (const line of readFileSync(join(here, '.env.sandbox'), 'utf8').split('\n')) {
+// PayMe's sandbox keys live outside the repo. Without them PayMe is just off.
+const paymeKeys = join(homedir(), '.dmp', 'secrets', 'payme-sandbox.env')
+const settings = [join(here, '.env.sandbox'), ...(existsSync(paymeKeys) ? [paymeKeys] : [])]
+for (const line of settings.flatMap((f) => readFileSync(f, 'utf8').split('\n'))) {
   const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line)
   if (m) process.env[m[1]] = m[2].replace(/^'(.*)'$/s, '$1')
 }
 if (process.env.PAYPAL_ENV !== 'sandbox') throw new Error('PAYPAL_ENV must be sandbox')
+if ((process.env.PAYME_ENV || 'sandbox') !== 'sandbox') throw new Error('PAYME_ENV must be sandbox')
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('FIRESTORE_EMULATOR_HOST must be set')
 for (const k of ['GMAIL_USER', 'GMAIL_APP_PASSWORD', 'SUMIT_API_KEY', 'TELEGRAM_ALERT_BOT_TOKEN', 'CF_API_TOKEN']) {
   if (process.env[k]) throw new Error(`${k} must not be set in the sandbox`)

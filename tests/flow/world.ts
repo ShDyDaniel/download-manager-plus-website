@@ -3,11 +3,19 @@
 // one where it matters to us — subscriptions, charges, refunds, webhooks that
 // are delivered again when we don't answer 2xx. Nothing here can reach the
 // internet: every fetch that isn't PayPal's API is refused.
+//
+// PAYMENTS=payme runs the same world with PayMe as the payment company: the
+// pretend PayMe (paymeApi) keeps its subscriptions in the same `pp.subs`, by
+// our id, so every test about PayPal customers is also a test about PayMe's.
 import crypto from 'node:crypto'
+
+export const PAYME = process.env.PAYMENTS === 'payme'
+const PROJECT = PAYME ? 'demo-frameline-payme' : 'demo-frameline'
 
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
 process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
-process.env.GCLOUD_PROJECT = 'demo-frameline'
+process.env.GCLOUD_PROJECT = PROJECT
+if (PAYME) Object.assign(process.env, { PAYME_ENV: 'sandbox', PAYME_SELLER_ID: 'MPL-TEST', PAYME_PUBLIC_KEY: 'pk-test', CRON_SECRET: 'cron-test' })
 process.env.PAYPAL_ENV = 'sandbox'
 process.env.PAYPAL_CLIENT_ID = 'test-client'
 process.env.PAYPAL_CLIENT_SECRET = 'test-secret'
@@ -23,7 +31,7 @@ const { privateKey } = crypto.generateKeyPairSync('rsa', {
 })
 process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({
   type: 'service_account',
-  project_id: 'demo-frameline',
+  project_id: PROJECT,
   client_email: 'test@demo-frameline.iam.gserviceaccount.com',
   private_key: privateKey,
 })
@@ -41,6 +49,9 @@ type Sub = {
   /** charges PayPal has made but doesn't show yet */
   hideLastPayment?: boolean
   cancelReason?: string
+  /** PayMe only */
+  payme?: { id: string; code: number; price: number; start: string; failed?: boolean }
+  sale?: { id: string; amount: number; state: 'initial' | 'challenge' | 'paid' | 'failed' }
 }
 type Plan = { id: string; name: string; billing_cycles: { tenure_type: string; frequency: { interval_unit: string }; pricing_scheme: { fixed_price: { value: string } } }[] }
 
@@ -169,6 +180,158 @@ const refundEvent = (s: Sub, c: Charge, rid: string, amount: number) => ({
   resource: { id: rid, sale_id: c.id, billing_agreement_id: s.id, state: 'completed', amount: { total: `-${amount.toFixed(2)}`, currency: 'ILS' } },
 })
 
+/* ── The pretend PayMe ── */
+type PmCall = { path: string; body: Record<string, any> }
+export const pm = {
+  calls: [] as PmCall[],
+  /** Carry out the next matching call, but lose the answer on the way. */
+  loseAnswer: [] as RegExp[],
+  subCode: 1000,
+}
+const no = (code: number, details: string) => J(500, { status_code: 1, status_error_code: code, status_error_details: details })
+const agorot = (n: number) => Math.round(n * 100)
+const ilStamp = (iso: string) => new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Jerusalem' })
+const saleOut = (c: { id: string; amount: number; time: string; status: string; refunded?: number }) => ({
+  sale_payme_id: c.id,
+  sale_status: { COMPLETED: 'completed', REFUNDED: 'refunded', PARTIALLY_REFUNDED: 'partial-refund' }[c.status] ?? c.status,
+  sale_price: agorot(c.amount),
+  sale_currency: 'ILS',
+  sale_created: ilStamp(c.time),
+  sale_paid_date: ilStamp(c.time),
+  sale_vat: '0.18',
+  sale_fees: { sale_processing_fee_total: Math.round(c.amount * 1.2), sale_processing_charge: '1.00' },
+})
+const pmId = (p: string) => `${p}${Date.now()}-${crypto.randomBytes(6).toString('hex').toUpperCase()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`
+const pmCharge = (s: Sub, amount: number, cid = pmId('SALE')) => {
+  const c = { id: cid, amount, time: new Date().toISOString(), refunded: 0, status: 'COMPLETED' }
+  s.charges.push(c)
+  return c
+}
+const refundRows = new Map<string, { payme_transaction_id: string; transaction_action: string; transaction_price: number; transaction_status: string }[]>()
+export function pmRefundRow(saleId: string, amount: number, action = 'Partial Refund') {
+  const row = { payme_transaction_id: pmId('TRAN'), transaction_action: action, transaction_price: agorot(amount), transaction_status: 'refunded' }
+  refundRows.set(saleId, [...(refundRows.get(saleId) || []), row])
+  return row.payme_transaction_id
+}
+
+async function paymeApi(path: string, body: Record<string, any>): Promise<Response> {
+  pm.calls.push({ path, body })
+  if (body.seller_payme_id !== 'MPL-TEST') return no(1, 'unknown seller')
+  const all = [...pp.subs.values()]
+  const bySale = (sid: string) => all.find((s) => s.sale?.id === sid || s.charges.some((c) => c.id === sid))
+  const bySub = (pid: string) => all.find((s) => s.payme?.id === pid)
+  // The same failures the PayPal tests ask for, by what the call is about.
+  const like =
+    path === 'cancel-subscription' ? `POST /v1/billing/subscriptions/${bySub(body.sub_payme_id)?.id}/cancel`
+      : path === 'refund-sale' ? `POST /v2/payments/captures/${body.payme_sale_id}/refund`
+        : path.startsWith('get-') ? 'GET /v1/billing/subscriptions/x' : `POST payme/${path}`
+  const f = pp.failures.find((x) => x.times > 0 && x.match.test(like))
+  if (f) {
+    f.times--
+    return no(20000, 'General error')
+  }
+  const answer = paymeDo(path, body, all, bySale, bySub)
+  const lost = pm.loseAnswer.findIndex((r) => r.test(path))
+  if (lost >= 0) {
+    pm.loseAnswer.splice(lost, 1)
+    throw new TypeError('fetch failed')
+  }
+  return answer
+}
+function paymeDo(path: string, body: Record<string, any>, all: Sub[], bySale: (x: string) => Sub | undefined, bySub: (x: string) => Sub | undefined): Response {
+  const ok = (o: object) => J(200, { status_code: 0, ...o })
+  if (path === 'generate-sale') {
+    if (!Number.isInteger(body.sale_price) || body.sale_price < 500) return no(352, 'price')
+    if (body.buyer_key) return no(1, 'the sale must be paid in a separate call')
+    const s: Sub = { id: body.transaction_id, plan_id: '', status: 'APPROVAL_PENDING', email: '', start_time: new Date().toISOString(), setupFee: 0, charges: [], sale: { id: pmId('SALE'), amount: body.sale_price / 100, state: 'initial' } }
+    if (pp.subs.has(s.id)) s.id = `TWICE-${s.id}`
+    pp.subs.set(s.id, s)
+    return ok({ payme_sale_id: s.sale!.id })
+  }
+  if (path === 'pay-sale') {
+    const s = bySale(body.payme_sale_id)
+    if (!s?.sale) return no(1, 'no such sale')
+    if (s.sale.state === 'paid') return no(305, 'completed')
+    if (!body.meta_data_jwt) return no(1, 'charged without the bank check')
+    if (body.buyer_key.startsWith('BUYER-DECLINE')) {
+      s.sale.state = 'failed'
+      return no(20004, 'העסקה נדחתה על ידי חברת האשראי')
+    }
+    if (body.buyer_key.startsWith('BUYER-CHALLENGE')) {
+      s.sale.state = 'challenge'
+      return J(200, { status_code: 5, redirect_url: `https://bank.test/${s.id}` })
+    }
+    s.sale.state = 'paid'
+    pmCharge(s, s.sale.amount, s.sale.id)
+    return ok({ payme_sale_id: s.sale.id, sale_status: 'completed' })
+  }
+  if (path === 'generate-subscription') {
+    const d = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(body.sub_start_date || '')
+    if (!d) return no(374, 'date')
+    if (+d[1] > 28) return no(375, 'day')
+    const start = Date.parse(`${d[3]}-${d[2]}-${d[1]}T06:00:00Z`)
+    if (start < Date.now()) return no(374, 'past')
+    if (!Number.isInteger(body.sub_price) || body.sub_price < 500) return no(352, 'price')
+    if (body.buyer_key.startsWith('BUYER-NOSUB')) return no(600, 'unknown card')
+    let s = pp.subs.get(body.subscription_id)
+    if (!s || s.payme) {
+      s = { id: s ? `TWICE-${s.id}` : body.subscription_id, plan_id: '', status: '', email: '', start_time: '', setupFee: 0, charges: [] }
+      pp.subs.set(s.id, s)
+    }
+    s.status = 'ACTIVE'
+    s.start_time = new Date(start).toISOString()
+    s.payme = { id: pmId('SUB'), code: ++pm.subCode, price: body.sub_price / 100, start: body.sub_start_date }
+    return ok(subOut(s))
+  }
+  if (path === 'cancel-subscription') {
+    const s = bySub(body.sub_payme_id)
+    if (!s) return no(1, 'no such subscription')
+    if (s.status !== 'ACTIVE') return no(305, 'canceled')
+    s.status = 'CANCELLED'
+    outbox.push({ event_type: 'BILLING.SUBSCRIPTION.CANCELLED', resource: { id: s.id } })
+    return ok({})
+  }
+  if (path === 'get-subscriptions') {
+    const hit = all.filter((s) => s.payme && (body.sub_payme_id ? s.payme.id === body.sub_payme_id : s.id.replace('TWICE-', '') === body.subscription_id))
+    return ok({ items_count: hit.length, items: hit.map(subOut) })
+  }
+  if (path === 'get-sales') {
+    if (body.sale_type === 3) {
+      const s = all.find((x) => x.payme?.code === body.sale_parent_code)
+      return ok({ items: (s?.charges || []).filter((c) => c.id !== s!.sale?.id).map(saleOut) })
+    }
+    const s = all.find((x) => (body.transaction_id ? x.id === body.transaction_id : x.sale?.id === body.sale_payme_id))
+    const c = s?.hideLastPayment ? undefined : s?.charges.find((x) => x.id === s.sale?.id)
+    if (c) return ok({ items: [saleOut(c)] })
+    return ok({ items: s?.sale?.state === 'failed' ? [{ ...saleOut({ id: s.sale.id, amount: s.sale.amount, time: new Date().toISOString(), status: 'failed' }), sale_error_text: 'declined' }] : [] })
+  }
+  if (path === 'get-transactions') {
+    const c = bySale(body.sale_payme_id)?.charges.find((x) => x.id === body.sale_payme_id)
+    return ok({ items: [...(c ? [{ payme_transaction_id: `T-${c.id}`, transaction_action: 'Debit', transaction_price: agorot(c.amount), transaction_status: 'validated' }] : []), ...(refundRows.get(body.sale_payme_id) || [])] })
+  }
+  if (path === 'refund-sale') {
+    const s = bySale(body.payme_sale_id)
+    const c = s?.charges.find((x) => x.id === body.payme_sale_id)
+    if (!s || !c) return no(1, 'no such sale')
+    const amount = body.sale_refund_amount / 100
+    if (c.status === 'REFUNDED') return no(305, 'refunded')
+    if (body.sale_refund_amount < 500 || amount > c.amount - c.refunded + 0.001) return no(352, 'amount')
+    c.refunded = Math.round((c.refunded + amount) * 100) / 100
+    c.status = c.refunded >= c.amount - 0.001 ? 'REFUNDED' : 'PARTIALLY_REFUNDED'
+    const rid = pmRefundRow(c.id, amount)
+    outbox.push(refundEvent(s, c, rid, amount))
+    return ok({ payme_transaction_id: rid })
+  }
+  return no(1, `no route ${path}`)
+}
+const subOut = (s: Sub) => ({
+  sub_payme_id: s.payme!.id,
+  sub_payme_code: s.payme!.code,
+  sub_status: s.status === 'CANCELLED' ? 5 : s.payme!.failed ? 7 : 2,
+  sub_price: agorot(s.payme!.price),
+  sub_next_date: s.status === 'CANCELLED' ? null : ilStamp(s.start_time),
+})
+
 const realFetch = globalThis.fetch
 globalThis.fetch = (async (input: any, init?: RequestInit) => {
   const url = new URL(typeof input === 'string' ? input : input.url ?? String(input))
@@ -178,6 +341,7 @@ globalThis.fetch = (async (input: any, init?: RequestInit) => {
     try { body = JSON.parse(raw) } catch { /* form body */ }
     return paypal(init?.method || 'GET', url.pathname + url.search, body, (init?.headers || {}) as Record<string, string>)
   }
+  if (url.hostname === 'sandbox.payme.io') return paymeApi(url.pathname.replace('/api/', ''), JSON.parse(String(init?.body)))
   if (url.hostname === 'api.telegram.org') {
     telegrams.push(JSON.parse(String(init?.body)).text)
     return J(200, { ok: true })
@@ -194,8 +358,19 @@ const { getFirestore } = await import('firebase-admin/firestore')
 /** Entering a key in the app (api/keys/redeem.ts). */
 export const redeem = async (key: string, uid: string, email: string) =>
   call((await import('../../api/keys/redeem.ts')).default, {}, { key, sessionToken: session(uid, email) })
-export const api = (action: string, body: unknown = {}, headers: Record<string, string> = {}) =>
-  call(handler, { action }, body, headers)
+export const api = (action: string, body: unknown = {}, headers: Record<string, string> = {}, query: object = {}) =>
+  call(handler, { action, ...query }, PAYME && action === 'create-subscription' ? { card: card(), ...(body as object) } : body, headers)
+/** What the page sends after PayMe's form took the card. By default the bank
+ *  asks to confirm, and approve() is the customer doing that. */
+export const card = (kind: 'OK' | 'CHALLENGE' | 'DECLINE' | 'NOSUB' = 'CHALLENGE', x: object = {}) => ({
+  id: crypto.randomUUID(),
+  token: `BUYER-${kind}-${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
+  client: 'browser-description',
+  name: 'Test Buyer',
+  charge: 1e6,
+  recurring: 1e6,
+  ...x,
+})
 async function call(fn: any, query: object, body: unknown, headers: Record<string, string> = {}) {
   let status = 200
   let json: any = null
@@ -218,6 +393,7 @@ type Ev = { id?: string; event_type: string; resource: unknown }
 export const outbox: Ev[] = []
 export async function deliver(ev: Ev, sig = 'good') {
   ev.id ??= id('WH')
+  if (PAYME) return paymeCallback(ev, sig)
   return api('webhook', ev, {
     'paypal-transmission-id': ev.id,
     'paypal-transmission-time': new Date().toISOString(),
@@ -225,6 +401,24 @@ export async function deliver(ev: Ev, sig = 'good') {
     'paypal-auth-algo': 'SHA256withRSA',
     'paypal-transmission-sig': sig,
   })
+}
+/** PayMe only says "look again at this one"; the state itself is asked for. */
+export const callbackKey = (subId: string) =>
+  crypto.createHmac('sha256', process.env.RENEW_TOKEN_SECRET!).update(`payme-callback:${subId}`).digest('hex').slice(0, 40)
+async function paymeCallback(ev: Ev, sig: string) {
+  const r = ev.resource as { id: string; billing_agreement_id?: string }
+  const subId = r.billing_agreement_id ?? r.id
+  const s = pp.subs.get(subId)
+  const tell = () => api('payme-callback', {}, {}, { id: subId, k: sig === 'good' ? callbackKey(subId) : 'x'.repeat(40) })
+  if (s?.payme && ev.event_type.endsWith('PAYMENT.FAILED')) s.payme.failed = true
+  if (s?.payme && ev.event_type.endsWith('SUSPENDED')) {
+    // A week of failed attempts, and then PayMe cancels by itself.
+    s.status = 'ACTIVE'
+    s.payme.failed = true
+    await tell()
+    s.status = 'CANCELLED'
+  }
+  return tell()
 }
 /** Deliver everything waiting, again and again while we refuse it (like
  *  PayPal, which retries for three days). Returns what was never accepted. */
@@ -260,6 +454,15 @@ function charge(s: Sub, amount: number): Ev {
 /** The buyer approves in PayPal's window. */
 export function approve(subId: string, order: 'activated-first' | 'sale-first' = 'activated-first') {
   const s = pp.subs.get(subId)!
+  if (PAYME) {
+    if (s.sale && s.sale.state !== 'paid') {
+      s.sale.state = 'paid'
+      pmCharge(s, s.sale.amount, s.sale.id)
+    }
+    const ev: Ev = { event_type: 'BILLING.SUBSCRIPTION.ACTIVATED', resource: { id: subId } }
+    outbox.push(ev)
+    return [ev]
+  }
   s.status = 'ACTIVE'
   const evs: Ev[] = [{ event_type: 'BILLING.SUBSCRIPTION.ACTIVATED', resource: { id: subId } }]
   const now = Date.parse(s.start_time) <= Date.now() + 1000
@@ -271,10 +474,17 @@ export function approve(subId: string, order: 'activated-first' | 'sale-first' =
   return evs
 }
 /** The next recurring charge. */
-export function renew(subId: string): Ev {
+export function renew(subId: string, amount?: number): Ev {
   const s = pp.subs.get(subId)!
+  if (PAYME) {
+    delete s.payme!.failed
+    const c = pmCharge(s, amount ?? s.payme!.price)
+    const ev = { ...saleEvent(s, c), id: `PM-${c.id}` }
+    outbox.push(ev)
+    return ev
+  }
   const plan = pp.plans.get(s.plan_id)!
-  const ev = charge(s, Number(plan.billing_cycles.at(-1)!.pricing_scheme.fixed_price.value))
+  const ev = charge(s, amount ?? Number(plan.billing_cycles.at(-1)!.pricing_scheme.fixed_price.value))
   outbox.push(ev)
   return ev
 }
@@ -284,7 +494,7 @@ export function refundInDashboard(subId: string, amount?: number) {
   const a = amount ?? c.amount - c.refunded
   c.refunded += a
   c.status = c.refunded >= c.amount - 0.001 ? 'REFUNDED' : 'PARTIALLY_REFUNDED'
-  outbox.push(refundEvent(s, c, id('REF'), a))
+  outbox.push(refundEvent(s, c, PAYME ? pmRefundRow(c.id, a) : id('REF'), a))
 }
 
 /* ── Accounts, tokens, keys ── */
@@ -311,7 +521,7 @@ export async function makeUser(uid: string, email: string) {
 export async function adminBody(extra: object) {
   await makeUser('admin-uid', ADMIN)
   const idToken = `${b64(JSON.stringify({ alg: 'none', typ: 'JWT' }))}.${b64(
-    JSON.stringify({ sub: 'admin-uid', user_id: 'admin-uid', email: ADMIN, email_verified: true, aud: 'demo-frameline', iss: 'https://securetoken.google.com/demo-frameline', iat: nowS(), auth_time: nowS(), exp: nowS() + 3600, firebase: { sign_in_provider: 'password', identities: {} } }),
+    JSON.stringify({ sub: 'admin-uid', user_id: 'admin-uid', email: ADMIN, email_verified: true, aud: PROJECT, iss: `https://securetoken.google.com/${PROJECT}`, iat: nowS(), auth_time: nowS(), exp: nowS() + 3600, firebase: { sign_in_provider: 'password', identities: {} } }),
   )}.`
   return {
     idToken,
@@ -344,23 +554,31 @@ export async function daysPass(keyId: string, days: number) {
     ...(k.scheduledChange ? { 'scheduledChange.startAt': back(k.scheduledChange.startAt) } : {}),
     billingHistory: (k.billingHistory || []).map((b: { at: string }) => ({ ...b, at: back(b.at) })),
   })
+  for (const d of (await db.collection('paymeSubs').get()).docs) {
+    const x = d.data()
+    await d.ref.update({ startAt: back(x.startAt), paidUntil: back(x.paidUntil), nextFrom: back(x.nextFrom), createdAt: back(x.createdAt), ...(x.paidAt ? { paidAt: back(x.paidAt) } : {}) })
+  }
   for (const s of pp.subs.values()) {
-    s.start_time = back(s.start_time)!
+    if (s.start_time) s.start_time = back(s.start_time)!
     for (const c of s.charges) c.time = back(c.time)!
   }
 }
 
 export async function resetWorld() {
-  await realFetch(`http://127.0.0.1:8085/emulator/v1/projects/demo-frameline/databases/(default)/documents`, { method: 'DELETE' })
+  await realFetch(`http://127.0.0.1:8085/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' })
   pp.reset()
   outbox.length = 0
   telegrams.length = 0
+  pm.calls.length = 0
+  pm.loseAnswer.length = 0
+  refundRows.clear()
   const t = (m: number, y: number) => ({ priceMonthly: m, priceMonthlySale: 0, priceYearly: y, priceYearlySale: 0 })
   await db.doc('appConfig/tiers').set({
     tiers: { free: t(0, 0), basic: t(29.9, 299), pro: t(49.9, 499), ultra: t(89.9, 899) },
     pricesIncludeVat: true,
     vatPercent: 18,
     cancelFeePct: 10,
+    ...(PAYME ? { paymentProvider: 'payme' } : {}),
   })
   await db.doc('appConfig/pricing').set({ monthly: { regular: 49.9 }, yearly: { regular: 499 }, currency: 'ILS' })
 }

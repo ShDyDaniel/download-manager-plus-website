@@ -1484,7 +1484,7 @@ function ActiveSubscriptions({
       if (r.cancelled === false) {
         // Money went back but PayPal didn't stop the billing: keep the row, so
         // the subscription can be stopped from here.
-        setError('ההחזר בוצע, אבל פייפאל לא עצרו את המנוי והלקוח יחויב שוב. לחצו על עצירת החידוש בעוד רגע.')
+        setError('ההחזר בוצע, אבל חברת הסליקה לא עצרה את המנוי והלקוח יחויב שוב. לחצו על עצירת החידוש בעוד רגע.')
         return
       }
       // A refund also stops the subscription server-side, so it's no
@@ -1696,7 +1696,7 @@ function ActiveSubscriptions({
                 {openKind === 'cancel' && (
                   <div className="mt-2 space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-2.5">
                     <div className="text-[11px] text-destructive">
-                      עצירת החידוש דרך PayPal. לא יבוצעו חיובים נוספים. המשתמש
+                      עצירת החידוש אצל חברת הסליקה. לא יבוצעו חיובים נוספים. המשתמש
                       נשאר Pro עד <bdi>{subDate(s.expiresAt)}</bdi>, ותישלח לו
                       הודעת אישור במייל.
                     </div>
@@ -1737,7 +1737,7 @@ function ActiveSubscriptions({
                 {openKind === 'refund' && (
                   <div className="mt-2 space-y-2 rounded-xl border border-amber-400/30 bg-amber-400/5 p-2.5">
                     <div className="text-[11px] text-amber-600">
-                      החזר כספי דרך PayPal על החיוב האחרון. השאירו ריק להחזר
+                      החזר כספי על החיוב האחרון. השאירו ריק להחזר
                       מלא, או הזינו סכום להחזר חלקי{' '}
                       {s.subscriptionCurrency
                         ? `(${currencySymbol(s.subscriptionCurrency)})`

@@ -88,6 +88,7 @@ export function KeyDetailsModal({
     const cb = keyDoc.createdBy || ''
     if (cb.startsWith('admin-grant:')) return `הענקת אדמין (${cb.slice(12)})`
     if (cb.startsWith('admin-web:')) return `הענקת אדמין (${cb.slice(10)})`
+    if (cb.startsWith('payme')) return `PayMe · מנוי ${cb.endsWith('yearly') ? 'שנתי' : 'חודשי'}`
     if (cb.startsWith('paypal-subscription-yearly')) return 'PayPal · מנוי שנתי'
     if (cb.startsWith('paypal-subscription-monthly')) return 'PayPal · מנוי חודשי'
     if (cb.startsWith('paypal')) return 'PayPal'
@@ -179,7 +180,7 @@ export function KeyDetailsModal({
                       >
                         {copied === 'sub' ? '✓' : 'העתק'}
                       </button>
-                      <a
+                      {!keyDoc.subscriptionId.startsWith('PM-') && <a
                         href={`https://www.paypal.com/billing/subscriptions/${encodeURIComponent(keyDoc.subscriptionId)}`}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -188,7 +189,7 @@ export function KeyDetailsModal({
                       >
                         <ExternalLink className="h-2.5 w-2.5" />
                         צפה ב-PayPal
-                      </a>
+                      </a>}
                     </div>
                   </KeyDetailRow>
                 )}

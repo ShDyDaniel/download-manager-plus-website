@@ -4,6 +4,7 @@ import { adminApi } from '../../lib/adminApi'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Switch } from '@/components/ui/Switch'
+import PaymentProviderCard, { type PaymentInfo } from './PaymentProviderCard'
 import {
   TIER_ORDER,
   PAID_TIERS,
@@ -56,6 +57,7 @@ const NULLABLE = new Set<keyof TierConfig>([
 export default function TiersCard({ onErr }: { onErr: (e: unknown) => void }) {
   const [cfg, setCfg] = useState<Cfg | null>(null)
   const [vat, setVat] = useState<VatSettings>({ pricesIncludeVat: true, vatPercent: 18, cancelFeePct: 10 })
+  const [payment, setPayment] = useState<PaymentInfo | null>(null)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [err, setErr] = useState('')
@@ -63,8 +65,11 @@ export default function TiersCard({ onErr }: { onErr: (e: unknown) => void }) {
   useEffect(() => {
     void (async () => {
       try {
-        const r = await adminApi<{ tiers: Cfg } & Partial<VatSettings>>('admin-get-tiers')
+        const r = await adminApi<{ tiers: Cfg; payment?: PaymentInfo } & Partial<VatSettings>>(
+          'admin-get-tiers',
+        )
         setCfg(r.tiers)
+        setPayment(r.payment ?? null)
         setVat((v) => ({
           pricesIncludeVat: r.pricesIncludeVat ?? v.pricesIncludeVat,
           vatPercent: r.vatPercent ?? v.vatPercent,
@@ -131,6 +136,8 @@ export default function TiersCard({ onErr }: { onErr: (e: unknown) => void }) {
           <AlertTriangle className="h-4 w-4" /> {err}
         </div>
       )}
+
+      {payment && <PaymentProviderCard info={payment} onChange={setPayment} onErr={onErr} />}
 
       {/* ── SECTION 1: PRICES ── */}
       <div className="space-y-3 rounded-2xl border border-border bg-card p-4">

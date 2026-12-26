@@ -519,7 +519,7 @@ function Stat({ label, value, money }: { label: string; value: ReactNode; money?
 }
 
 /** Earnings card — shows the NET payout (after PayPal's fee). Clicking
- *  "(אחרי עמלה של פייפאל)" opens a modal that EXPLAINS why the amount
+ *  "(אחרי עמלת סליקה)" opens a modal that EXPLAINS why the amount
  *  differs (PayPal's processing fee) + shows the full breakdown. */
 function EarningsStat({
   net,
@@ -545,7 +545,7 @@ function EarningsStat({
           <Money m={net} />
         </b>
         <button type="button" className="pp-fee" onClick={() => setOpen(true)}>
-          {receiptsEnabled ? '(אחרי עמלה של פייפאל)' : '(אחרי עמלות)'}
+          {receiptsEnabled ? '(אחרי עמלת סליקה)' : '(אחרי עמלות)'}
         </button>
       </div>
       {open && (
@@ -607,18 +607,18 @@ function FeeExplainModal({
               <X className="ic" aria-hidden />
             </button>
 
-            <h2 id="pp-fee-title">{hasVat ? 'למה הסכום שונה? עמלות' : 'למה הסכום שונה? עמלת PayPal'}</h2>
+            <h2 id="pp-fee-title">{hasVat ? 'למה הסכום שונה? עמלות' : 'למה הסכום שונה? עמלת סליקה'}</h2>
             <p>
               {hasVat ? (
                 <>
-                  על כל תשלום נגבית עמלת סליקה של PayPal, ובנוסף משולם מע"מ למדינה. לכן הסכום שנשאר בפועל נמוך
+                  על כל תשלום נגבית עמלת סליקה, ובנוסף משולם מע"מ למדינה. לכן הסכום שנשאר בפועל נמוך
                   מהמחיר שהלקוח שילם. הרווח שלך מחושב על הסכום שנשאר <b>אחרי כל העמלות</b>, כלומר הכסף ה"אמיתי"
                   שנכנס.
                 </>
               ) : (
                 <>
-                  על כל תשלום, חברת PayPal גובה עמלת סליקה. לכן הסכום שמגיע בפועל לחשבון נמוך מהמחיר שהלקוח שילם.
-                  הרווח שלך מחושב על הסכום שנשאר <b>אחרי</b> עמלת PayPal, כלומר הכסף ה"אמיתי" שנכנס.
+                  על כל תשלום, חברת הסליקה גובה עמלה. לכן הסכום שמגיע בפועל לחשבון נמוך מהמחיר שהלקוח שילם.
+                  הרווח שלך מחושב על הסכום שנשאר <b>אחרי</b> העמלה, כלומר הכסף ה"אמיתי" שנכנס.
                 </>
               )}
             </p>
@@ -629,7 +629,7 @@ function FeeExplainModal({
                 <Money m={gross} />
               </div>
               <div className="ln">
-                <span>עמלת PayPal</span>
+                <span>עמלת סליקה</span>
                 <Money m={paypalLine} sign="−" cls="neg" />
               </div>
               {hasVat && (
@@ -647,8 +647,8 @@ function FeeExplainModal({
 
             <p className="fine">
               {hasVat
-                ? 'עמלת PayPal נקבעת על ידי PayPal ומשתנה מעט בין עסקה לעסקה. המע"מ מחושב לפי השיעור הנהוג. המספרים כאן הם הסכומים האמיתיים שנגבו בפועל.'
-                : 'העמלה נקבעת על ידי PayPal ומשתנה מעט בין עסקה לעסקה (מטבע, המרת מטבע ועוד). המספרים כאן הם העמלות האמיתיות שנגבו בפועל.'}
+                ? 'עמלת הסליקה נקבעת על ידי חברת הסליקה ומשתנה מעט בין עסקה לעסקה. המע"מ מחושב לפי השיעור הנהוג. המספרים כאן הם הסכומים האמיתיים שנגבו בפועל.'
+                : 'העמלה נקבעת על ידי חברת הסליקה ומשתנה מעט בין עסקה לעסקה (מטבע, המרת מטבע ועוד). המספרים כאן הם העמלות האמיתיות שנגבו בפועל.'}
             </p>
           </div>
         </div>

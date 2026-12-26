@@ -169,3 +169,18 @@
 .fl .pg-buy .si-key .ic{color:var(--cu)}
 .fl .pg-buy .si-key-t{display:grid;gap:0.125rem}
 .fl .pg-buy .si-forgot{justify-self:center;font-size:0.8125rem}
+
+/* PayMe's card form: our labels and boxes around PayMe's own fields */
+.fl .pg-buy .cardform{display:grid;grid-template-columns:minmax(0,1fr);gap:0.875rem}
+.fl .pg-buy .cardform .stay{margin:0;text-align:center;font-size:0.8125rem;color:var(--tx2)}
+.fl .pg-buy .cf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:0.875rem}
+.fl .pg-buy .cf-cardNumber,.fl .pg-buy .cf-mail{grid-column:1/-1}
+.fl .pg-buy .cf-box{position:relative;height:3rem;padding:0 0.875rem;display:flex;align-items:center}
+.fl .pg-buy .cf-box>div{flex:1;min-width:0;height:100%}
+.fl .pg-buy .cf-box iframe{display:block;width:100%;height:100%;border:0;color-scheme:normal}
+.fl .pg-buy .cf-box.on{border-color:var(--cu);box-shadow:0 0 0 0.1875rem rgba(212,165,116,.15)}
+.fl .pg-buy .cf-box.bad{border-color:var(--err)}
+.fl .pg-buy .cf-wait{position:absolute;inset:1rem 0.875rem;border-radius:0.375rem;background:var(--ln2);animation:cfWait 1.2s ease-in-out infinite alternate}
+@keyframes cfWait{from{opacity:.4}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.fl .pg-buy .cf-wait{animation:none}}
+@media (max-width:30rem){.fl .pg-buy .cf-name,.fl .pg-buy .cf-phone{grid-column:1/-1}}

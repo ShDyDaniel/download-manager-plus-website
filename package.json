@@ -8,6 +8,7 @@
     "build": "tsc -b && tsc -p api --noEmit && vite build",
     "preview": "vite preview --port 4173",
     "test:payments": "node --experimental-strip-types --test tests/flow/payments.test.ts",
+    "test:payme": "PAYMENTS=payme node --experimental-strip-types --test --test-concurrency=1 tests/flow/payments.test.ts tests/flow/payme.test.ts",
     "test:billing": "node --experimental-strip-types --test tests/billing.test.ts",
     "test:preframe": "node --experimental-strip-types --test tests/preframe.test.ts",
     "preframe:dev": "node --experimental-strip-types tests/preframe-dev.ts",

@@ -613,7 +613,7 @@ function PartnerCard({
         // why the partner's base is lower than the gross revenue.
         ...(expGross && !receiptsOn
           ? [
-              `<div class="stat"><b>${esc(money(feeTotals))}</b><span>עמלת PayPal</span></div>`,
+              `<div class="stat"><b>${esc(money(feeTotals))}</b><span>עמלת סליקה</span></div>`,
               `<div class="stat"><b>${esc(money(vatTotals))}</b><span>מע״מ</span></div>`,
             ]
           : []),
@@ -845,7 +845,7 @@ function PartnerCard({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Mini label="הכנסות (ברוטו)" value={fmtMoney(p.revenueByCurrency)} />
             <Mini
-              label={'נטו (אחרי PayPal ומע"מ)'}
+              label={'נטו (אחרי סליקה ומע"מ)'}
               value={fmtMoney(p.netByCurrency)}
             />
             <Mini label="רווח לשותף" value={fmtMoney(p.earningsByCurrency)} />

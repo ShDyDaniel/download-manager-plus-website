@@ -44,6 +44,7 @@ import {
   type Tier,
   type TierConfig,
 } from '@/lib/tiers'
+import { CardForm, PaymentContext, PaymeReturn, usePayme, type Payment } from '../components/buy/CardForm'
 import '../styles/pages/buy.css'
 
 /**
@@ -279,6 +280,15 @@ function takeReturnFlow(): ReturnFlow {
   return null
 }
 
+/** The one-shot hand-off from /account has done its job. */
+function forgetPurchaseContext() {
+  try {
+    window.sessionStorage.removeItem(PURCHASE_CONTEXT_KEY)
+  } catch {
+    // storage off
+  }
+}
+
 /** Scroll a section of this page into view. */
 function scrollToId(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -294,6 +304,9 @@ export function BuyPage() {
   const [tierCfg, setTierCfg] = useState<Record<Tier, TierConfig>>(DEFAULT_TIER_CONFIG)
   // The code defaults carry price 0, so until the live prices arrive the
   // checkout must not render at all — otherwise it has no honest number to show.
+  // Which company takes the payment (the owner's switch) — PayPal's button or
+  // PayMe's card form.
+  const [payment, setPayment] = useState<Payment | null>(null)
   const [tiersState, setTiersState] = useState<'loading' | 'ready' | 'failed'>('loading')
   useEffect(() => {
     let alive = true
@@ -305,11 +318,12 @@ export function BuyPage() {
           body: '{}',
         })
         const j = (await r.json().catch(() => null)) as
-          | { ok?: boolean; tiers?: Record<Tier, TierConfig> }
+          | { ok?: boolean; tiers?: Record<Tier, TierConfig>; payment?: Payment }
           | null
         if (!alive) return
         if (j?.ok && j.tiers) {
           setTierCfg(j.tiers)
+          setPayment(j.payment ?? { provider: 'paypal' })
           setTiersState('ready')
         } else {
           setTiersState('failed')
@@ -470,6 +484,8 @@ export function BuyPage() {
   const [postReturn, setPostReturn] = useState<
     'subscribed' | 'cancelled' | null
   >(null)
+  // Back from the bank's check of a PayMe payment (?payme=<id>).
+  const [paymeReturn, setPaymeReturn] = useState<string | null>(null)
   const [subError, setSubError] = useState<string | null>(null)
   // Existing-subscriber flows (renewal / monthly↔yearly switch / tier change)
   // get the same separate, never pre-ticked auto-renew consent as a new
@@ -509,6 +525,16 @@ export function BuyPage() {
   const tierChangeRef = useRef(tierChange)
   tierChangeRef.current = tierChange
   const buttonContainer = useRef<HTMLDivElement>(null)
+  /** Word the success screen for a renewal / plan change (the key stays the
+   *  same). A downgrade starts at the current expiry. */
+  const rememberRenewal = () => {
+    const tc = tierChangeRef.current
+    rememberReturnFlow({
+      flow: 'renew',
+      plan: `${TIER_LABEL[tierRef.current]} · ${planRef.current === 'yearly' ? 'שנתי' : 'חודשי'}`,
+      startsAt: tc?.later ? formatExpiry(tc.effectiveDate) : undefined,
+    })
+  }
 
   // Detect ?subscribed=1 / ?cancelled=1 returned by PayPal after
   // the user finishes (or backs out of) the approval flow. We do
@@ -516,7 +542,9 @@ export function BuyPage() {
   useEffect(() => {
     if (typeof window === 'undefined') return
     const params = new URLSearchParams(window.location.search)
-    if (params.get('subscribed') === '1') {
+    const back = params.get('payme')
+    if (back && /^PM-[0-9A-F]{32}$/.test(back)) setPaymeReturn(back)
+    else if (params.get('subscribed') === '1') {
       setPostReturn('subscribed')
       // Read-once note; the ref keeps it across StrictMode's second run.
       if (returnFlowTaken.current === undefined) returnFlowTaken.current = takeReturnFlow()
@@ -803,7 +831,7 @@ export function BuyPage() {
     }
     // Wait for the real DB price before loading the SDK — its currency
     // param must be the live one, never a hardcoded default.
-    if (!pricing) return
+    if (!pricing || payment?.provider !== 'paypal') return
     const clientId = import.meta.env.VITE_PAYPAL_CLIENT_ID as
       | string
       | undefined
@@ -870,7 +898,7 @@ export function BuyPage() {
     document.head.appendChild(s)
     // Depends on `pricing` so the SDK loads once the live price (and
     // its currency) is confirmed — never before, never with a default.
-  }, [pricing])
+  }, [pricing, payment])
 
   // Renewal-mode PayPal Buttons (createOrder, one-shot capture):
   // historically this is where we rendered a "Pay" button for users
@@ -932,14 +960,7 @@ export function BuyPage() {
           return json.subscriptionId
         },
         onApprove: () => {
-          // Word the success screen for a renewal / plan change (the key
-          // stays the same). A downgrade starts at the current expiry.
-          const tc = tierChangeRef.current
-          rememberReturnFlow({
-            flow: 'renew',
-            plan: `${TIER_LABEL[tierRef.current]} · ${planRef.current === 'yearly' ? 'שנתי' : 'חודשי'}`,
-            startsAt: tc?.later ? formatExpiry(tc.effectiveDate) : undefined,
-          })
+          rememberRenewal()
           window.location.href = '/buy?subscribed=1'
         },
         onError: (err) => {
@@ -1213,8 +1234,9 @@ export function BuyPage() {
   // happen: payment, auto-cancellation of the old sub, carried-forward
   // days, new expiry. Heavy on detail by design — the buyer needs to
   // understand they won't be double-charged before they hit pay.
+  // A change of tier has its own banner, with its own dates and amounts.
   const switchBanner =
-    renewInfo && switchTo
+    renewInfo && switchTo && !tierChange
       ? (() => {
           const oldExpMs = Math.max(new Date(renewInfo.expiresAt).getTime(), Date.now())
           const newExpMs = oldExpMs + PLAN_META[switchTo].days * 86_400_000
@@ -1312,7 +1334,7 @@ export function BuyPage() {
         <bdi>{TIER_LABEL[tierChange.currentTier]}</bdi> ←{' '}
         <bdi>{TIER_LABEL[tierChange.targetTier]}</bdi>
       </p>
-      {!switchTo && keyLine}
+      {keyLine}
       <p>
         {tierChange.prorated ? (
           <>
@@ -1468,6 +1490,24 @@ export function BuyPage() {
                 sdkReady={sdkReady}
                 containerRef={buttonContainer}
                 containerId="paypal-button-container"
+                card={
+                  payment?.provider === 'payme' && (
+                    <CardForm
+                      payme={payment}
+                      // By link the account's address is only known masked.
+                      email={email.includes('@') && !email.includes('*') ? email : null}
+                      payNow={payNow}
+                      recurring={recurring}
+                      sym={curSym}
+                      cycleWord={cycleWord}
+                      request={() => ({ plan, tier, email, renewToken })}
+                      error={status.kind === 'error' ? status.message : null}
+                      onError={(message) => setStatus(message ? { kind: 'error', message } : { kind: 'idle' })}
+                      onPaying={rememberRenewal}
+                      onDone={() => window.location.assign('/buy?subscribed=1')}
+                    />
+                  )
+                }
                 amount={recurring}
                 sym={curSym}
                 cycleWord={cycleWord}
@@ -1505,9 +1545,10 @@ export function BuyPage() {
 
   // After a completed payment the checkout stays hidden (the success screen
   // is at the top) until the buyer picks a plan again.
-  const showCheckout = postReturn !== 'subscribed' || checkoutAfterSuccess
+  const showCheckout = !paymeReturn && (postReturn !== 'subscribed' || checkoutAfterSuccess)
 
   return (
+    <PaymentContext.Provider value={payment}>
     <FlPage name="buy" title="מחירים">
       <div className="wrap">
         <header className="phero">
@@ -1516,6 +1557,17 @@ export function BuyPage() {
           <p className="lead">בחרו את המסלול שמתאים לכם — כל מסלול פותח עוד.</p>
         </header>
 
+        {paymeReturn && (
+          <div id="result" className="result">
+            <PaymeReturn
+              id={paymeReturn}
+              onDone={() => {
+                forgetPurchaseContext()
+                window.location.replace('/buy?subscribed=1')
+              }}
+            />
+          </div>
+        )}
         {/* Back from PayPal: ?subscribed=1 / ?cancelled=1. */}
         {postReturn && (
           <div id="result" className="result">
@@ -1862,6 +1914,7 @@ export function BuyPage() {
         )}
       </AnimatePresence>
     </FlPage>
+    </PaymentContext.Provider>
   )
 }
 
@@ -1901,6 +1954,7 @@ function SubscriptionFlow({
   // (The ?subscribed=1 / ?cancelled=1 return screens used to live here; they
   // now render at the top of the page — see ReturnScreen.)
   const fieldId = useId()
+  const payme = usePayme()
 
   // Per-tier price (Basic/Ultra, or Pro once its per-tier price is set) —
   // when present it drives the whole display, and the legacy sale/coupon UI
@@ -2331,6 +2385,32 @@ function SubscriptionFlow({
         sdkError={sdkError}
         sdkReady={sdkReady}
         containerRef={paypalContainerRef}
+        card={
+          payme && (
+            <CardForm
+              payme={payme}
+              email={trimmedEmail}
+              payNow={couponOk && !couponOk.saleCheaper ? couponOk.finalPrice : eff}
+              recurring={consentAmount}
+              sym={sym}
+              cycleWord={cycleLabel}
+              request={() => ({
+                plan,
+                tier,
+                email: trimmedEmail,
+                sessionToken: purchaseContext?.sessionToken,
+                coupon: couponCodeRef.current,
+              })}
+              error={error}
+              onError={setError}
+              onPaying={() => rememberReturnFlow({ flow: purchaseContext ? 'new-in' : 'new' })}
+              onDone={() => {
+                forgetPurchaseContext()
+                window.location.assign('/buy?subscribed=1')
+              }}
+            />
+          )
+        }
         amount={eff}
         sym={sym}
         cycleWord={cycleLabel}

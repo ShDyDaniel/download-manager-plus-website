@@ -314,6 +314,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
+  // PayMe tells us about renewals only three times in 90 seconds, so once a
+  // day the payment server asks it about everyone. Its own request, so it has
+  // its own time limit; it reports its own faults to the owner.
+  const payme = fetch(`${WEBSITE_BASE}/api/paypal?action=payme-reconcile`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cronSecret || ''}` },
+    body: '{}',
+    signal: AbortSignal.timeout(55_000),
+  })
+    .then((r) => r.json() as Promise<unknown>)
+    .catch((err: unknown) => {
+      console.error('[cron] payme-reconcile failed', err)
+      return { ok: false }
+    })
+
   try {
     const app = getFirebase()
     const db = getFirestore(app)
@@ -518,6 +533,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       supportPurge,
       historyExpiry,
       ytdlp,
+      payme: await payme,
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'שגיאה לא ידועה'

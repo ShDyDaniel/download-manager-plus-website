@@ -747,7 +747,7 @@ export default function AccountPage() {
               מתחבר אוטומטית לחשבון שלך…
             </div>
             <div className="text-xs text-fg-muted">
-              שניה אחת, מקבלים את הפרטים שלך משרת PayPal.
+              שניה אחת, מקבלים את פרטי המנוי שלך.
             </div>
           </div>
         ) : !token && forgotPasswordMode ? (
@@ -1164,7 +1164,7 @@ export default function AccountPage() {
                   {billingLoading ? (
                     <div className="flex items-center justify-center gap-2 py-6 text-sm text-fg-muted">
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      טוען נתונים מ-PayPal…
+                      טוען נתונים…
                     </div>
                   ) : billingError ? (
                     <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs text-destructive">
@@ -1216,7 +1216,7 @@ export default function AccountPage() {
                         </table>
                       </div>
                       <div className="mt-3 flex items-center justify-between text-[11px] text-fg-muted">
-                        <span>הנתונים נמשכים ישירות מ-PayPal בזמן אמת.</span>
+                        <span>הנתונים נמשכים ישירות מחברת הסליקה בזמן אמת.</span>
                         <button
                           onClick={() => void loadBilling()}
                           className="inline-flex items-center gap-1 hover:text-fg"

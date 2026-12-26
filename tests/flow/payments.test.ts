@@ -1,11 +1,12 @@
 // Every payment state a customer can get into, run through the real
 // api/paypal.ts against the local emulators and a pretend PayPal (world.ts).
 //   firebase emulators:start --only firestore,auth --project demo-frameline   (in tests/flow)
-//   npm run test:payments
+//   npm run test:payments      as PayPal customers
+//   npm run test:payme         the same as PayMe customers, plus PayMe's own (payme.test.ts)
 import { test, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 const w = await import('./world.ts')
-const { api, approve, buy, daysPass, db, deliver, flush, keys, ledger, onlyKey, outbox, pp, renew, renewToken, session, telegrams, DAY } = w
+const { PAYME, api, approve, buy, daysPass, db, deliver, flush, keys, ledger, onlyKey, outbox, pp, renew, renewToken, session, telegrams, DAY } = w
 
 const log = console.error
 const quiet = process.env.VERBOSE ? log : () => {}
@@ -14,7 +15,9 @@ beforeEach(w.resetWorld)
 after(() => setTimeout(() => process.exit(process.exitCode ?? 0), 200))
 
 const daysLeft = (iso: string) => (Date.parse(iso) - Date.now()) / DAY
-const near = (a: number, b: number, tol: number, what: string) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a}, expected about ${b}`)
+/** PayMe charges on days 1–28 only, so a period may run up to 3 days longer
+ *  (never shorter) — and to the end of the day. */
+const near = (a: number, b: number, tol: number, what: string) => assert.ok(a - b >= -tol && a - b <= tol + (PAYME && what.startsWith('days') ? 3 : 0), `${what}: ${a}, expected about ${b}`)
 const billedOnce = () => assert.equal(pp.live().length, 1, `the customer must be billed by exactly one subscription, found ${pp.live().length}`)
 const income = async () => Math.round((await ledger()).reduce((s, l) => s + l.amount - (l.refundedAmount || 0), 0) * 100) / 100
 const received = () => Math.round([...pp.subs.values()].flatMap((s) => s.charges).reduce((s, c) => s + c.amount - c.refunded, 0) * 100) / 100
@@ -222,8 +225,7 @@ test('renew: a price change by the admin never touches an existing subscriber', 
 test('renew: a charge of the wrong amount is not accepted silently', async () => {
   const s = await buy()
   await daysPass((await onlyKey()).id, 30)
-  const ev = renew(s) as any
-  ev.resource.amount.total = '1.00'
+  renew(s, 1)
   const before = (await onlyKey()).expiresAt
   await flush()
   assert.equal((await onlyKey()).expiresAt, before)
@@ -268,7 +270,7 @@ test('upgrade: pays only the difference for the days left, gets the tier now', a
   const s = await changed(k.id, 'pro')
   const now = await onlyKey()
   assert.equal(now.tier, 'pro')
-  assert.equal(now.expiresAt, exp)
+  near(daysLeft(now.expiresAt), daysLeft(exp), 0.01, 'days of access')
   near(pp.subs.get(s)!.charges[0].amount, 20 * (daysLeft(exp) / 30.4), 1, 'charged now')
   billedOnce()
   await booksMatch()
@@ -305,7 +307,8 @@ test('upgrade: the difference really was not paid — no upgrade', async () => {
   outbox.push({ event_type: 'BILLING.SUBSCRIPTION.ACTIVATED', resource: { id: sub.id } })
   await flush()
   assert.equal((await onlyKey()).tier, 'basic')
-  assert.ok(telegrams.filter((t) => t.includes('🔴')).length >= 1, 'the owner is told')
+  // PayMe can't report an unpaid purchase as active, so there is nothing to tell.
+  assert.ok(PAYME || telegrams.filter((t) => t.includes('🔴')).length >= 1, 'the owner is told')
   assert.ok(telegrams.filter((t) => t.includes('🔴')).length <= 1, `told once, not on every retry (${telegrams.length})`)
 })
 test('downgrade: keeps the paid tier to the end, then switches', async () => {
@@ -520,7 +523,7 @@ test('cancel: inside PayPal — access to the end, and the owner knows about the
   assert.equal(k.subscriptionStatus, 'cancelled')
   assert.ok(daysLeft(k.expiresAt) > 29)
   assert.ok(k.refundPending)
-  assert.ok(telegrams.some((t) => t.includes('בוטל ישירות בפייפאל')))
+  assert.ok(telegrams.some((t) => t.includes(PAYME ? 'בוטל ישירות בפיימי' : 'בוטל ישירות בפייפאל')))
 })
 for (const partial of [true, false])
   test(`refund made in PayPal's own site (${partial ? 'part' : 'all'}) — recorded, owner told`, async () => {

@@ -99,6 +99,9 @@ async function paypalCall<T = unknown>(
   body?: unknown,
   extraHeaders?: Record<string, string>,
 ): Promise<T> {
+  // Subscriptions and payments that live at PayMe are answered from there.
+  const viaPayme = await paymeAdapter(method, path, body, extraHeaders)
+  if (viaPayme) return viaPayme.value as T
   const token = await paypalAccessToken()
   const r = await fetch(`${PAYPAL_BASE}${path}`, {
     method,
@@ -1363,6 +1366,9 @@ const BACKUP_COLLECTIONS = [
   'feedback',
   'integrations',
   'pendingSubscriptions',
+  // PayMe's side of each subscription bought through it, and its refunds.
+  'paymeSubs',
+  'paymeRefunds',
   'adminCredentials',
   'adminSecurity',
   'revisionProjects',
@@ -2747,6 +2753,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return await handleWebhook(req, res)
       case 'create-subscription':
         return await handleCreateSubscription(req, res)
+      case 'payme-status':
+        return await handlePaymeStatus(req, res)
+      case 'payme-callback':
+        return await handlePaymeCallback(req, res)
+      case 'payme-reconcile':
+        return await handlePaymeReconcile(req, res)
+      case 'admin-set-payment-provider':
+        return await handleAdminSetPaymentProvider(req, res)
       case 'session':
         return await handleSession(req, res)
       case 'restore-session':
@@ -3096,6 +3110,907 @@ interface PayPalWebhookEvent {
  *  repeat. `quiet` = an expected retry, nothing to tell the owner. */
 type WebhookResult = { ok: boolean; summary: string; error?: string; retry?: boolean; quiet?: boolean }
 
+/* ─────────────────────────────────────────────────────────────
+ *  PayMe — the second payment company
+ *
+ *  Every billing rule in this file (prices, coupons, plan changes, refunds,
+ *  the ledger, emails) speaks PayPal. PayMe is plugged in UNDER those rules,
+ *  not beside them, so there is one set of rules to test:
+ *   - A PayMe customer's subscription has an id of OUR making, `PM-…`, with a
+ *     document in `paymeSubs`. paypalCall() sees such an id (or a PayMe sale
+ *     id) and answers from PayMe, in PayPal's shape — see paymeAdapter().
+ *   - What happens at PayMe (a renewal, a refund, a failed charge, the end of
+ *     a subscription) is turned into the PayPal event that means the same,
+ *     and goes through processBillingEvent() like any other.
+ *
+ *  How a purchase works: the card is typed into PayMe's own fields inside our
+ *  page (it never reaches us), the browser hands us a token, the server
+ *  charges the first period and then opens a PayMe subscription that starts
+ *  when that period ends. PayMe charges the renewals by itself.
+ *
+ *  What PayMe says is never taken from a callback or from the browser: both
+ *  only make us ask PayMe again (syncPayme). Callbacks come three times in 90
+ *  seconds and then never again, so the daily job asks about everyone too.
+ *  PayMe has no idempotency keys, so nothing here is sent twice blindly: a
+ *  sale is created before it is paid, a subscription is looked up by our id
+ *  before it is created, a refund is noted before it is sent.
+ * ───────────────────────────────────────────────────────────── */
+type PaymeConfig = { base: string; seller: string; publicKey: string; test: boolean }
+
+/** null = PayMe can't be used here. Test keys work only against the local
+ *  Firestore emulator: a test card must never buy a real subscription. */
+function paymeConfig(): PaymeConfig | null {
+  const seller = (process.env.PAYME_SELLER_ID || '').trim()
+  const publicKey = (process.env.PAYME_PUBLIC_KEY || '').trim()
+  if (!seller || !publicKey) return null
+  const test = (process.env.PAYME_ENV || '').trim() !== 'live'
+  if (test && !process.env.FIRESTORE_EMULATOR_HOST) return null
+  return { base: test ? 'https://sandbox.payme.io/api/' : 'https://live.payme.io/api/', seller, publicKey, test }
+}
+
+/** `code` = PayMe refused, with its error code; null = we don't know whether
+ *  the request was carried out (network, timeout, an answer that isn't JSON). */
+class PaymeError extends Error {
+  code: number | null
+  details: string
+  constructor(path: string, code: number | null, details: string) {
+    super(`PayMe ${path} failed: ${code ?? 'no answer'} — ${details}`)
+    this.code = code
+    this.details = details
+  }
+}
+
+type PaymeAnswer = Record<string, unknown> & {
+  status_code?: number
+  status_error_code?: number
+  status_error_details?: string
+}
+
+/** One PayMe call. The seller id is a secret: it is added here and never logged. */
+async function paymeCall<T = PaymeAnswer>(path: string, body: Record<string, unknown>): Promise<T & PaymeAnswer> {
+  const cfg = paymeConfig()
+  if (!cfg) throw new PaymeError(path, null, 'PayMe is not configured')
+  let parsed: PaymeAnswer
+  try {
+    const r = await fetch(cfg.base + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ seller_payme_id: cfg.seller, language: 'he', ...body }),
+      signal: AbortSignal.timeout(20_000),
+    })
+    parsed = (await r.json()) as PaymeAnswer
+  } catch (err) {
+    throw new PaymeError(path, null, err instanceof Error ? err.name : 'network')
+  }
+  if (typeof parsed?.status_code !== 'number') throw new PaymeError(path, null, 'unexpected answer')
+  // 5 = the buyer has to confirm with the bank (3D Secure); pay-sale handles it.
+  if (parsed.status_code !== 0 && parsed.status_code !== 5) {
+    throw new PaymeError(path, Number(parsed.status_error_code) || -1, String(parsed.status_error_details || ''))
+  }
+  return parsed as T & PaymeAnswer
+}
+
+type PaymeSale = {
+  sale_payme_id: string
+  sale_status: string
+  sale_price: number
+  sale_currency: string
+  sale_created?: string
+  sale_paid_date?: string | null
+  sale_vat?: string | number | null
+  sale_error_text?: string | null
+  sale_fees?: { sale_processing_fee_total?: number; sale_processing_charge?: string | number } | null
+}
+type PaymeSub = {
+  sub_payme_id: string
+  sub_payme_code: number
+  sub_status: number
+  sub_price: number
+  sub_next_date?: string | null
+  sub_prev_date?: string | null
+}
+const paymeSales = async (q: Record<string, unknown>) =>
+  (await paymeCall<{ items?: PaymeSale[] }>('get-sales', q)).items ?? []
+const paymeSubsAt = async (q: Record<string, unknown>) =>
+  (await paymeCall<{ items?: PaymeSub[] }>('get-subscriptions', q)).items ?? []
+
+/** What is known about one PayMe purchase. `id` is the subscription id used
+ *  everywhere else (keys, ledger, session). */
+type PaymeDoc = {
+  id: string
+  email: string
+  name: string
+  tier: string
+  plan: 'monthly' | 'yearly'
+  currency: string
+  /** charged at checkout (0 = nothing now) and every period after it */
+  firstCharge: number
+  recurring: number
+  /** the plan change waits for the paid period to end */
+  scheduled: boolean
+  /** the first renewal is due on this day (moved to one PayMe accepts) */
+  nextFrom: string
+  startAt: string
+  paidUntil: string
+  state: 'paying' | 'challenge' | 'declined' | 'paid' | 'active'
+  error?: string | null
+  redirectUrl?: string | null
+  createdAt: string
+  saleId?: string | null
+  paidAt?: string | null
+  fee?: number
+  /** the card's token — kept only until the PayMe subscription exists */
+  buyerKey?: string | null
+  paymeSubId?: string | null
+  paymeSubCode?: number | null
+  subErrorAt?: string | null
+  activatedAt?: string | null
+  /** stopped by us */
+  cancelled?: boolean
+  /** a renewal failed and wasn't paid since */
+  failing?: boolean
+  /** nothing more will happen here */
+  ended: boolean
+  /** renewals and refunds already passed on */
+  seen?: string[]
+  nextAt?: string | null
+  syncedAt?: string | null
+}
+const paymeRef = (id: string) => getDb().collection('paymeSubs').doc(id)
+const isPaymeSub = (id: unknown): id is string => typeof id === 'string' && /^PM-[0-9A-F]{32}$/.test(id)
+const isPaymeSale = (id: string) => /^SALE\d+-[0-9A-Z]+-/i.test(id)
+
+const PAYME_PAID = new Set(['completed', 'partial-refund', 'partial-chargeback'])
+const PAYME_TAKEN_BACK = new Set(['refunded', 'partial-refund', 'chargeback', 'partial-chargeback'])
+/** PayMe charges less than this for nothing (in the currency's main unit). */
+const PAYME_MIN = 5
+
+/* PayMe's dates are Israel local time. */
+const IL_CLOCK = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Jerusalem',
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+})
+function israelParts(ms: number): { y: number; m: number; d: number; asUtc: number } {
+  const p: Record<string, number> = {}
+  for (const x of IL_CLOCK.formatToParts(ms)) if (x.type !== 'literal') p[x.type] = Number(x.value)
+  return { y: p.year, m: p.month, d: p.day, asUtc: Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) }
+}
+function israelTime(y: number, m: number, d: number, h = 0, min = 0, s = 0): Date {
+  const want = Date.UTC(y, m - 1, d, h, min, s)
+  let t = want - 2 * 3_600_000
+  for (let i = 0; i < 2; i++) t += want - israelParts(t).asUtc
+  return new Date(t)
+}
+function paymeTime(s: string | null | undefined): string | null {
+  const m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)/.exec(s || '')
+  return m ? israelTime(+m[1], +m[2], +m[3], +m[4], +m[5], +m[6]).toISOString() : null
+}
+
+/** The day of the first renewal, and until when the customer is covered.
+ *  PayMe charges a monthly subscription on days 1–28 only, so a period ending
+ *  on the 29th–31st is charged on the 1st — later, never earlier. The charge
+ *  is made in the morning; access runs to the end of that day, so it never
+ *  drops between the two. */
+function paymeSchedule(from: Date, nowMs: number): { date: string; chargeAt: string; paidUntil: string } {
+  let { y, m, d } = israelParts(Math.max(from.getTime(), nowMs + DAY_MS))
+  if (d > 28) {
+    d = 1
+    m += 1
+    if (m > 12) {
+      m = 1
+      y += 1
+    }
+  }
+  const two = (n: number) => String(n).padStart(2, '0')
+  return {
+    date: `${two(d)}/${two(m)}/${y}`,
+    chargeAt: israelTime(y, m, d, 8).toISOString(),
+    paidUntil: israelTime(y, m, d, 23, 59, 59).toISOString(),
+  }
+}
+
+/** PayMe's own cost of a sale: percentage + fixed part, VAT included. */
+function paymeFee(s: PaymeSale): number {
+  const pct = (Number(s.sale_fees?.sale_processing_fee_total) || 0) / 100
+  const fixed = Number(s.sale_fees?.sale_processing_charge) || 0
+  return round2((pct + fixed) * (1 + (Number(s.sale_vat) || 0)))
+}
+
+const paymeCallbackKey = (id: string) =>
+  crypto.createHmac('sha256', tokenSecret()).update(`payme-callback:${id}`).digest('hex').slice(0, 40)
+/** Where PayMe tells us something changed. It must be a public address, so
+ *  there is none in local runs. */
+function paymeCallbackUrl(id: string): string | undefined {
+  if (paymeConfig()?.test) return undefined
+  return `${WEBSITE_BASE}/api/paypal?action=payme-callback&id=${id}&k=${paymeCallbackKey(id)}`
+}
+
+/** PayMe answers in PayPal's shape for our PM- subscriptions and PayMe sales.
+ *  null = not PayMe's, ask PayPal. */
+async function paymeAdapter(
+  method: string,
+  path: string,
+  body: unknown,
+  headers?: Record<string, string>,
+): Promise<{ value: unknown } | null> {
+  const refund = /^\/v[12]\/payments\/(?:captures|sale)\/([^/]+)\/refund$/.exec(path)
+  if (refund) {
+    const saleId = decodeURIComponent(refund[1])
+    if (!isPaymeSale(saleId)) return null
+    const a = (body as { amount?: { value?: string; total?: string } })?.amount
+    const amount = Number(a?.value ?? a?.total)
+    return { value: { id: await paymeRefund(saleId, amount, headers?.['PayPal-Request-Id'] || `refund-${saleId}-${amount}`) } }
+  }
+  const plan = /^\/v1\/billing\/plans\/PLAN-(PM-[0-9A-F]{32})$/.exec(path)
+  const sub = /^\/v1\/billing\/subscriptions\/(PM-[0-9A-F]{32})(\/cancel|\/transactions\?.*)?$/.exec(path)
+  if (!plan && !sub) return null
+  const id = (plan || sub)![1]
+  const d = (await paymeRef(id).get()).data() as PaymeDoc | undefined
+  if (!d) throw new Error(`PayMe subscription ${id} failed: 404 — [RESOURCE_NOT_FOUND]`)
+
+  if (plan) {
+    const cycle = (tenure_type: string, price: number) => ({
+      tenure_type,
+      frequency: { interval_unit: d.plan === 'yearly' ? 'YEAR' : 'MONTH', interval_count: 1 },
+      pricing_scheme: { fixed_price: { value: price.toFixed(2), currency_code: d.currency } },
+    })
+    const intro = !d.scheduled && d.firstCharge > 0 && d.firstCharge < d.recurring
+    return {
+      value: {
+        id: `PLAN-${id}`,
+        billing_cycles: [...(intro ? [cycle('TRIAL', d.firstCharge)] : []), cycle('REGULAR', d.recurring)],
+      },
+    }
+  }
+
+  if (sub![2] === '/cancel') {
+    await paymeStop(d)
+    return { value: undefined }
+  }
+
+  if (sub![2]) {
+    const [first, renewals] = await Promise.all([
+      d.saleId ? paymeSales({ sale_payme_id: d.saleId }) : [],
+      d.paymeSubCode ? paymeSales({ sale_type: 3, sale_parent_code: d.paymeSubCode }) : [],
+    ])
+    const status: Record<string, string> = {
+      completed: 'COMPLETED',
+      'partial-refund': 'PARTIALLY_REFUNDED',
+      'partial-chargeback': 'PARTIALLY_REFUNDED',
+      refunded: 'REFUNDED',
+      chargeback: 'REFUNDED',
+    }
+    return {
+      value: {
+        transactions: [...first, ...renewals]
+          .filter((s) => status[s.sale_status])
+          .map((s) => ({
+            id: s.sale_payme_id,
+            status: status[s.sale_status],
+            amount_with_breakdown: {
+              gross_amount: { value: (s.sale_price / 100).toFixed(2), currency_code: s.sale_currency },
+            },
+            payer_email: d.email,
+            time: paymeTime(s.sale_paid_date) || paymeTime(s.sale_created) || d.createdAt,
+          })),
+      },
+    }
+  }
+
+  // The state. Paid (or, for a change that starts later, set up at PayMe)
+  // counts as active: the key is made as soon as the money is in.
+  let status = d.firstCharge > 0 ? (d.paidAt ? 'ACTIVE' : 'APPROVAL_PENDING') : d.paymeSubId ? 'ACTIVE' : 'APPROVAL_PENDING'
+  if (d.cancelled || d.ended) status = 'CANCELLED'
+  else if (d.paymeSubId && d.activatedAt) {
+    const live = (await paymeSubsAt({ sub_payme_id: d.paymeSubId }))[0]
+    if (live) status = live.sub_status === 5 ? 'CANCELLED' : live.sub_status === 6 ? 'EXPIRED' : live.sub_status === 4 ? 'SUSPENDED' : 'ACTIVE'
+  }
+  const [given_name, ...rest] = d.name.split(' ')
+  return {
+    value: {
+      id,
+      plan_id: `PLAN-${id}`,
+      status,
+      ...(d.scheduled ? { start_time: d.startAt } : {}),
+      paid_until: d.paidUntil,
+      billing_info: d.paidAt ? { last_payment: { amount: { value: d.firstCharge.toFixed(2) } } } : {},
+      subscriber: { email_address: d.email, name: { given_name, surname: rest.join(' ') } },
+    },
+  }
+}
+
+/** Stops the renewals. Throws like PayPal does: SUBSCRIPTION_STATUS_INVALID
+ *  when it was already over, anything else when it may still be charging. */
+async function paymeStop(d: PaymeDoc): Promise<void> {
+  const ref = paymeRef(d.id)
+  const over = () => new Error(`PayMe cancel ${d.id} failed: [SUBSCRIPTION_STATUS_INVALID]`)
+  if (d.ended && d.activatedAt) throw over()
+  // Created a moment ago and not noted yet, or never created at all.
+  const subId = d.paymeSubId || (await paymeSubsAt({ subscription_id: d.id })).find((s) => s.sub_status !== 5)?.sub_payme_id
+  if (subId) {
+    try {
+      await paymeCall('cancel-subscription', { sub_payme_id: subId })
+    } catch (err) {
+      const now = (await paymeSubsAt({ sub_payme_id: subId }))[0]
+      if (now?.sub_status !== 5 && now?.sub_status !== 6) throw err
+      await ref.set({ cancelled: true }, { merge: true })
+      if (err instanceof PaymeError && err.code !== null) throw over()
+      return
+    }
+  }
+  await ref.set({ cancelled: true, buyerKey: null }, { merge: true })
+}
+
+type PaymeTx = { payme_transaction_id: string; transaction_action?: string; transaction_price: number; transaction_status?: string }
+/** The money that went back on a sale, one row per refund. */
+async function paymeReturns(saleId: string): Promise<PaymeTx[]> {
+  const rows = (await paymeCall<{ items?: PaymeTx[] }>('get-transactions', { sale_payme_id: saleId })).items ?? []
+  return rows.filter((t) => /refund|chargeback/i.test(t.transaction_action || '') && t.transaction_status !== 'failed')
+}
+
+/** Refund part (or all) of a sale, once per request id. The refunds that
+ *  exist are noted before the request, so when an answer is lost the next try
+ *  can tell whether that refund was made. */
+async function paymeRefund(saleId: string, amount: number, requestId: string): Promise<string> {
+  const ref = getDb().collection('paymeRefunds').doc(requestId)
+  const agorot = Math.round(amount * 100)
+  if (!(agorot > 0)) throw new Error('refund without an amount')
+  const id = await withDocLock(ref, 'lockAt', async () => {
+    const before = (await ref.get()).data() as { refundId?: string; known?: string[] } | undefined
+    if (before?.refundId) return before.refundId
+    const rows = await paymeReturns(saleId)
+    let refundId = before?.known
+      ? rows.find((t) => !before.known!.includes(t.payme_transaction_id) && Number(t.transaction_price) === agorot)?.payme_transaction_id
+      : undefined
+    if (!refundId) {
+      await ref.set(
+        { saleId, amount, at: new Date().toISOString(), known: rows.map((t) => t.payme_transaction_id) },
+        { merge: true },
+      )
+      const r = await paymeCall<{ payme_transaction_id?: string }>('refund-sale', {
+        payme_sale_id: saleId,
+        sale_refund_amount: agorot,
+      })
+      refundId = r.payme_transaction_id || requestId
+    }
+    await ref.set({ refundId }, { merge: true })
+    return refundId
+  })
+  if (!id) throw new Error('this refund is being made right now')
+  return id
+}
+
+/** Takes a purchase as far as it can go: is it paid → open the subscription at
+ *  PayMe → create or update the key. Every step is safe to repeat. The caller
+ *  holds the document's lock. */
+async function advancePayme(id: string): Promise<PaymeDoc | null> {
+  const ref = paymeRef(id)
+  const d = (await ref.get()).data() as PaymeDoc | undefined
+  if (!d) return null
+  const save = async (patch: Partial<PaymeDoc>) => {
+    await ref.set(patch, { merge: true })
+    Object.assign(d, patch)
+  }
+
+  // 1. The money. Also asked about a declined purchase: PayMe's word is final,
+  //    and a payment that did go through must end in a key.
+  if (d.firstCharge > 0 && !d.paidAt) {
+    const sale = d.saleId ? (await paymeSales({ sale_payme_id: d.saleId }))[0] : undefined
+    if (sale && PAYME_PAID.has(sale.sale_status)) {
+      if (sale.sale_price !== Math.round(d.firstCharge * 100) || sale.sale_currency !== d.currency) {
+        throw new Error(`PayMe sale ${d.saleId}: ${sale.sale_price} ${sale.sale_currency}, expected ${d.firstCharge} ${d.currency}`)
+      }
+      const fee = paymeFee(sale)
+      await save({ state: 'paid', paidAt: paymeTime(sale.sale_paid_date) || new Date().toISOString(), fee, error: null, redirectUrl: null, ended: false })
+      await getDb()
+        .collection('pendingSubscriptions')
+        .doc(id)
+        .set({ firstSaleId: d.saleId, firstSaleAmount: d.firstCharge, firstSaleFee: fee }, { merge: true })
+    } else {
+      if (sale && d.state !== 'declined') await save({ state: 'declined', redirectUrl: null, error: paymeDeclined(sale.sale_error_text) })
+      return d
+    }
+  }
+  if (d.firstCharge === 0 && d.state === 'declined') return d
+
+  // 2. The renewals.
+  if (!d.paymeSubId && !d.cancelled && d.buyerKey) {
+    try {
+      let sub = (await paymeSubsAt({ subscription_id: id })).find((s) => s.sub_status !== 5)
+      if (!sub) {
+        const when = paymeSchedule(new Date(d.nextFrom), Date.now())
+        sub = await paymeCall<PaymeSub>('generate-subscription', {
+          subscription_id: id,
+          sub_price: Math.round(d.recurring * 100),
+          sub_currency: d.currency,
+          sub_description: `פריימליין ${tierLabelS(d.tier)} · מנוי ${d.plan === 'yearly' ? 'שנתי' : 'חודשי'}`,
+          sub_iteration_type: d.plan === 'yearly' ? 4 : 3,
+          sub_iterations: -1,
+          sub_start_date: when.date,
+          buyer_key: d.buyerKey,
+          sub_callback_url: paymeCallbackUrl(id),
+        })
+        if (!sub.sub_payme_id || sub.sub_status === 4) throw new PaymeError('generate-subscription', -1, 'card not accepted')
+        await save({ startAt: when.chargeAt, paidUntil: when.paidUntil })
+      }
+      await save({ paymeSubId: sub.sub_payme_id, paymeSubCode: sub.sub_payme_code, buyerKey: null, subErrorAt: null })
+    } catch (err) {
+      const refused = err instanceof PaymeError && err.code !== null
+      console.error(`[payme] opening the subscription of ${id} failed:`, err instanceof Error ? err.message : err)
+      if (d.firstCharge === 0) {
+        // Nothing was charged and nothing is set up: the change didn't happen.
+        if (refused) await save({ state: 'declined', error: paymeDeclined((err as PaymeError).details), buyerKey: null })
+        return d
+      }
+      // Paid: the customer gets what they paid for, and we go on trying.
+      if (!d.subErrorAt) {
+        await save({ subErrorAt: new Date().toISOString() })
+        await sendTelegramAlert(
+          `⚠️ לקוח שילם בפיימי אבל החידוש האוטומטי לא נפתח: ${d.email}\nהוא קיבל את המנוי, וננסה שוב לבד פעם ביום. אם זה לא יסתדר, הוא יצטרך לחדש בעצמו.\nמנוי: ${id}`,
+        )
+      }
+    }
+  }
+
+  // 3. The key.
+  if (!d.activatedAt) {
+    const r = await processBillingEvent({ id: `PM-act-${id}`, event_type: 'BILLING.SUBSCRIPTION.ACTIVATED', resource: { id } })
+    if (r.ok) await save({ activatedAt: new Date().toISOString(), state: 'active' })
+  }
+  return d
+}
+
+/** What the buyer reads when a card is refused — PayMe's own Hebrew reason
+ *  when there is one. */
+function paymeDeclined(details: string | null | undefined): string {
+  const t = (details || '').trim()
+  return /[א-ת]/.test(t) && t.length < 160
+    ? `${t.replace(/[.\s]+$/, '')}. לא חויבתם.`
+    : 'חברת האשראי לא אישרה את החיוב, ולא חויבתם. אפשר לנסות כרטיס אחר.'
+}
+
+/** Ask PayMe what happened and pass on whatever is new, as the PayPal event
+ *  that means the same. false = something has to be tried again. The caller
+ *  holds the document's lock. */
+async function syncPayme(id: string): Promise<boolean> {
+  const d = await advancePayme(id)
+  if (!d) return true
+  const ref = paymeRef(id)
+  if (!d.activatedAt) {
+    // A refusal, or a bank check nobody finished, can still turn into a payment
+    // for a while; then it's over.
+    if (!d.paidAt && Date.now() - Date.parse(d.createdAt) > 3 * DAY_MS) await ref.set({ ended: true, buyerKey: null }, { merge: true })
+    return d.state === 'declined'
+  }
+  const [sub, first, renewals] = await Promise.all([
+    d.paymeSubId ? paymeSubsAt({ sub_payme_id: d.paymeSubId }).then((x) => x[0]) : undefined,
+    d.saleId ? paymeSales({ sale_payme_id: d.saleId }) : [],
+    d.paymeSubCode ? paymeSales({ sale_type: 3, sale_parent_code: d.paymeSubCode }) : [],
+  ])
+  const seen = new Set(d.seen || [])
+  let allGood = true
+  const pass = async (mark: string, event_type: string, resource: Record<string, unknown>) => {
+    const r = await processBillingEvent({ id: `PM-${mark}`, event_type, resource })
+    if (r.ok) await ref.set({ seen: FieldValue.arrayUnion(mark) }, { merge: true })
+    else allGood = false
+    return r.ok
+  }
+
+  const at = (s: PaymeSale) => s.sale_paid_date || s.sale_created || ''
+  let failing = !!d.failing
+  for (const s of renewals.sort((a, b) => at(a).localeCompare(at(b)))) {
+    if (seen.has(s.sale_payme_id)) continue
+    if (!PAYME_PAID.has(s.sale_status) && !PAYME_TAKEN_BACK.has(s.sale_status)) continue
+    const ok = await pass(s.sale_payme_id, 'PAYMENT.SALE.COMPLETED', {
+      id: s.sale_payme_id,
+      billing_agreement_id: id,
+      amount: { total: (s.sale_price / 100).toFixed(2), currency: s.sale_currency },
+      transaction_fee: { value: paymeFee(s).toFixed(2), currency: s.sale_currency },
+    })
+    if (ok) failing = false
+  }
+
+  for (const s of [...first, ...renewals]) {
+    if (!PAYME_TAKEN_BACK.has(s.sale_status)) continue
+    for (const t of await paymeReturns(s.sale_payme_id)) {
+      if (seen.has(t.payme_transaction_id)) continue
+      if (/^chargeback refund$/i.test(t.transaction_action || '')) {
+        await sendTelegramAlert(`ℹ️ פיימי החזירו לנו כסף של חיוב שהוכחש: ${Number(t.transaction_price) / 100} ${s.sale_currency} · ${d.email}\nצריך לתקן את ההכנסות ידנית.`)
+        await ref.set({ seen: FieldValue.arrayUnion(t.payme_transaction_id) }, { merge: true })
+        continue
+      }
+      await pass(
+        t.payme_transaction_id,
+        /chargeback/i.test(t.transaction_action || '') ? 'PAYMENT.SALE.REVERSED' : 'PAYMENT.SALE.REFUNDED',
+        {
+          id: t.payme_transaction_id,
+          sale_id: s.sale_payme_id,
+          billing_agreement_id: id,
+          amount: { total: (Number(t.transaction_price) / 100).toFixed(2), currency: s.sale_currency },
+        },
+      )
+    }
+  }
+
+  let ended = false
+  if (sub) {
+    if (d.cancelled && ![5, 6].includes(sub.sub_status)) {
+      // Asked to stop and still running (it was being created at that moment).
+      await paymeCall('cancel-subscription', { sub_payme_id: sub.sub_payme_id })
+      ended = true
+    } else if (sub.sub_status === 4 || sub.sub_status === 7) {
+      // One notice per failed attempt; the customer is written to once.
+      const mark = `fail-${id}-${(sub.sub_next_date || sub.sub_prev_date || '').slice(0, 10)}`
+      if (!seen.has(mark)) await pass(mark, 'BILLING.SUBSCRIPTION.PAYMENT.FAILED', { id, quiet: failing })
+      failing = true
+    } else if (sub.sub_status === 5 || sub.sub_status === 6) {
+      if (d.cancelled) ended = true
+      else {
+        // After the last failed attempt PayMe cancels by itself: for us that's
+        // an unpaid subscription, not a customer who left.
+        const key = await findKeyBySubscription(id)
+        const unpaid = failing && key?.data().subscriptionId === id
+        ended = await pass(
+          `end-${id}`,
+          sub.sub_status === 6
+            ? 'BILLING.SUBSCRIPTION.EXPIRED'
+            : unpaid
+              ? 'BILLING.SUBSCRIPTION.SUSPENDED'
+              : 'BILLING.SUBSCRIPTION.CANCELLED',
+          { id },
+        )
+      }
+    }
+  } else if (d.cancelled) ended = true
+  await ref.set(
+    { failing, ended, nextAt: paymeTime(sub?.sub_next_date) || null, syncedAt: new Date().toISOString() },
+    { merge: true },
+  )
+  return allGood
+}
+/** null = someone is working on it at this moment. */
+const syncPaymeLocked = (id: string) => withDocLock(paymeRef(id), 'lockAt', () => syncPayme(id))
+
+/** Which company takes NEW purchases — the owner's switch in the admin panel.
+ *  People who already pay stay where they are. */
+async function paymentProvider(): Promise<'paypal' | 'payme'> {
+  if (!paymeConfig()) return 'paypal'
+  const v = (await getDb().collection('appConfig').doc('tiers').get()).data()?.paymentProvider
+  return v === 'payme' ? 'payme' : 'paypal'
+}
+
+/** What the browser needs in order to show the pay button. */
+async function publicPayment(): Promise<{ provider: 'paypal' } | { provider: 'payme'; publicKey: string; test: boolean }> {
+  const cfg = paymeConfig()
+  return cfg && (await paymentProvider()) === 'payme'
+    ? { provider: 'payme', publicKey: cfg.publicKey, test: cfg.test }
+    : { provider: 'paypal' }
+}
+
+function paymeReply(res: VercelResponse, d: PaymeDoc) {
+  const base = { ok: true, subscriptionId: d.id }
+  if (d.activatedAt || d.paidAt || (d.firstCharge === 0 && d.paymeSubId)) return res.status(200).json({ ...base, state: 'done' })
+  if (d.state === 'declined') return res.status(200).json({ ...base, state: 'declined', error: d.error || paymeDeclined('') })
+  if (d.state === 'challenge' && d.redirectUrl) return res.status(200).json({ ...base, state: 'challenge', redirectUrl: d.redirectUrl })
+  return res.status(200).json({ ...base, state: 'pending' })
+}
+
+const paymePurchaseId = (browserId: unknown) => `PM-${String(browserId || '').replace(/-/g, '').toUpperCase()}`
+async function paymePurchase(browserId: unknown): Promise<PaymeDoc | undefined> {
+  const id = paymePurchaseId(browserId)
+  return isPaymeSub(id) ? ((await paymeRef(id).get()).data() as PaymeDoc | undefined) : undefined
+}
+
+type PaymeCard = {
+  /** The purchase's id, made by the browser: pressing twice is one purchase. */
+  id?: unknown
+  token?: unknown
+  /** PayMe's description of the browser, for the bank's check (3D Secure). */
+  client?: unknown
+  name?: unknown
+  /** What the page showed. Nobody is charged more than they were shown. */
+  charge?: unknown
+  recurring?: unknown
+}
+
+/** The purchase itself, after handleCreateSubscription checked everything and
+ *  priced it. */
+async function paymeCheckout(
+  req: VercelRequest,
+  res: VercelResponse,
+  a: {
+    card: PaymeCard
+    plan: 'monthly' | 'yearly'
+    tier: TierS
+    email: string
+    currency: string
+    quote: CheckoutQuote
+    currentExpMs: number
+    renewKeyId: string | null
+    currentKeySubId: string | null
+    linkToUid: string | null
+    pending: Record<string, unknown>
+  },
+) {
+  const { card, quote, email } = a
+  if ((await paymentProvider()) !== 'payme') {
+    return res.status(409).json({ ok: false, error: 'אמצעי התשלום באתר התעדכן. רעננו את הדף ונסו שוב.' })
+  }
+  const id = paymePurchaseId(card.id)
+  const token = String(card.token || '')
+  const client = String(card.client || '')
+  const name = String(card.name || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)
+  if (!isPaymeSub(id) || !/^[0-9A-Z-]{20,80}$/i.test(token) || client.length < 10 || client.length > 20_000 || !name) {
+    return res.status(400).json({ ok: false, error: 'חסרים פרטי תשלום. רעננו את הדף ונסו שוב.' })
+  }
+  // Under PayMe's minimum: a few shekels of an upgrade are waived; a coupon
+  // that brings a price down there can't be sold.
+  let firstCharge = quote.firstCharge
+  if (firstCharge > 0 && firstCharge < PAYME_MIN) {
+    if (quote.change !== 'prorated') return res.status(400).json({ ok: false, error: 'אי אפשר לשלם את המחיר הזה באתר. פנו אלינו ונעזור.' })
+    firstCharge = 0
+  }
+  if (quote.recurring < PAYME_MIN) return res.status(400).json({ ok: false, error: 'אי אפשר לשלם את המחיר הזה באתר. פנו אלינו ונעזור.' })
+  if (!(Number(card.charge) >= firstCharge - 0.005) || !(Number(card.recurring) >= quote.recurring - 0.005)) {
+    return res.status(409).json({
+      ok: false,
+      changed: true,
+      firstCharge,
+      recurring: quote.recurring,
+      error: 'המחיר התעדכן מאז שהדף נפתח. לא חויבתם. בדקו את הסכום החדש ואשרו שוב.',
+    })
+  }
+  const ref = paymeRef(id)
+
+  // Stolen cards are tried out on forms like this one.
+  const hash = (s: string) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 32)
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown'
+  if (!(await tryRateLimit(`payme-ip-${hash(ip)}`, 15, 3600)) || !(await tryRateLimit(`payme-mail-${hash(email)}`, 10, 3600))) {
+    return res.status(429).json({ ok: false, error: 'היו יותר מדי ניסיונות תשלום. נסו שוב בעוד שעה, או פנו אלינו.' })
+  }
+
+  const buyerLock = getDb().collection('rateLimits').doc(`payme-buyer-${hash(email)}`)
+  const done = await withDocLock(buyerLock, 'lockAt', async () => {
+    // An earlier press whose answer got lost may have been paid.
+    const recent = await getDb().collection('paymeSubs').where('email', '==', email).get()
+    for (const x of recent.docs) {
+      const p = x.data() as PaymeDoc
+      if (p.state !== 'paying' || Date.now() - Date.parse(p.createdAt) > 3_600_000) continue
+      await syncPaymeLocked(p.id).catch(() => null)
+      const now = (await x.ref.get()).data() as PaymeDoc
+      if (now.paidAt) return paymeReply(res, now)
+      if (Date.now() - Date.parse(p.createdAt) < 120_000) {
+        return res.status(409).json({ ok: false, error: 'התשלום הקודם עדיין בבדיקה. חכו שתי דקות לפני שמנסים שוב, כדי שלא תחויבו פעמיים.' })
+      }
+    }
+    // Bought or changed in another window since this one was priced.
+    if (!a.renewKeyId && (await payingKeyOf(a.linkToUid, email))) {
+      return res.status(409).json({ ok: false, error: 'כבר יש לכם מנוי פעיל. לא חויבתם שוב.' })
+    }
+    if (a.renewKeyId) {
+      const k = (await getDb().collection('productKeys').doc(a.renewKeyId).get()).data()
+      if ((k?.subscriptionId ?? null) !== a.currentKeySubId) {
+        return res.status(409).json({ ok: false, error: 'המנוי כבר עודכן בחלון אחר. לא חויבתם שוב. רעננו את הדף.' })
+      }
+    }
+
+    const nowMs = Date.now()
+    const later = quote.start === 'period-end'
+    const from = later
+      ? new Date(a.currentExpMs)
+      : addCalendarSubscriptionPeriod(
+          new Date(a.renewKeyId && a.currentExpMs > nowMs ? a.currentExpMs : nowMs),
+          a.plan === 'yearly' ? 365 : 30,
+        )
+    const when = paymeSchedule(from, nowMs)
+    const doc: PaymeDoc = {
+      id,
+      email,
+      name,
+      tier: a.tier,
+      plan: a.plan,
+      currency: a.currency,
+      firstCharge,
+      recurring: quote.recurring,
+      scheduled: quote.change === 'scheduled',
+      nextFrom: from.toISOString(),
+      startAt: when.chargeAt,
+      paidUntil: when.paidUntil,
+      state: 'paying',
+      createdAt: new Date(nowMs).toISOString(),
+      buyerKey: token,
+      ended: false,
+    }
+    await getDb()
+      .collection('pendingSubscriptions')
+      .doc(id)
+      .set({
+        ...a.pending,
+        subscriptionId: id,
+        planId: `PLAN-${id}`,
+        provider: 'payme',
+        status: 'APPROVAL_PENDING',
+        lockedPrice: firstCharge,
+        setupFee: quote.shape === 'setup' ? firstCharge : 0,
+      })
+    try {
+      await ref.create(doc)
+    } catch (err) {
+      // This very purchase is already running (pressed twice at one moment).
+      const running = (await ref.get()).data() as PaymeDoc | undefined
+      if (!running) throw err
+      return paymeReply(res, running)
+    }
+
+    await withDocLock(ref, 'lockAt', async () => {
+      if (firstCharge > 0) {
+        let saleId = ''
+        try {
+          const sale = await paymeCall<{ payme_sale_id?: string }>('generate-sale', {
+            sale_price: Math.round(firstCharge * 100),
+            currency: a.currency,
+            product_name: `פריימליין ${tierLabelS(a.tier)} · ${a.plan === 'yearly' ? 'שנתי' : 'חודשי'}`,
+            transaction_id: id,
+            installments: 1,
+            sale_payment_method: 'credit-card',
+            sale_callback_url: paymeCallbackUrl(id),
+            sale_return_url: `${buyerOrigin(req)}/buy?payme=${id}`,
+          })
+          saleId = sale.payme_sale_id || ''
+        } catch (err) {
+          console.error('[payme] generate-sale failed:', err instanceof Error ? err.message : err)
+        }
+        if (!saleId) {
+          // Nothing was charged: the sale is only paid in the next call.
+          await ref.set({ state: 'declined', buyerKey: null, error: 'חברת הסליקה לא זמינה כרגע, ולא חויבתם. נסו שוב בעוד רגע.' }, { merge: true })
+          return
+        }
+        await ref.set({ saleId }, { merge: true })
+        try {
+          const paid = await paymeCall<{ redirect_url?: string }>('pay-sale', {
+            payme_sale_id: saleId,
+            buyer_key: token,
+            meta_data_jwt: client,
+          })
+          if (paid.status_code === 5) {
+            if (!/^https:\/\//.test(paid.redirect_url || '')) throw new PaymeError('pay-sale', null, 'no address for the bank check')
+            await ref.set({ state: 'challenge', redirectUrl: paid.redirect_url }, { merge: true })
+            return
+          }
+        } catch (err) {
+          const refused = err instanceof PaymeError && err.code !== null
+          console.error('[payme] pay-sale failed:', err instanceof Error ? err.message : err)
+          if (refused) {
+            await ref.set({ state: 'declined', buyerKey: null, error: paymeDeclined((err as PaymeError).details) }, { merge: true })
+          }
+          // No answer: advancePayme asks PayMe whether it was paid.
+        }
+      }
+      await advancePayme(id)
+    })
+    return paymeReply(res, (await ref.get()).data() as PaymeDoc)
+  })
+  return done ?? res.status(409).json({ ok: false, error: 'תשלום אחר מהכתובת הזאת מתבצע ברגע זה. חכו רגע ונסו שוב.' })
+}
+
+/** The page asks how a purchase ended (after the bank's check, or when the
+ *  answer to the purchase itself got lost). */
+async function handlePaymeStatus(req: VercelRequest, res: VercelResponse) {
+  const id = (req.body as { id?: unknown })?.id
+  if (!isPaymeSub(id)) return res.status(400).json({ ok: false, error: 'bad id' })
+  const ref = paymeRef(id)
+  const d = (await ref.get()).data() as PaymeDoc | undefined
+  if (!d) return res.status(404).json({ ok: false, error: 'לא נמצא תשלום כזה. לא חויבתם.' })
+  if (!d.activatedAt && !d.ended && d.state !== 'declined') {
+    await syncPaymeLocked(id).catch((err) => console.error('[payme] status check failed:', err instanceof Error ? err.message : err))
+    return paymeReply(res, (await ref.get()).data() as PaymeDoc)
+  }
+  return paymeReply(res, d)
+}
+
+/** PayMe says something changed. What it says isn't read at all — subscription
+ *  notices aren't signed — it only makes us ask. The key in the address keeps
+ *  strangers from making us ask. */
+async function handlePaymeCallback(req: VercelRequest, res: VercelResponse) {
+  const id = req.query.id
+  const k = Buffer.from(typeof req.query.k === 'string' ? req.query.k : '')
+  const want = Buffer.from(isPaymeSub(id) ? paymeCallbackKey(id) : '')
+  if (!isPaymeSub(id) || k.length !== want.length || !crypto.timingSafeEqual(k, want)) {
+    return res.status(401).json({ ok: false })
+  }
+  if (!(await paymeRef(id).get()).exists) return res.status(200).json({ ok: true })
+  try {
+    // Busy or unfinished → an error, and PayMe calls again in a moment.
+    const r = await syncPaymeLocked(id)
+    return res.status(r ? 200 : 503).json({ ok: !!r })
+  } catch (err) {
+    console.error('[payme] callback failed for', id, err instanceof Error ? err.message : err)
+    return res.status(503).json({ ok: false })
+  }
+}
+
+/** Daily: ask PayMe about every purchase that isn't over, in case a callback
+ *  was missed. The ones due soonest first, as many as fit in the time. */
+async function handlePaymeReconcile(req: VercelRequest, res: VercelResponse) {
+  const secret = process.env.CRON_SECRET || ''
+  const got = Buffer.from(String(req.headers.authorization || ''))
+  const want = Buffer.from(`Bearer ${secret}`)
+  if (!secret || got.length !== want.length || !crypto.timingSafeEqual(got, want)) {
+    return res.status(403).json({ ok: false, error: 'forbidden' })
+  }
+  if (!paymeConfig()) return res.status(200).json({ ok: true, checked: 0 })
+  const open = (await getDb().collection('paymeSubs').where('ended', '==', false).get()).docs
+    .map((x) => x.data() as PaymeDoc)
+    .sort((a, b) => String(a.nextAt || '').localeCompare(String(b.nextAt || '')))
+  const soon = Date.now() + DAY_MS
+  const due = open.filter((d) => !d.nextAt || Date.parse(d.nextAt) < soon)
+  const rest = open
+    .filter((d) => d.nextAt && Date.parse(d.nextAt) >= soon)
+    .sort((a, b) => String(a.syncedAt || '').localeCompare(String(b.syncedAt || '')))
+  const stopAt = Date.now() + 45_000
+  let checked = 0
+  const failed: string[] = []
+  const queue = [...due, ...rest]
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      for (let d = queue.shift(); d && Date.now() < stopAt; d = queue.shift()) {
+        try {
+          // A bank check nobody finished isn't a fault.
+          if ((await syncPaymeLocked(d.id)) === false && d.state !== 'challenge') failed.push(d.id)
+        } catch (err) {
+          console.error('[payme] daily check failed for', d.id, err instanceof Error ? err.message : err)
+          failed.push(d.id)
+        }
+        checked++
+      }
+    }),
+  )
+  if (failed.length || queue.length) {
+    await sendTelegramAlert(
+      `⚠️ הבדיקה היומית מול פיימי לא הושלמה: ${failed.length} מנויים עם שגיאה, ${queue.length} שלא הספקנו. ננסה שוב מחר.\n${failed.slice(0, 5).join('\n')}`,
+    )
+  }
+  return res.status(200).json({ ok: true, checked, failed: failed.length, left: queue.length })
+}
+
+/** What the admin panel shows next to the switch. */
+async function adminPayment() {
+  const cfg = paymeConfig()
+  return { provider: await paymentProvider(), paymeReady: !!cfg, paymeTest: !!cfg?.test }
+}
+
+/** Admin: which company takes new purchases (step-up). PayMe is switched on
+ *  only after it answers with the keys that are set. */
+async function handleAdminSetPaymentProvider(req: VercelRequest, res: VercelResponse) {
+  const admin = await verifyAdminStepUp(req)
+  if (!admin) return res.status(403).json({ ok: false, error: 'forbidden' })
+  const provider = (req.body as { provider?: unknown })?.provider
+  if (provider !== 'paypal' && provider !== 'payme') return res.status(400).json({ ok: false, error: 'provider?' })
+  if (provider === 'payme') {
+    if (!paymeConfig()) {
+      return res.status(409).json({ ok: false, error: 'המפתחות של פיימי עוד לא הוגדרו באתר, ולכן אי אפשר לעבור אליה.' })
+    }
+    try {
+      await paymeSales({ transaction_id: 'connection-check' })
+    } catch (err) {
+      console.error('[payme] connection check failed:', err instanceof Error ? err.message : err)
+      return res.status(502).json({ ok: false, error: 'פיימי לא אישרה את המפתחות שהוגדרו באתר. לא שינינו כלום.' })
+    }
+  }
+  await getDb()
+    .collection('appConfig')
+    .doc('tiers')
+    .set({ paymentProvider: provider, paymentProviderAt: new Date().toISOString(), paymentProviderBy: admin }, { merge: true })
+  void sendTelegramAlert(`💳 רכישות חדשות באתר עוברות עכשיו דרך ${provider === 'payme' ? 'פיימי' : 'פייפאל'}.`)
+  return res.status(200).json({ ok: true, payment: await adminPayment() })
+}
+
 async function handleWebhook(req: VercelRequest, res: VercelResponse) {
   const event = req.body as PayPalWebhookEvent
   if (!event || typeof event.id !== 'string' || !event.event_type) {
@@ -3127,12 +4042,21 @@ async function handleWebhook(req: VercelRequest, res: VercelResponse) {
   if (!isValid) {
     return res.status(401).json({ ok: false, error: 'Invalid signature' })
   }
+  const result = await processBillingEvent(event)
+  if (!result.ok && result.retry) {
+    return res.status(503).json({ ok: false, status: result.summary })
+  }
+  return res.status(200).json({ ok: true, status: result.summary })
+}
 
+/** Handles one billing event, once — a verified PayPal webhook, or something
+ *  that happened at PayMe put in the same words (syncPayme). */
+async function processBillingEvent(event: PayPalWebhookEvent): Promise<WebhookResult> {
   const db = getDb()
   const eventRef = db.collection('paypalEvents').doc(event.id)
   const existing = await eventRef.get()
   if (existing.exists && existing.data()?.processed === true) {
-    return res.status(200).json({ ok: true, status: 'already_processed' })
+    return { ok: true, summary: 'already_processed' }
   }
   await eventRef.set(
     {
@@ -3219,7 +4143,7 @@ async function handleWebhook(req: VercelRequest, res: VercelResponse) {
     if (!result.ok) {
       if (alertFailure) {
         await sendTelegramAlert(
-          `🔴 Webhook נכשל (${event.event_type})\n${result.error || result.summary}${result.retry ? '\nפייפאל ישלחו את האירוע שוב, וננסה שוב לבד.' : ''}\nאירוע: ${event.id}`,
+          `🔴 Webhook נכשל (${event.event_type})\n${result.error || result.summary}${result.retry ? '\nננסה שוב לבד.' : ''}\nאירוע: ${event.id}`,
         )
       }
     } else if (event.event_type === 'BILLING.SUBSCRIPTION.PAYMENT.FAILED') {
@@ -3242,11 +4166,7 @@ async function handleWebhook(req: VercelRequest, res: VercelResponse) {
   } catch {
     /* alerts are best-effort — never fail the webhook over them */
   }
-
-  if (!result.ok && result.retry) {
-    return res.status(503).json({ ok: false, status: result.summary })
-  }
-  return res.status(200).json({ ok: true, status: result.summary })
+  return result
 }
 
 /** Runs `fn` while holding a short lock on a document, so two deliveries (or
@@ -3335,7 +4255,7 @@ async function handleSaleCompleted(event: PayPalWebhookEvent): Promise<WebhookRe
     // no key for it (deleted, or left behind by a plan change).
     if (!(Date.now() - createdAt < 4 * DAY_MS)) {
       await sendTelegramAlert(
-        `🚨 חיוב על מנוי שאין לו מפתח: ${resource.amount.total} ${resource.amount.currency}\nמנוי: ${subscriptionId}\nצריך לבדוק בפייפאל אם לעצור אותו ולהחזיר את הכסף.`,
+        `🚨 חיוב על מנוי שאין לו מפתח: ${resource.amount.total} ${resource.amount.currency}\nמנוי: ${subscriptionId}\nצריך לבדוק אצל חברת הסליקה אם לעצור אותו ולהחזיר את הכסף.`,
       )
       return { ok: true, summary: `sale for ${subscriptionId} without a key — owner told` }
     }
@@ -3617,7 +4537,7 @@ async function stopReplacedSubs(
         ok: false,
         retry: true,
         summary: `${done}; old subscription still billing: ${left.join(', ')}`,
-        error: `הלקוח עבר למנוי חדש, אבל פייפאל לא עצרו את המנוי הקודם והוא עלול להיות מחויב פעמיים.\nמנוי ישן: ${left.join(', ')}`,
+        error: `הלקוח עבר למנוי חדש, אבל חברת הסליקה לא עצרה את המנוי הקודם והוא עלול להיות מחויב פעמיים.\nמנוי ישן: ${left.join(', ')}`,
       }
     : { ok: true, summary: done }
 }
@@ -3675,7 +4595,7 @@ async function stopBillingOf(docs: FirebaseFirestore.DocumentSnapshot[], reason:
 }
 const PAYING_ACCOUNT =
   'לחשבון הזה יש מנוי פעיל בתשלום. קודם צריך לעצור אותו, אחרת הלקוח ימשיך לשלם על מפתח שכבר לא מחובר אליו.'
-const STILL_BILLING = 'פייפאל לא עצרו את החיוב של הלקוח, ולכן לא שינינו כלום. נסו שוב בעוד רגע.'
+const STILL_BILLING = 'חברת הסליקה לא עצרה את החיוב של הלקוח, ולכן לא שינינו כלום. נסו שוב בעוד רגע.'
 
 /** The key a subscription bills — now, or once its scheduled change starts. */
 async function findKeyBySubscription(
@@ -3740,7 +4660,8 @@ async function handleMoneyReturned(event: PayPalWebhookEvent): Promise<WebhookRe
     subscriptionId = subscriptionId || String(hit.docs[0].data().subscriptionId || '')
     break
   }
-  const what = event.event_type.endsWith('REVERSED') ? 'חיוב בוטל על ידי הבנק או פייפאל' : 'החזר שבוצע באתר של פייפאל'
+  const company = event.id.startsWith('PM-') ? 'פיימי' : 'פייפאל'
+  const what = event.event_type.endsWith('REVERSED') ? `חיוב בוטל על ידי הבנק או ${company}` : `החזר שבוצע באתר של ${company}`
   if (!subscriptionId) {
     await sendTelegramAlert(`⚠️ ${what}: ${amount} ${currency}\nלא זוהה לאיזה מנוי הוא שייך. אם הוא של פריימליין, צריך לרשום אותו ידנית.\nעסקה: ${r.id}`)
     return { ok: true, summary: `refund ${r.id} matched no subscription` }
@@ -3831,6 +4752,8 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
     plan_id: string
     status: string
     start_time?: string
+    /** PayMe only: the end of the day of the next charge (paymeSchedule). */
+    paid_until?: string
     billing_info?: { last_payment?: { amount?: { value?: string } } }
     subscriber: {
       email_address: string
@@ -3893,7 +4816,7 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
   // date. Using literal planDays (30/365) would put us 1 day off
   // in 31-day months, leaving the buyer expired while PayPal still
   // hasn't billed them again.
-  const initialExpiresAt = addCalendarSubscriptionPeriod(new Date(), planDays)
+  const initialExpiresAt = sub.paid_until ? new Date(sub.paid_until) : addCalendarSubscriptionPeriod(new Date(), planDays)
 
   // Read the pendingSubscriptions context for this subscription (a failed
   // read throws, and PayPal delivers again: guessing here would turn a paid
@@ -4061,6 +4984,9 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
             startAt: sub.start_time,
             at: new Date().toISOString(),
           },
+          // The new plan's first charge may fall a little after the paid
+          // period ends (PayMe): access runs until it.
+          ...(sub.paid_until && Date.parse(sub.paid_until) > currentExpMs ? { expiresAt: sub.paid_until } : {}),
           ...(replaced ? { planChangeCancelledSubId: replaced } : {}),
           ...toCancel,
         })
@@ -4092,8 +5018,9 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
       }
       // Otherwise calendar-aware extension anchored at MAX(current, now), so
       // an early renewal keeps the remaining days.
-      const newExpiresAt =
-        prorated && currentExpMs > Date.now()
+      const newExpiresAt = sub.paid_until
+        ? new Date(Math.max(Date.parse(sub.paid_until), currentExpMs))
+        : prorated && currentExpMs > Date.now()
           ? new Date(currentExpMs)
           : addCalendarSubscriptionPeriod(new Date(Math.max(currentExpMs, Date.now())), planDays)
       // What PayPal charged on approval.
@@ -4339,7 +5266,7 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
     tier: pendingTier,
     expiresAt: initialExpiresAt.toISOString(),
     createdAt: new Date().toISOString(),
-    createdBy: `paypal-subscription-${pendingTier}-${planDays === 30 ? 'monthly' : 'yearly'}`,
+    createdBy: `${isPaymeSub(subscriptionId) ? 'payme' : 'paypal'}-subscription-${pendingTier}-${planDays === 30 ? 'monthly' : 'yearly'}`,
     buyerEmail,
     buyerName,
     ...(keyReferredBy ? { referredBy: keyReferredBy } : {}),
@@ -4600,7 +5527,7 @@ async function handleSubscriptionEnded(
       await keyDocSnap.ref.update({ refundPending: { at: new Date().toISOString(), terms: owed } })
       const who = keyData.buyerEmail || keyData.redeemedByEmail || resource.id
       void sendTelegramAlert(
-        `⚠️ בוטל ישירות בפייפאל — מגיע החזר: ${who} · ${tierLabelS(owed.tier)} ${owed.plan === 'yearly' ? 'שנתי' : 'חודשי'} · ${owed.mode === 'refund' ? `להחזיר ₪${owed.refund}` : 'חיוב לא סטנדרטי, לחשב ידנית'}. להחזיר מפאנל הניהול.`,
+        `⚠️ בוטל ישירות ב${isPaymeSub(resource.id) ? 'פיימי' : 'פייפאל'} — מגיע החזר: ${who} · ${tierLabelS(owed.tier)} ${owed.plan === 'yearly' ? 'שנתי' : 'חודשי'} · ${owed.mode === 'refund' ? `להחזיר ₪${owed.refund}` : 'חיוב לא סטנדרטי, לחשב ידנית'}. להחזיר מפאנל הניהול.`,
       )
     }
     const recipient =
@@ -4613,7 +5540,7 @@ async function handleSubscriptionEnded(
         to: recipient,
         validUntil: validUntilDate,
         reason: null,
-        cancelledFrom: 'paypal-direct',
+        cancelledFrom: isPaymeSub(resource.id) ? 'payme-direct' : 'paypal-direct',
         tier: keyData.tier,
         refund: owed ? { status: 'manual' } : undefined,
       }).catch((err) => {
@@ -4668,7 +5595,7 @@ async function handleSubscriptionSuspended(
 async function handlePaymentFailed(
   event: PayPalWebhookEvent,
 ): Promise<{ ok: boolean; summary: string; error?: string }> {
-  const resource = event.resource as { id?: string } | undefined
+  const resource = event.resource as { id?: string; quiet?: boolean } | undefined
   const subscriptionId = resource?.id
   if (!subscriptionId) {
     return { ok: true, summary: 'payment-failed without subscription id — ignored' }
@@ -4711,7 +5638,7 @@ async function handlePaymentFailed(
     'buyer:', recipient,
   )
 
-  if (recipient) {
+  if (recipient && !resource?.quiet) {
     void sendPaymentFailedEmail({
       to: recipient,
       validUntil: keyData.expiresAt ? new Date(keyData.expiresAt) : null,
@@ -5183,6 +6110,14 @@ async function handleCreateSubscription(
     renewToken?: string
     coupon?: string
     tier?: string
+    /** Present when the page took the card in PayMe's form. */
+    card?: PaymeCard
+  }
+  if (body.card) {
+    // The same purchase again (pressed twice, or its answer got lost): say how
+    // it stands, before the checks below find the subscription it created.
+    const known = await paymePurchase(body.card.id)
+    if (known) return paymeReply(res, known)
   }
   const plan = body.plan
   let email = (body.email || '').trim().toLowerCase()
@@ -5384,6 +6319,37 @@ async function handleCreateSubscription(
   const setupFee = quote.shape === 'setup' && quote.firstCharge >= 0.01 ? quote.firstCharge : 0
   // What PayPal charges now.
   const lockedPrice = quote.firstCharge
+  if (body.card) {
+    const used = quote.couponUsed && coupon ? coupon : null
+    return await paymeCheckout(req, res, {
+      card: body.card,
+      plan,
+      tier,
+      email,
+      currency,
+      quote,
+      currentExpMs,
+      renewKeyId,
+      currentKeySubId,
+      linkToUid,
+      // The same note a PayPal purchase leaves for the activation (below).
+      pending: {
+        plan,
+        tier,
+        email,
+        currency,
+        createdAt: new Date().toISOString(),
+        linkToUid,
+        renewKeyId,
+        couponCode: used ? used.code : null,
+        couponPct: used ? used.pct : null,
+        change: quote.change,
+        scheduledStartAt,
+        recurringPrice: quote.recurring,
+        replacesSubId: renewKeyId && currentKeySubId ? currentKeySubId : null,
+      },
+    })
+  }
   const planId: string | null =
     quote.shape === 'intro'
       ? await ensureIntroPlan(tier, plan, quote.firstCharge, quote.recurring, currency)
@@ -6429,7 +7395,7 @@ async function handleCancel(req: VercelRequest, res: VercelResponse) {
 
   if (!(await cancelScheduledChange(key as Parameters<typeof cancelScheduledChange>[0], keyDoc.ref, reason))) {
     await releaseLock()
-    return res.status(502).json({ ok: false, error: 'פייפאל לא הגיבו לבקשת הביטול, והמנוי עדיין פעיל. נסו שוב בעוד רגע.' })
+    return res.status(502).json({ ok: false, error: 'חברת הסליקה לא הגיבה לבקשת הביטול, והמנוי עדיין פעיל. נסו שוב בעוד רגע.' })
   }
   let alreadyCancelledAtPaypal = false
   try {
@@ -6446,7 +7412,7 @@ async function handleCancel(req: VercelRequest, res: VercelResponse) {
       await releaseLock()
       return res
         .status(502)
-        .json({ ok: false, error: `ביטול דרך PayPal נכשל: ${message}` })
+        .json({ ok: false, error: `הביטול אצל חברת הסליקה נכשל: ${message}` })
     }
   }
 
@@ -6855,8 +7821,8 @@ async function loadTierConfig(): Promise<Record<TierS, TierConfigS>> {
 /** Public read — the buy page shows per-tier prices + what each includes. */
 async function handleGetTiers(_req: VercelRequest, res: VercelResponse) {
   try {
-    const tiers = await loadTierConfig()
-    return res.status(200).json({ ok: true, tiers })
+    const [tiers, payment] = await Promise.all([loadTierConfig(), publicPayment()])
+    return res.status(200).json({ ok: true, tiers, payment })
   } catch (err) {
     return res
       .status(200)
@@ -6872,7 +7838,7 @@ async function handleAdminGetTiers(req: VercelRequest, res: VercelResponse) {
   // Raw, as typed — plus the VAT switch, so the editor shows both what was
   // entered and what the customer will pay.
   const { tiers, settings } = await loadTierDocRaw()
-  return res.status(200).json({ ok: true, tiers, ...settings })
+  return res.status(200).json({ ok: true, tiers, ...settings, payment: await adminPayment() })
 }
 
 /** Admin write (step-up). Validates + persists the per-tier config. */
@@ -7451,6 +8417,8 @@ async function issueSumitReceipt(args: {
   description: string
   amount: number
   currency: string
+  /** the company that charged the card, as printed under the payment */
+  paidVia: 'PayPal' | 'PayMe'
 }): Promise<{
   ok: boolean
   url?: string
@@ -7496,7 +8464,7 @@ async function issueSumitReceipt(args: {
     Payments: [
       {
         Amount: args.amount,
-        Details_Other: { Description: 'PayPal' },
+        Details_Other: { Description: args.paidVia },
       },
     ],
     VATIncluded: true,
@@ -7770,6 +8738,7 @@ async function issueAndDeliverReceipt(args: {
       description: args.description,
       amount: args.amount,
       currency: args.currency,
+      paidVia: isPaymeSub(args.subscriptionId) ? 'PayMe' : 'PayPal',
     })
     if (!receipt.ok || !receipt.url) {
       console.warn('[sumit] receipt issue failed:', receipt.error, receipt.raw)
@@ -8137,7 +9106,7 @@ async function sendCancellationEmail(args: {
   to: string
   validUntil: Date | null
   reason?: string | null
-  cancelledFrom: 'account' | 'paypal-direct' | 'admin'
+  cancelledFrom: 'account' | 'paypal-direct' | 'payme-direct' | 'admin'
   /** The cancelled subscription's tier — names the plan instead of "Pro". */
   tier?: string
   /** A prorated refund issued with the cancellation, or one the admin will
@@ -8166,7 +9135,9 @@ async function sendCancellationEmail(args: {
       ? 'הביטול בוצע מתוך דף החשבון באתר.'
       : args.cancelledFrom === 'admin'
         ? 'הביטול בוצע על ידי צוות התמיכה של פריימליין.'
-        : 'הביטול בוצע ישירות מתוך חשבון PayPal שלך.'
+        : args.cancelledFrom === 'payme-direct'
+          ? 'הביטול בוצע דרך חברת הסליקה.'
+          : 'הביטול בוצע ישירות מתוך חשבון PayPal שלך.'
   const html = renderEmail({
     heading: 'המנוי שלך בוטל',
     contentHtml: `
@@ -8179,7 +9150,7 @@ async function sendCancellationEmail(args: {
         <div style="font-size:11px;color:#8B8170;margin-bottom:6px;">החזר על החלק שלא נוצל</div>
         <div style="font-size:18px;color:#F5EFE6;font-weight:600;" dir="ltr">${refund.currency === 'ILS' ? '₪' : refund.currency + ' '}${refund.amount.toFixed(2)}</div>
         <div style="margin-top:10px;font-size:11px;line-height:1.6;color:#8B8170;">
-          ההחזר נשלח לאמצעי התשלום שבו שילמת דרך PayPal. בכרטיס אשראי הוא מופיע בדרך כלל תוך כמה ימי עסקים, ולפעמים רק בחיוב החודשי הבא. הגישה ל-${tierName} הסתיימה, והחשבון חזר למסלול החינמי.
+          ההחזר נשלח לאמצעי התשלום שבו שילמת. בכרטיס אשראי הוא מופיע בדרך כלל תוך כמה ימי עסקים, ולפעמים רק בחיוב החודשי הבא. הגישה ל-${tierName} הסתיימה, והחשבון חזר למסלול החינמי.
         </div>
       </div>`
           : `<div style="background:#16110D;border:1px solid rgba(245,239,230,0.08);border-radius:8px;padding:20px;margin:0 0 24px;">
@@ -8234,6 +9205,7 @@ async function sendPaymentFailedEmail(args: {
   const user = process.env.GMAIL_USER
   const pass = process.env.GMAIL_APP_PASSWORD
   if (!user || !pass) throw new Error('GMAIL credentials not set')
+  const viaPayme = isPaymeSub(args.subscriptionId)
   const tierName = tierLabelS(args.tier)
   const transporter = makeCountedTransport({
     service: 'gmail',
@@ -8257,15 +9229,15 @@ async function sendPaymentFailedEmail(args: {
         <div style="font-size:11px;color:#8B8170;margin-bottom:6px;">הגישה ל-${tierName} פעילה עד</div>
         <div style="font-size:18px;color:#F5EFE6;font-weight:600;">${validUntilStr}</div>
         <div style="margin-top:10px;font-size:11px;line-height:1.6;color:#8B8170;">
-          PayPal ינסה שוב באופן אוטומטי. אם גם הניסיון הבא ייכשל, המנוי יושעה והגישה תיפסק.
+          ננסה לחייב שוב באופן אוטומטי בימים הקרובים. אם גם הניסיונות הבאים ייכשלו, המנוי ייעצר והגישה תיפסק.
         </div>
       </div>
       <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-        כדי להמשיך ברצף, עדכן את אמצעי התשלום ישירות ב-PayPal:
+        ${viaPayme ? 'כדי להמשיך ברצף, היכנסו לחשבון שלכם באתר ולחצו על חידוש המנוי. שם מזינים כרטיס אחר, והחיוב הקודם נעצר לבד:' : 'כדי להמשיך ברצף, עדכן את אמצעי התשלום ישירות ב-PayPal:'}
       </p>
       <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 24px;">
         <tr><td align="center">
-          <a href="https://www.paypal.com/myaccount/autopay/" target="_blank" style="display:inline-block;padding:14px 36px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:15px;">עדכון אמצעי תשלום ב-PayPal</a>
+          <a href="${viaPayme ? `${WEBSITE_BASE}/account` : 'https://www.paypal.com/myaccount/autopay/'}" target="_blank" style="display:inline-block;padding:14px 36px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:15px;">${viaPayme ? 'תשלום בכרטיס אחר' : 'עדכון אמצעי תשלום ב-PayPal'}</a>
         </td></tr>
       </table>
       <p style="font-size:12px;line-height:1.7;margin:0 0 12px;color:#8B8170;">
@@ -9455,6 +10427,7 @@ async function handleAdminTestSumit(req: VercelRequest, res: VercelResponse) {
     description: 'פריימליין · מנוי חודשי (בדיקה)',
     amount: 9,
     currency: 'ILS',
+    paidVia: 'PayPal',
   })
 
   // If a document URL came back, also email it so the admin sees the
@@ -11341,7 +12314,7 @@ async function handleAdminDeleteUser(req: VercelRequest, res: VercelResponse) {
         // Keep the key: it is the only record of who is being billed.
         errors.push(`paypal: subscription still billing ${left.join(', ')}`)
         await sendTelegramAlert(
-          `🚨 חשבון נמחק אבל פייפאל לא עצרו את המנוי שלו, והלקוח ימשיך להיות מחויב.\nמנוי: ${left.join(', ')}\nצריך לעצור אותו באתר של פייפאל.`,
+          `🚨 חשבון נמחק אבל חברת הסליקה לא עצרה את המנוי שלו, והלקוח ימשיך להיות מחויב.\nמנוי: ${left.join(', ')}\nצריך לעצור אותו באתר של פייפאל.`,
         )
         continue
       }
@@ -12995,7 +13968,7 @@ async function handleAdminCancelSubscription(
     }
     return res
       .status(502)
-      .json({ ok: false, error: `ביטול דרך PayPal נכשל: ${message}` })
+      .json({ ok: false, error: `הביטול אצל חברת הסליקה נכשל: ${message}` })
   }
 
   await keyDoc.ref.update({
@@ -13081,7 +14054,7 @@ async function handleAdminRefundSubscription(
     const message = err instanceof Error ? err.message : 'שגיאה'
     return res
       .status(502)
-      .json({ ok: false, error: `שליפת העסקאות מ-PayPal נכשלה: ${message}` })
+      .json({ ok: false, error: `שליפת העסקאות מחברת הסליקה נכשלה: ${message}` })
   }
   if (!latest) {
     return res
@@ -13092,7 +14065,7 @@ async function handleAdminRefundSubscription(
   if (latest.status !== 'COMPLETED') {
     return res.status(409).json({
       ok: false,
-      error: 'על החיוב האחרון כבר בוצע החזר. אם צריך להחזיר סכום נוסף, זה נעשה באתר של פייפאל, וההכנסות יתעדכנו לבד.',
+      error: `על החיוב האחרון כבר בוצע החזר. אם צריך להחזיר סכום נוסף, זה נעשה באתר של ${isPaymeSale(latest.id) ? 'פיימי' : 'פייפאל'}, וההכנסות יתעדכנו לבד.`,
     })
   }
 
@@ -13129,7 +14102,7 @@ async function handleAdminRefundSubscription(
     const message = err instanceof Error ? err.message : 'שגיאה'
     return res
       .status(502)
-      .json({ ok: false, error: `החזר דרך PayPal נכשל: ${message}` })
+      .json({ ok: false, error: `ההחזר אצל חברת הסליקה נכשל: ${message}` })
   }
   let stopped = true
 
@@ -13162,7 +14135,7 @@ async function handleAdminRefundSubscription(
         stopped = !(await stopBillingOf([keyDoc], `Refunded by admin (${admin})`)).length
         if (!stopped) {
           await sendTelegramAlert(
-            `🚨 ההחזר בוצע אבל פייפאל לא עצרו את המנוי, והלקוח יחויב שוב.\nמנוי: ${subscriptionId}\nצריך לעצור אותו מפאנל הניהול או באתר של פייפאל.`,
+            `🚨 ההחזר בוצע אבל חברת הסליקה לא עצרה את המנוי, והלקוח יחויב שוב.\nמנוי: ${subscriptionId}\nצריך לעצור אותו מפאנל הניהול או באתר של פייפאל.`,
           )
         }
         const recipient = key.buyerEmail || key.redeemedByEmail

@@ -301,7 +301,7 @@ export default function RevenueTab({
                       </div>
                       <div className="grid grid-cols-3 gap-2 text-center">
                         <Mini label="ברוטו" value={fmt(m.gross)} />
-                        <Mini label="עמלת PayPal" value={fmt(m.fee)} />
+                        <Mini label="עמלת סליקה" value={fmt(m.fee)} />
                         <Mini label="נטו" value={fmt(m.net)} />
                       </div>
                     </button>
@@ -313,7 +313,7 @@ export default function RevenueTab({
                             not history), so they're shown there only — better
                             an omitted line than a fabricated one. */}
                         <PnLRow label="הכנסות ברוטו" value={fmt(m.gross)} />
-                        <PnLRow label="עמלות PayPal" value={fmt(m.fee)} deduct />
+                        <PnLRow label="עמלות סליקה" value={fmt(m.fee)} deduct />
                         {data.receiptsEnabled === false && (
                           <PnLRow
                             label={'מע"מ (עסקת אקראי)'}
@@ -324,8 +324,8 @@ export default function RevenueTab({
                         <PnLRow
                           label={
                             data.receiptsEnabled === false
-                              ? 'נטו (אחרי PayPal ומע"מ)'
-                              : 'נטו (אחרי PayPal)'
+                              ? 'נטו (אחרי סליקה ומע"מ)'
+                              : 'נטו (אחרי סליקה)'
                           }
                           value={fmt(m.net)}
                           subtotal
@@ -429,13 +429,13 @@ function PnLCard({
       </div>
       <div className="px-5 py-1.5">
         <PnLRow label="הכנסות ברוטו" value={fmt(totals.gross)} />
-        <PnLRow label="עמלות PayPal" value={fmt(totals.fee)} deduct />
+        <PnLRow label="עמלות סליקה" value={fmt(totals.fee)} deduct />
         {!receiptsEnabled && (
           <PnLRow label={'מע"מ (עסקת אקראי)'} value={fmt(totals.vat)} deduct />
         )}
         <PnLRow
           label={
-            receiptsEnabled ? 'נטו (אחרי PayPal)' : 'נטו (אחרי PayPal ומע"מ)'
+            receiptsEnabled ? 'נטו (אחרי סליקה)' : 'נטו (אחרי סליקה ומע"מ)'
           }
           value={fmt(totals.net)}
           subtotal
