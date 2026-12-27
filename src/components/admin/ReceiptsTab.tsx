@@ -17,6 +17,8 @@ import {
   User,
   Coins,
 } from 'lucide-react'
+import { ProviderBadge, PROVIDER_NAME, one } from './charges'
+import type { ProviderId } from './charges'
 import { adminApi } from '../../lib/adminApi'
 import { SITE_HOST } from '../../lib/site'
 
@@ -44,6 +46,8 @@ interface CasualRow {
   gross: number
   vat: number
   net: number
+  refunded?: number
+  provider?: ProviderId
   reported: boolean
 }
 
@@ -347,6 +351,8 @@ export default function ReceiptsTab({
       'סכום כולל מע"מ',
       'מע"מ',
       'לפני מע"מ',
+      'חברת סליקה',
+      'הוחזר ללקוח',
     ]
     const lines: (string | number)[][] = [header]
     for (const r of casualRows)
@@ -361,6 +367,8 @@ export default function ReceiptsTab({
         r.gross,
         r.vat,
         r.net,
+        r.provider ? PROVIDER_NAME[r.provider] : '',
+        r.refunded || 0,
       ])
     lines.push([])
     for (const [cur, t] of Object.entries(casualTotals))
@@ -999,7 +1007,7 @@ function CasualReport({
                 <th className="whitespace-nowrap px-4 py-3 font-medium">תאריך עסקה</th>
                 <th className="whitespace-nowrap px-4 py-3 font-medium">דיווח עד</th>
                 <th className="whitespace-nowrap px-4 py-3 font-medium">לקוח</th>
-                <th className="whitespace-nowrap px-4 py-3 font-medium">מטבע</th>
+                <th className="whitespace-nowrap px-4 py-3 font-medium">שולם דרך</th>
                 <th className="whitespace-nowrap px-4 py-3 font-medium">כולל מע"מ</th>
                 <th className="whitespace-nowrap px-4 py-3 font-medium">מע"מ</th>
                 <th className="whitespace-nowrap px-4 py-3 font-medium">לפני מע"מ</th>
@@ -1041,11 +1049,17 @@ function CasualReport({
                       {row.email || ''}
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3" dir="ltr">
-                    {row.currency}
+                  <td className="whitespace-nowrap px-4 py-3">
+                    {row.provider && <ProviderBadge provider={row.provider} />}
+                    <span className="block text-[11px]">{row.currency}</span>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3" dir="ltr">
                     {row.gross.toLocaleString('he-IL')}
+                    {!!row.refunded && (
+                      <span className="block text-[11px] text-amber-400" dir="rtl">
+                        הוחזרו <bdi dir="ltr">{one(row.refunded, row.currency)}</bdi>
+                      </span>
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3" dir="ltr">
                     {row.vat.toLocaleString('he-IL')}

@@ -80,3 +80,13 @@
 .fl .pg-partner .pp-sec p:last-child{margin:0}
 .fl .pg-partner .pp-overlay{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:1rem;overflow-y:auto;background:rgba(0,0,0,.7);backdrop-filter:blur(0.25rem);-webkit-backdrop-filter:blur(0.25rem);animation:fade .2s ease-out}
 .fl .pg-partner .pp-overlay .pp-dialog{width:100%}
+.fl .pg-partner .pp-stat small{font-size:0.7812rem;color:var(--mu)}
+.fl .pg-partner .pp-sales{margin-top:0.875rem}
+.fl .pg-partner .pp-sales .table-wrap{max-height:32rem;overflow:auto}
+.fl .pg-partner .pp-sales .tbl{min-width:38rem}
+.fl .pg-partner .pp-sales .tbl th,.fl .pg-partner .pp-sales .tbl td{white-space:nowrap;vertical-align:top}
+.fl .pg-partner .pp-sales .tbl th:last-child,.fl .pg-partner .pp-sales .tbl td:last-child{text-align:start}
+.fl .pg-partner .pp-sales .tbl small{display:block;color:var(--mu);font-size:0.7812rem;font-weight:400}
+.fl .pg-partner .pp-sales .tbl .mine{color:var(--tx);font-weight:600}
+.fl .pg-partner .pp-sales .st.ok{color:var(--ok)}
+.fl .pg-partner .pp-sales .st.warn{color:var(--warn)}

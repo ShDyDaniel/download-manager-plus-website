@@ -14,6 +14,8 @@ import {
 import { adminApi } from '../../lib/adminApi'
 import { cachedAdminApi, peekAdminCache } from '../../lib/adminCache'
 import { SITE_HOST, SITE_ORIGIN } from '../../lib/site'
+import { ChargesTable, FeesByProvider, PROVIDER_NAME, RatesCard, fmt } from './charges'
+import type { ChargeRow, ProviderId, ProviderRates, ProviderSums } from './charges'
 
 interface ReferralDetail {
   accounts: {
@@ -24,6 +26,7 @@ interface ReferralDetail {
     keyless?: boolean
   }[]
   revenueByMonth: Record<string, Record<string, number>>
+  charges?: ChargeRow[]
 }
 
 /** Subscription-status chip styling shown next to a paying account. */
@@ -33,6 +36,7 @@ const STATUS_META: Record<string, { label: string; cls: string }> = {
   expired: { label: 'מנוי הסתיים', cls: 'bg-white/5 text-fg-muted' },
   suspended: { label: 'מנוי מושהה', cls: 'bg-amber-500/15 text-amber-400' },
   ended: { label: 'מנוי הסתיים', cls: 'bg-white/5 text-fg-muted' },
+  refunded: { label: 'הכסף הוחזר', cls: 'bg-amber-500/15 text-amber-400' },
 }
 
 interface Partner {
@@ -42,6 +46,8 @@ interface Partner {
   paidAccounts: number
   revenueByCurrency: Record<string, number>
   netByCurrency?: Record<string, number>
+  refundedByCurrency?: Record<string, number>
+  providers?: ProviderSums
   loginEmail?: string
   hasLogin?: boolean
   commissionType?: 'percent' | 'fixed' | null
@@ -52,14 +58,14 @@ interface Partner {
   visibility?: { revenue: boolean; earnings: boolean; counts: boolean }
 }
 
+interface PartnersReport {
+  partners: Partner[]
+  provider?: ProviderId
+  rates?: ProviderRates
+}
+
 function referralLink(code: string): string {
   return `${SITE_ORIGIN}/?ref=${encodeURIComponent(code)}`
-}
-function fmtMoney(rev?: Record<string, number>): string {
-  const parts = Object.entries(rev || {})
-    .filter(([, v]) => v > 0)
-    .map(([c, v]) => `${v.toFixed(2)} ${c}`)
-  return parts.length ? parts.join(' · ') : '—'
 }
 function commissionLabel(p: Partner): string {
   if (!p.commissionType || !p.commissionValue) return 'לא הוגדר'
@@ -75,8 +81,10 @@ export default function ReferralsTab({
   onAuthExpired: () => void
 }) {
   const [partners, setPartners] = useState<Partner[] | null>(
-    peekAdminCache<{ partners: Partner[] }>('admin-referral-report')?.partners ??
-      null,
+    peekAdminCache<PartnersReport>('admin-referral-report')?.partners ?? null,
+  )
+  const [prices, setPrices] = useState<Omit<PartnersReport, 'partners'>>(
+    peekAdminCache<PartnersReport>('admin-referral-report') ?? {},
   )
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
@@ -109,12 +117,13 @@ export default function ReferralsTab({
     setError('')
     if (force) setRefreshing(true)
     try {
-      const r = await cachedAdminApi<{ partners: Partner[] }>(
+      const r = await cachedAdminApi<PartnersReport>(
         'admin-referral-report',
         {},
         { force },
       )
       setPartners(r.partners)
+      setPrices(r)
     } catch (e) {
       handleErr(e)
       setPartners([])
@@ -320,6 +329,8 @@ export default function ReferralsTab({
           ))
         )}
       </div>
+
+      <RatesCard rates={prices.rates} active={prices.provider} />
     </div>
   )
 }
@@ -470,7 +481,7 @@ function PartnerCard({
         const r = await adminApi<ReferralDetail>('admin-referral-detail', {
           code: p.code,
         })
-        if (alive) setDetail({ accounts: r.accounts, revenueByMonth: r.revenueByMonth })
+        if (alive) setDetail(r)
       } catch (e) {
         if (alive) handleErr(e)
       } finally {
@@ -501,8 +512,12 @@ function PartnerCard({
           amount: number
           fee?: number
           vat?: number
-          net?: number
           currency: string
+          provider: ProviderId
+          charged: number
+          refunded: number
+          refundedAt: string
+          earning: Record<string, number>
         }[]
         accounts: {
           email: string
@@ -516,63 +531,35 @@ function PartnerCard({
       const planLabel = (t: 'monthly' | 'yearly' | null) =>
         t === 'yearly' ? 'שנתי' : t === 'monthly' ? 'חודשי' : '—'
 
-      // Gross = revenue attributed to the partner. NET = after PayPal
-      // fee + VAT — the base the commission is actually paid on, kept in
-      // sync with the dashboard. We also total the fee + VAT so the
-      // report can document why net < gross.
+      // Everything per charge comes from the server, so the report always
+      // equals the dashboard. Gross is what is left after refunds.
       const paidByEmail: Record<string, Record<string, number>> = {}
-      const netByEmail: Record<string, Record<string, number>> = {}
-      const countByEmail: Record<string, number> = {}
+      const earnByEmail: Record<string, Record<string, number>> = {}
       const grossTotals: Record<string, number> = {}
-      const netTotals: Record<string, number> = {}
-      const feeTotals: Record<string, number> = {}
+      const refundTotals: Record<string, number> = {}
+      const earnTotals: Record<string, number> = {}
+      const feeTotals: Record<ProviderId, Record<string, number>> = { paypal: {}, payme: {} }
       const vatTotals: Record<string, number> = {}
       const grossByMonth: Record<string, Record<string, number>> = {}
-      const netByMonth: Record<string, Record<string, number>> = {}
-      const countByMonth: Record<string, number> = {}
-      const add = (
-        bag: Record<string, Record<string, number>>,
-        key: string,
-        cur: string,
-        v: number,
-      ) => {
-        bag[key] = bag[key] || {}
-        bag[key][cur] = (bag[key][cur] || 0) + v
+      const earnByMonth: Record<string, Record<string, number>> = {}
+      const add = (to: Record<string, number>, m: Record<string, number>) => {
+        for (const [c, v] of Object.entries(m)) to[c] = (to[c] || 0) + v
       }
       for (const pay of j.payments) {
         const e = pay.email.toLowerCase()
-        const net = typeof pay.net === 'number' ? pay.net : pay.amount
-        const fee = typeof pay.fee === 'number' ? pay.fee : 0
-        const vat = typeof pay.vat === 'number' ? pay.vat : 0
         const m = pay.at.slice(0, 7)
-        add(paidByEmail, e, pay.currency, pay.amount)
-        add(netByEmail, e, pay.currency, net)
-        countByEmail[e] = (countByEmail[e] || 0) + 1
-        grossTotals[pay.currency] = (grossTotals[pay.currency] || 0) + pay.amount
-        netTotals[pay.currency] = (netTotals[pay.currency] || 0) + net
-        feeTotals[pay.currency] = (feeTotals[pay.currency] || 0) + fee
-        vatTotals[pay.currency] = (vatTotals[pay.currency] || 0) + vat
-        add(grossByMonth, m, pay.currency, pay.amount)
-        add(netByMonth, m, pay.currency, net)
-        countByMonth[m] = (countByMonth[m] || 0) + 1
+        const amount = { [pay.currency]: pay.amount }
+        if (pay.amount > 0) add((paidByEmail[e] ||= {}), amount)
+        add((earnByEmail[e] ||= {}), pay.earning)
+        add(grossTotals, amount)
+        add(refundTotals, { [pay.currency]: pay.refunded })
+        add(earnTotals, pay.earning)
+        add(feeTotals[pay.provider], { [pay.currency]: pay.fee || 0 })
+        add(vatTotals, { [pay.currency]: pay.vat || 0 })
+        add((grossByMonth[m] ||= {}), amount)
+        add((earnByMonth[m] ||= {}), pay.earning)
       }
-      const comm =
-        p.commissionType && p.commissionValue
-          ? { type: p.commissionType, value: p.commissionValue, cur: p.commissionCurrency || 'ILS' }
-          : null
-      const earn = (gross: Record<string, number>, count: number): Record<string, number> => {
-        if (!comm) return {}
-        if (comm.type === 'percent') {
-          const f = comm.value / 100
-          const o: Record<string, number> = {}
-          for (const [c, v] of Object.entries(gross)) o[c] = v * f
-          return o
-        }
-        return { [comm.cur]: count * comm.value }
-      }
-      const earnTotals = earn(netTotals, j.payments.length)
-      const earnByEmail: Record<string, Record<string, number>> = {}
-      for (const e of Object.keys(netByEmail)) earnByEmail[e] = earn(netByEmail[e], countByEmail[e])
+      const hasRefunds = Object.values(refundTotals).some((v) => v > 0)
 
       const sym: Record<string, string> = { ILS: '₪', USD: '$', EUR: '€' }
       const money = (m: Record<string, number>) => {
@@ -603,19 +590,25 @@ function PartnerCard({
           ? `${exportFrom || 'ההתחלה'} עד ${exportTo || 'היום'}`
           : 'כל הזמן'
       const today = new Date().toLocaleDateString('he-IL')
+      const returned = new Set(j.payments.filter((x) => x.refunded > 0).map((x) => x.email.toLowerCase()))
       const paidCount = j.accounts.filter((a) => paidByEmail[a.email.toLowerCase()]).length
       const showMoney = expGross || expEarnings
       const statCards = [
         `<div class="stat"><b>${j.accounts.length}</b><span>חשבונות</span></div>`,
         `<div class="stat"><b>${paidCount}</b><span>קנו מנוי</span></div>`,
         ...(expGross ? [`<div class="stat"><b>${esc(money(grossTotals))}</b><span>סה״כ הכנסות (ברוטו)</span></div>`] : []),
-        // When receipts are OFF, surface the deductions so it's clear
-        // why the partner's base is lower than the gross revenue.
+        ...(expGross && hasRefunds
+          ? [`<div class="stat"><b>${esc(money(refundTotals))}</b><span>הוחזר ללקוחות</span></div>`]
+          : []),
+        // The deductions, so it's clear why the partner's base is lower
+        // than the gross revenue (VAT only when receipts are OFF).
+        ...(expGross
+          ? (['paypal', 'payme'] as const)
+              .filter((c) => Object.keys(feeTotals[c]).length)
+              .map((c) => `<div class="stat"><b>${esc(money(feeTotals[c]))}</b><span>עמלות ${PROVIDER_NAME[c]}</span></div>`)
+          : []),
         ...(expGross && !receiptsOn
-          ? [
-              `<div class="stat"><b>${esc(money(feeTotals))}</b><span>עמלת סליקה</span></div>`,
-              `<div class="stat"><b>${esc(money(vatTotals))}</b><span>מע״מ</span></div>`,
-            ]
+          ? [`<div class="stat"><b>${esc(money(vatTotals))}</b><span>מע״מ</span></div>`]
           : []),
         ...(expEarnings ? [`<div class="stat"><b>${esc(money(earnTotals))}</b><span>רווח לשותף${!receiptsOn ? ' (אחרי עמלות)' : ''}</span></div>`] : []),
       ].join('')
@@ -626,7 +619,7 @@ function PartnerCard({
           .map((a) => {
             const e = a.email.toLowerCase()
             const paid = paidByEmail[e]
-            return `<tr><td class="ltr">${esc(a.email)}</td><td>${esc(a.name || '—')}</td><td>${a.createdAt ? a.createdAt.slice(0, 10) : '—'}</td><td><span class="badge ${paid ? 'paid' : ''}">${paid ? 'קנה' : 'נרשם'}</span></td><td>${planLabel(a.planType)}</td>${expGross ? `<td>${paid ? esc(money(paid)) : '—'}</td>` : ''}${expEarnings ? `<td>${earnByEmail[e] ? esc(money(earnByEmail[e])) : '—'}</td>` : ''}</tr>`
+            return `<tr><td class="ltr">${esc(a.email)}</td><td>${esc(a.name || '—')}</td><td>${a.createdAt ? a.createdAt.slice(0, 10) : '—'}</td><td><span class="badge ${paid ? 'paid' : ''}">${paid ? 'קנה' : returned.has(e) ? 'הכסף הוחזר' : 'נרשם'}</span></td><td>${planLabel(a.planType)}</td>${expGross ? `<td>${paid ? esc(money(paid)) : '—'}</td>` : ''}${expEarnings ? `<td>${earnByEmail[e] ? esc(money(earnByEmail[e])) : '—'}</td>` : ''}</tr>`
           })
           .join('') || `<tr><td colspan="${baseColspan}" class="empty">אין משתמשים</td></tr>`
       const usersSection = expUsers
@@ -640,11 +633,25 @@ function PartnerCard({
           .sort((a, b) => b.localeCompare(a))
           .map(
             (m) =>
-              `<tr><td>${m.slice(5, 7)}/${m.slice(0, 4)}</td>${expGross ? `<td>${esc(money(grossByMonth[m]))}</td>` : ''}${expEarnings ? `<td>${esc(money(earn(netByMonth[m], countByMonth[m])))}</td>` : ''}</tr>`,
+              `<tr><td>${m.slice(5, 7)}/${m.slice(0, 4)}</td>${expGross ? `<td>${esc(money(grossByMonth[m]))}</td>` : ''}${expEarnings ? `<td>${esc(money(earnByMonth[m]))}</td>` : ''}</tr>`,
           )
           .join('') || `<tr><td colspan="${monthColspan}" class="empty">אין נתונים בטווח</td></tr>`
       const monthSection = showMoney
         ? `<h2>פירוט לפי חודש</h2><table><thead><tr>${monthHeader}</tr></thead><tbody>${monthRows}</tbody></table>`
+        : ''
+      const day = (iso: string) => (iso ? new Date(iso).toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' }) : '—')
+      const salesSection = showMoney
+        ? `<h2>כל העסקאות</h2><table><thead><tr><th>תאריך</th>${expUsers ? '<th>מייל</th>' : ''}<th>שולם דרך</th>${expGross ? '<th>נגבה</th><th>עמלת החברה</th>' : ''}<th>מצב</th>${expEarnings ? '<th>רווח לשותף</th>' : ''}</tr></thead><tbody>${
+            [...j.payments]
+              .sort((a, b) => b.at.localeCompare(a.at))
+              .map((x) => {
+                const state = !(x.refunded > 0)
+                  ? 'שולם'
+                  : `${x.amount > 0 ? 'הוחזר בחלקו' : 'הוחזר במלואו'} (${expGross ? `${esc(money({ [x.currency]: x.refunded }))}, ` : ''}${esc(day(x.refundedAt))})`
+                return `<tr><td>${esc(day(x.at))}</td>${expUsers ? `<td class="ltr">${esc(x.email || '—')}</td>` : ''}<td>${PROVIDER_NAME[x.provider]}</td>${expGross ? `<td>${esc(money({ [x.currency]: x.charged }))}</td><td>${esc(money({ [x.currency]: x.fee || 0 }))}</td>` : ''}<td>${state}</td>${expEarnings ? `<td>${esc(money(x.earning))}</td>` : ''}</tr>`
+              })
+              .join('') || '<tr><td colspan="7" class="empty">אין עסקאות בטווח</td></tr>'
+          }</tbody></table>`
         : ''
       const totalLines = [
         ...(expGross ? [`<div class="total"><span>סך הכל הכנסות שיוחסו לשותף</span><b>${esc(money(grossTotals))}</b></div>`] : []),
@@ -666,9 +673,9 @@ function PartnerCard({
   .info { display:flex; flex-wrap:wrap; gap: 8px 28px; background:#faf6f0; border:1px solid #ece2d5; border-radius:12px; padding:14px 18px; margin-bottom:18px; font-size:13px; }
   .info div span { color:#9a8d7e; margin-left:6px; }
   .info .ltr { direction:ltr; unicode-bidi:isolate; }
-  .stats { display:flex; gap:12px; margin-bottom:24px; }
-  .stat { flex:1; border:1px solid #ece2d5; border-radius:12px; padding:14px 16px; text-align:center; }
-  .stat b { display:block; font-size:20px; color:#9c6328; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:24px; }
+  .stat { border:1px solid #ece2d5; border-radius:12px; padding:14px 16px; text-align:center; }
+  .stat b { display:block; font-size:20px; white-space:nowrap; color:#9c6328; }
   .stat span { font-size:12px; color:#7a6f64; }
   h2 { font-size:15px; margin: 22px 0 8px; padding-right:10px; border-right:3px solid #C8843C; }
   table { width:100%; border-collapse:collapse; font-size:12.5px; }
@@ -692,6 +699,7 @@ function PartnerCard({
     <div class="stats">${statCards}</div>
     ${usersSection}
     ${monthSection}
+    ${salesSection}
     ${totalLines}
     <div class="foot">הופק ע״י פריימליין · ${SITE_HOST} · ${esc(today)}</div>
   </div>
@@ -731,7 +739,6 @@ function PartnerCard({
     setMsg('')
     try {
       const r = await adminApi<{
-        receiptsEnabled?: boolean
         payments?: {
           at: string
           email?: string
@@ -740,6 +747,11 @@ function PartnerCard({
           vat?: number
           net?: number
           currency: string
+          provider: ProviderId
+          charged: number
+          refunded: number
+          refundedAt: string
+          earning: Record<string, number>
         }[]
         accounts?: {
           email: string
@@ -748,7 +760,6 @@ function PartnerCard({
           planType?: string | null
         }[]
       }>('admin-referral-export', { code: p.code })
-      const receiptsOn = r.receiptsEnabled !== false
       const rows: string[] = []
       if (expUsers) {
         rows.push('משתמשים')
@@ -761,18 +772,25 @@ function PartnerCard({
       }
       if (expGross || expEarnings) {
         rows.push('תשלומים')
-        // When receipts are OFF, break each payment down into gross /
-        // PayPal fee / VAT / net so the export matches the dashboard.
-        rows.push(
-          receiptsOn
-            ? 'date,email,amount,currency'
-            : 'date,email,gross,paypal_fee,vat,net,currency',
-        )
+        rows.push('date,email,company,charged,refunded,refund_date,left,company_fee,vat,net,currency,partner_earning')
         for (const pay of r.payments || [])
           rows.push(
-            receiptsOn
-              ? `${pay.at},${pay.email || ''},${pay.amount},${pay.currency}`
-              : `${pay.at},${pay.email || ''},${pay.amount},${pay.fee ?? 0},${pay.vat ?? 0},${pay.net ?? pay.amount},${pay.currency}`,
+            [
+              pay.at,
+              pay.email || '',
+              PROVIDER_NAME[pay.provider],
+              pay.charged,
+              pay.refunded,
+              pay.refundedAt,
+              pay.amount,
+              pay.fee ?? 0,
+              (pay.vat ?? 0).toFixed(2),
+              (pay.net ?? pay.amount).toFixed(2),
+              pay.currency,
+              Object.entries(pay.earning)
+                .map(([c, v]) => `${v.toFixed(2)} ${c}`)
+                .join(' + ') || 0,
+            ].join(','),
           )
       }
       const blob = new Blob(['﻿' + rows.join('\n')], {
@@ -843,14 +861,29 @@ function PartnerCard({
         <div className="space-y-4 border-t border-border bg-bg/40 p-4">
           {/* Stats */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Mini label="הכנסות (ברוטו)" value={fmtMoney(p.revenueByCurrency)} />
+            <Mini label="הכנסות (ברוטו)" value={fmt(p.revenueByCurrency)} />
             <Mini
               label={'נטו (אחרי סליקה ומע"מ)'}
-              value={fmtMoney(p.netByCurrency)}
+              value={fmt(p.netByCurrency)}
             />
-            <Mini label="רווח לשותף" value={fmtMoney(p.earningsByCurrency)} />
+            <Mini label="רווח לשותף" value={fmt(p.earningsByCurrency)} />
             <Mini label="עמלה" value={commissionLabel(p)} />
           </div>
+
+          {(p.providers?.paypal.count || p.providers?.payme.count) && (
+            <div>
+              <div className="mb-1.5 text-[11px] font-medium text-fg-muted">
+                עמלות הסליקה על העסקאות של השותף
+              </div>
+              <FeesByProvider sums={p.providers} />
+              {Object.values(p.refundedByCurrency || {}).some((v) => v > 0) && (
+                <p className="text-[11px] text-amber-400">
+                  הוחזרו ללקוחות <bdi dir="ltr">{fmt(p.refundedByCurrency)}</bdi>. הסכום כבר ירד מההכנסות
+                  ומהרווח של השותף.
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Detail: revenue-by-month + accounts */}
           {detailLoading && !detail ? (
@@ -859,6 +892,12 @@ function PartnerCard({
             </div>
           ) : detail ? (
             <div className="space-y-4">
+              <div>
+                <div className="mb-1.5 text-[11px] font-medium text-fg-muted">
+                  עסקאות ({detail.charges?.length || 0})
+                </div>
+                <ChargesTable rows={detail.charges || []} partner="share" />
+              </div>
               <div>
                 <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-fg-muted">
                   הכנסות לפי חודש
@@ -874,7 +913,7 @@ function PartnerCard({
                           key={month}
                           className="flex items-center justify-between rounded-md bg-background px-3 py-1.5 text-xs"
                         >
-                          <span className="text-fg">{fmtMoney(rev)}</span>
+                          <span className="text-fg">{fmt(rev)}</span>
                           <span className="tabular-nums text-fg-muted" dir="ltr">
                             {month}
                           </span>
@@ -900,7 +939,7 @@ function PartnerCard({
                           {a.email}
                         </span>
                         <span className="flex shrink-0 items-center gap-2">
-                          {a.paid ? (
+                          {a.paid || a.status === 'refunded' ? (
                             (() => {
                               const meta =
                                 (a.status && STATUS_META[a.status]) || {

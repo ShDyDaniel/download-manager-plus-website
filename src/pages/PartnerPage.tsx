@@ -42,16 +42,37 @@ interface PartnerStats {
   earningsByMonth: Record<string, Record<string, number>> | null
   /** What the earnings would have been WITHOUT any fee/VAT. */
   earningsGrossByCurrency?: Record<string, number> | null
-  /** Total shaved off the partner's earnings (PayPal fee + VAT). */
-  earningsFeeByCurrency?: Record<string, number> | null
-  /** PayPal-fee portion of the deduction. */
-  earningsPaypalFeeByCurrency?: Record<string, number> | null
+  /** What each payment company took out of it. */
+  earningsFeeByProvider?: Record<Provider, Record<string, number>> | null
   /** VAT portion of the deduction (only when receipts are OFF). */
   earningsVatByCurrency?: Record<string, number> | null
   /** Whether SUMIT receipts are on — when off, VAT is deducted too. */
   receiptsEnabled?: boolean
   revenueByCurrency: Record<string, number> | null
   revenueByMonth: Record<string, Record<string, number>> | null
+  refundedByCurrency?: Record<string, number> | null
+  /** Sale by sale, newest first — never who the customer is. */
+  sales?: Sale[] | null
+}
+
+type Provider = 'paypal' | 'payme'
+const PROVIDERS: Provider[] = ['paypal', 'payme']
+const PROVIDER_NAME: Record<Provider, string> = { paypal: 'PayPal', payme: 'PayMe' }
+
+interface Sale {
+  at: string
+  provider: Provider
+  kind: 'initial' | 'renewal'
+  currency: string
+  /** all the money went back to the customer / some of it */
+  returned: boolean
+  partly: boolean
+  refundedAt: string
+  charged?: number
+  refunded?: number
+  fee?: Record<string, number>
+  vat?: Record<string, number>
+  earning?: Record<string, number>
 }
 
 /** Shown when the server can't be reached at all (fetch threw / no JSON). */
@@ -369,6 +390,7 @@ export default function PartnerPage() {
   // below is the visual order. Each card shows only if the partner is
   // allowed to see it (a hidden card is absent, never a 0).
   const cards: ReactNode[] = []
+  const hasRefunds = Object.values(stats.refundedByCurrency || {}).some((v) => v > 0)
   if (stats.signups !== null) {
     cards.push(<Stat key="signups" label="נרשמו" value={String(stats.signups)} />)
   }
@@ -377,7 +399,7 @@ export default function PartnerPage() {
   }
   if (stats.visibility.revenue && stats.revenueByCurrency) {
     cards.push(
-      <Stat key="revenue" label="סך ההכנסות" value={<Money m={stats.revenueByCurrency} />} money />,
+      <Stat key="revenue" label="סך ההכנסות" value={<Money m={stats.revenueByCurrency} />} money note={hasRefunds ? <>אחרי החזרים של <Money m={stats.refundedByCurrency} /></> : undefined} />,
     )
   }
   if (stats.visibility.earnings && stats.earningsByCurrency) {
@@ -386,8 +408,7 @@ export default function PartnerPage() {
         key="earnings"
         net={stats.earningsByCurrency}
         gross={stats.earningsGrossByCurrency}
-        fee={stats.earningsFeeByCurrency}
-        paypalFee={stats.earningsPaypalFeeByCurrency}
+        fees={stats.earningsFeeByProvider}
         vat={stats.earningsVatByCurrency}
         receiptsEnabled={stats.receiptsEnabled !== false}
       />,
@@ -503,36 +524,142 @@ export default function PartnerPage() {
           </div>
         )}
 
+        {showMoney && stats.sales && (
+          <Sales
+            sales={stats.sales}
+            all={stats.visibility.counts}
+            vatTaken={stats.receiptsEnabled === false}
+            firstOnly={stats.commission?.firstOnly === true}
+          />
+        )}
+
         <p className="pp-foot">הנתונים מתעדכנים בכל טעינה של הדף.</p>
       </div>
     </Shell>
   )
 }
 
-function Stat({ label, value, money }: { label: string; value: ReactNode; money?: boolean }) {
+const day = (iso: string) => new Date(iso).toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })
+
+/** Every sale through the partner's link: which company took the payment, what
+ *  was taken from the partner's share, and what a customer got back. */
+function Sales({
+  sales,
+  all,
+  vatTaken,
+  firstOnly,
+}: {
+  sales: Sale[]
+  /** false: the partner may not see how many sales there were, only refunds */
+  all: boolean
+  vatTaken: boolean
+  firstOnly: boolean
+}) {
+  if (!all && !sales.length) return null
+  const money = sales.some((s) => s.earning)
+  const revenue = sales.some((s) => s.charged !== undefined)
+  const taken = (s: Sale) => {
+    const sum = { ...(s.fee || {}) }
+    for (const [c, v] of Object.entries(s.vat || {})) sum[c] = (sum[c] || 0) + v
+    return sum
+  }
   return (
-    <div className="card pp-stat">
-      <span>{label}</span>
-      <b className={money ? 'num money' : 'num'}>{value}</b>
+    <div className="card pp-months pp-sales">
+      <h2 className="h3">{all ? 'כל העסקאות' : 'עסקאות שהוחזרו'}</h2>
+      <p className="pp-sub">
+        כשלקוח מקבל החזר, הסכום יורד מההכנסות, והרווח שלך על העסקה מתעדכן בהתאם. על עסקה שהוחזרה במלואה אין רווח.
+      </p>
+      {sales.length === 0 ? (
+        <p className="pp-empty">עדיין אין עסקאות.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th scope="col">תאריך</th>
+                <th scope="col">מצב</th>
+                {money && <th scope="col">הרווח שלך</th>}
+                {revenue && <th scope="col">הלקוח שילם</th>}
+                {money && <th scope="col">{vatTaken ? 'ירד מחלקך לעמלות ומע"מ' : 'ירד מחלקך לעמלות'}</th>}
+                <th scope="col">שולם דרך</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sales.map((s, i) => (
+                <tr key={i} className={s.returned ? 'back' : undefined}>
+                  <td>
+                    <bdi className="num">{day(s.at)}</bdi>
+                    <small>{s.kind === 'renewal' ? 'חידוש' : 'קנייה ראשונה'}</small>
+                  </td>
+                  <td>
+                    {s.returned || s.partly ? (
+                      <>
+                        <span className="st warn">{s.returned ? 'הוחזר במלואו' : 'הוחזר בחלקו'}</span>
+                        <small>
+                          {!!s.refunded && (
+                            <>
+                              <Money m={{ [s.currency]: s.refunded }} />,{' '}
+                            </>
+                          )}
+                          {s.refundedAt && <bdi className="num">{day(s.refundedAt)}</bdi>}
+                        </small>
+                      </>
+                    ) : (
+                      <span className="st ok">שולם</span>
+                    )}
+                  </td>
+                  {money && (
+                    <td className="mine">
+                      <Money m={s.earning} />
+                      {firstOnly && s.kind === 'renewal' && <small>ההסכם הוא על קנייה ראשונה</small>}
+                    </td>
+                  )}
+                  {revenue && (
+                    <td>
+                      <Money m={{ [s.currency]: s.charged || 0 }} />
+                    </td>
+                  )}
+                  {money && (
+                    <td>
+                      <Money m={taken(s)} />
+                    </td>
+                  )}
+                  <td>
+                    <bdi>{PROVIDER_NAME[s.provider]}</bdi>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }
 
-/** Earnings card — shows the NET payout (after PayPal's fee). Clicking
+function Stat({ label, value, money, note }: { label: string; value: ReactNode; money?: boolean; note?: ReactNode }) {
+  return (
+    <div className="card pp-stat">
+      <span>{label}</span>
+      <b className={money ? 'num money' : 'num'}>{value}</b>
+      {note && <small>{note}</small>}
+    </div>
+  )
+}
+
+/** Earnings card — shows the NET payout (after the payment company's fee). Clicking
  *  "(אחרי עמלת סליקה)" opens a modal that EXPLAINS why the amount
- *  differs (PayPal's processing fee) + shows the full breakdown. */
+ *  differs (the processing fee) + shows the full breakdown. */
 function EarningsStat({
   net,
   gross,
-  fee,
-  paypalFee,
+  fees,
   vat,
   receiptsEnabled,
 }: {
   net: Record<string, number>
   gross?: Record<string, number> | null
-  fee?: Record<string, number> | null
-  paypalFee?: Record<string, number> | null
+  fees?: PartnerStats['earningsFeeByProvider']
   vat?: Record<string, number> | null
   receiptsEnabled: boolean
 }) {
@@ -552,8 +679,7 @@ function EarningsStat({
         <FeeExplainModal
           net={net}
           gross={gross}
-          fee={fee}
-          paypalFee={paypalFee}
+          fees={fees}
           vat={vat}
           receiptsEnabled={receiptsEnabled}
           onClose={() => setOpen(false)}
@@ -564,30 +690,29 @@ function EarningsStat({
 }
 
 /** A small explainer popup for the partner: why the payout is lower
- *  than the sticker price (PayPal's per-transaction processing fee). */
+ *  than the sticker price (the per-transaction processing fee). */
 function FeeExplainModal({
   net,
   gross,
-  fee,
-  paypalFee,
+  fees,
   vat,
   receiptsEnabled,
   onClose,
 }: {
   net: Record<string, number>
   gross?: Record<string, number> | null
-  fee?: Record<string, number> | null
-  paypalFee?: Record<string, number> | null
+  fees?: PartnerStats['earningsFeeByProvider']
   vat?: Record<string, number> | null
   receiptsEnabled: boolean
   onClose: () => void
 }) {
   // When receipts are OFF, VAT is ALWAYS part of the deduction — show
   // its own line even before any sale, so the partner knows up front
-  // that both PayPal AND VAT come off the top. (Not gated on having
+  // that both the company's fee AND VAT come off the top. (Not gated on having
   // data: a brand-new partner must still see the structure.)
   const hasVat = !receiptsEnabled
-  const paypalLine = paypalFee && Object.keys(paypalFee).length ? paypalFee : fee
+  // One line per company that took something; before any sale, one general line.
+  const used = PROVIDERS.filter((p) => Object.values(fees?.[p] || {}).some((v) => v > 0))
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -628,10 +753,20 @@ function FeeExplainModal({
                 <span>הרווח שלך (לפני עמלות)</span>
                 <Money m={gross} />
               </div>
-              <div className="ln">
-                <span>עמלת סליקה</span>
-                <Money m={paypalLine} sign="−" cls="neg" />
-              </div>
+              {used.length === 0 && (
+                <div className="ln">
+                  <span>עמלת סליקה</span>
+                  <Money m={null} />
+                </div>
+              )}
+              {used.map((p) => (
+                <div className="ln" key={p}>
+                  <span>
+                    עמלת סליקה, <bdi>{PROVIDER_NAME[p]}</bdi>
+                  </span>
+                  <Money m={fees?.[p]} sign="−" cls="neg" />
+                </div>
+              ))}
               {hasVat && (
                 <div className="ln">
                   <span>מע"מ</span>

@@ -4716,7 +4716,14 @@ async function handleMoneyReturned(event: PayPalWebhookEvent): Promise<WebhookRe
   if (Date.now() - Date.parse(String(key.cancelLockAt || '')) < 2 * 60 * 1000) {
     return { ok: false, retry: true, quiet: true, summary: 'our own refund is in progress' }
   }
-  const isNew = await recordCasualRefund({ subscriptionId, key, amount, refundId: r.id, saleId })
+  const isNew = await recordCasualRefund({
+    subscriptionId,
+    key,
+    amount,
+    refundId: r.id,
+    saleId,
+    dispute: event.event_type.endsWith('REVERSED'),
+  })
   if (isNew) {
     await sendTelegramAlert(
       `↩️ ${what}: ${amount} ${currency} · ${key.buyerEmail || key.redeemedByEmail || subscriptionId}\nההכנסות עודכנו. הגישה והמנוי לא השתנו; אם צריך לעצור אותם, זה מפאנל הניהול.`,
@@ -7285,6 +7292,8 @@ async function recordCasualRefund(args: {
   amount: number
   refundId: string
   saleId?: string | null
+  /** taken back by the bank or the payment company, not given back by us */
+  dispute?: boolean
 }): Promise<boolean> {
   try {
     const db = getDb()
@@ -7326,12 +7335,19 @@ async function recordCasualRefund(args: {
     }
     const ref = target
     return await db.runTransaction(async (tx) => {
-      if (known((await tx.get(ref)).data())) return false
+      const charge = (await tx.get(ref)).data()
+      if (known(charge)) return false
+      const dispute = args.dispute === true
+      const cost = refundCost(
+        providerOf({ subscriptionId: args.subscriptionId, saleId: args.saleId }),
+        String(charge?.currency || 'ILS'),
+        dispute,
+      )
       tx.set(
         ref,
         {
           refundedAmount: FieldValue.increment(args.amount),
-          refunds: FieldValue.arrayUnion({ id: args.refundId, amount: args.amount, at }),
+          refunds: FieldValue.arrayUnion({ id: args.refundId, amount: args.amount, at, cost, ...(dispute ? { dispute } : {}) }),
         },
         { merge: true },
       )
@@ -8188,33 +8204,106 @@ async function casualVatRatePercent(): Promise<number> {
   }
 }
 
-/** Break a single charge into gross / VAT / PayPal-fee / net.
+type Provider = 'paypal' | 'payme'
+/** Which company took a charge. Every PayMe id is recognisable (PM-…, SALE…),
+ *  so this also holds for charges recorded before anyone asked. */
+function providerOf(c: { subscriptionId?: string | null; saleId?: string | null; eventId?: string }): Provider {
+  return isPaymeSub(c.subscriptionId) || isPaymeSale(c.saleId || '') || (c.eventId || '').startsWith('PM-')
+    ? 'payme'
+    : 'paypal'
+}
+
+/** What the companies take, VAT not included. PayMe: the agreement signed in
+ *  December 2026 (appendix A). PayPal: its Israeli price list, 13.10.2026.
+ *  The fee of a charge itself is never computed from here — it is what the
+ *  company reported for that charge. Only refunds and disputes, which neither
+ *  of them reports, are. PayPal says it keeps the original fee on a refund;
+ *  PayMe's agreement doesn't say, so the same is assumed for it. */
+const PROVIDER_RATES: Record<Provider, { percent: number; fixed: number; abroad: string; refund: number; dispute: number; note: string }> = {
+  paypal: {
+    percent: 3.4,
+    fixed: 1.2,
+    abroad: 'עוד 1% עד 2% ללקוח מחו״ל',
+    refund: 0,
+    dispute: 30,
+    note: '',
+  },
+  payme: {
+    percent: 1.2,
+    fixed: 1,
+    abroad: '3.25% לכרטיס מחו״ל, ועוד 0.7% לאמריקן אקספרס ודיינרס',
+    refund: 3.9,
+    dispute: 35,
+    note: 'בחודש עם פעילות של 500 ₪ ומעלה יש השלמה לעמלת מינימום של 49 ₪. משיכה לבנק עולה 14.90 ₪ אם נמשכו באותו חודש פחות מ־5,000 ₪. הסכומים האלה ברמת החשבון, ולכן הם לא בתוך החישוב כאן.',
+  },
+}
+const FEE_VAT = 1 + CURRENT_IL_VAT_PERCENT / 100
+/** The company's own charge for giving money back (₪, VAT included). */
+function refundCost(provider: Provider, currency: string, dispute: boolean): number {
+  if (currency.toUpperCase() !== 'ILS') return 0
+  return round2(PROVIDER_RATES[provider][dispute ? 'dispute' : 'refund'] * FEE_VAT)
+}
+
+/** Break a single charge into what the customer paid (after refunds) / VAT /
+ *  the payment company's fees / what is left.
  *  - VAT applies only to domestic (ILS) sales; foreign-currency charges
  *    are treated as zero-rated export. When SUMIT receipts are ON, VAT
  *    is handled through that pipeline, so it is NOT deducted from the
  *    owner's take here (only in the עסקת אקראי mode, receipts OFF).
- *  - net = gross − PayPal fee − VAT: the money actually kept. This is
- *    the base used for partner commissions so a partner is never paid a
- *    % of money that went to PayPal or to the state. */
-function chargeNetBreakdown(args: {
-  amount: number
-  currency: string
-  fee: number
-  vatPercent: number
-  receiptsEnabled: boolean
-}): { gross: number; vat: number; fee: number; net: number } {
-  const gross = args.amount > 0 ? args.amount : 0
-  const fee = args.fee > 0 ? args.fee : 0
-  const r = args.vatPercent / 100
-  const vat =
-    !args.receiptsEnabled &&
-    (args.currency || '').toUpperCase() === 'ILS' &&
-    r > 0
-      ? gross - gross / (1 + r)
-      : 0
-  const net = Math.max(0, gross - fee - vat)
-  return { gross, vat, fee, net }
+ *  - net = gross − fees − VAT: the money actually kept. A refunded charge
+ *    leaves a small loss, because the fees are not given back.
+ *  - base = net, but never below zero: what a partner's percentage is taken
+ *    from. A partner is never paid a % of money that went to the payment
+ *    company or to the state, and never owes money for a refund. */
+function chargeNetBreakdown(c: MergedCharge, vatPercent: number, receiptsOn: boolean) {
+  const gross = c.gross
+  const fee = round2(c.fee + c.refundCost)
+  const r = vatPercent / 100
+  const vat = !receiptsOn && c.currency === 'ILS' && r > 0 ? gross - gross / (1 + r) : 0
+  const net = gross - fee - vat
+  return { gross, vat, fee, net, base: Math.max(0, net) }
 }
+
+/** What a partner earns from one charge — the only place that decides it, so
+ *  the income tab, the partners tab, the exports and the partner's own page
+ *  always agree. A fixed amount follows a refund by the same proportion. */
+function partnerEarning(
+  p: Pick<ReferralPartnerDoc, 'commissionType' | 'commissionValue' | 'commissionCurrency' | 'commissionFirstOnly'> | undefined,
+  c: MergedCharge,
+  base: number,
+): RevMoney {
+  const value = p?.commissionValue || 0
+  if (!p?.commissionType || !(value > 0)) return {}
+  if (p.commissionFirstOnly === true && c.kind !== 'initial') return {}
+  if (p.commissionType === 'percent') return { [c.currency]: (base * value) / 100 }
+  return { [(p.commissionCurrency || 'ILS').toUpperCase()]: (value * c.gross) / c.charged }
+}
+
+type ProviderSums = Record<Provider, { count: number; charged: RevMoney; fee: RevMoney }>
+const noSums = (): ProviderSums => ({ paypal: { count: 0, charged: {}, fee: {} }, payme: { count: 0, charged: {}, fee: {} } })
+function addSums(to: ProviderSums, c: MergedCharge, fee: number) {
+  to[c.provider].count++
+  revAdd(to[c.provider].charged, c.currency, c.charged)
+  revAdd(to[c.provider].fee, c.currency, fee)
+}
+
+/** One charge as the admin's lists show it. */
+const adminCharge = (c: MergedCharge, b: ReturnType<typeof chargeNetBreakdown>, partner: string, payout: RevMoney) => ({
+  id: c.eventId,
+  at: c.at,
+  email: c.email,
+  provider: c.provider,
+  kind: c.kind,
+  currency: c.currency,
+  charged: c.charged,
+  refunded: c.refunded,
+  refundedAt: c.refundedAt,
+  disputed: c.disputed,
+  fee: b.fee,
+  net: b.net,
+  partner,
+  payout,
+})
 
 /** Append a charge to the durable `casualLedger` collection — the
  *  permanent, key-independent tax ledger behind the עסקת אקראי report.
@@ -8280,8 +8369,19 @@ interface MergedCharge {
   email: string
   name: string
   currency: string
+  /** what the customer was charged, before any refund */
+  charged: number
+  /** what is left of it after refunds (0 = all of it went back) */
   gross: number
+  refunded: number
+  /** the last refund, and whether the bank or the company forced it */
+  refundedAt: string
+  disputed: boolean
+  provider: Provider
+  /** the payment company's fee for the charge */
   fee: number
+  /** what giving the money back cost */
+  refundCost: number
   referredBy: string
   subscriptionId: string
   /** 'initial' = the first payment (activation); 'renewal' = a recurring
@@ -8296,9 +8396,6 @@ async function loadAllChargesMerged(): Promise<MergedCharge[]> {
     db.collection('productKeys').get(),
   ])
   const byId = new Map<string, MergedCharge>()
-  // Charges refunded in full: gone from revenue, and must not re-enter
-  // from a key's billingHistory below.
-  const claimedRefunded = new Set<string>()
   // Ledger entries (by id) that arrived WITHOUT a referredBy. If we later
   // recover one (from a live key or the buyer's account), we write it back
   // to the ledger doc so the attribution becomes permanent — see step 5.
@@ -8317,28 +8414,33 @@ async function loadAllChargesMerged(): Promise<MergedCharge[]> {
       referredBy?: string
       subscriptionId?: string
       kind?: string
+      saleId?: string
       refundedAmount?: number
+      refunds?: Array<{ at?: string; cost?: number; dispute?: boolean }>
     }
     // Money that went back to the customer isn't revenue: a refunded charge
-    // counts only for what was kept (a full refund drops out entirely), so
-    // revenue, VAT and partner commission all follow it.
-    const refunded = typeof d.refundedAmount === 'number' && d.refundedAmount > 0 ? d.refundedAmount : 0
-    const gross = Math.round(((typeof d.amount === 'number' ? d.amount : 0) - refunded) * 100) / 100
+    // counts only for what was kept, so revenue, VAT and partner commission
+    // all follow it. One refunded in full stays, at 0 — everyone sees that it
+    // was returned, and its fee was still paid.
+    const charged = typeof d.amount === 'number' ? d.amount : 0
+    const refunded = Math.min(charged, typeof d.refundedAmount === 'number' && d.refundedAmount > 0 ? round2(d.refundedAmount) : 0)
+    const refunds = Array.isArray(d.refunds) ? d.refunds : []
     const id = d.eventId || doc.id
-    if (!(gross > 0) || !d.at) {
-      // Still claim the id, so the same charge in a key's billingHistory
-      // can't come back in at its full amount.
-      if (refunded > 0) claimedRefunded.add(id)
-      continue
-    }
+    if (!(charged > 0) || !d.at) continue
     byId.set(id, {
       eventId: id,
       at: d.at,
       email: (d.email || '').trim(),
       name: (d.name || '').trim(),
       currency: (d.currency || 'ILS').toUpperCase(),
-      gross,
+      charged,
+      gross: round2(charged - refunded),
+      refunded,
+      refundedAt: refunds.reduce((m, r) => ((r.at || '') > m ? r.at! : m), ''),
+      disputed: refunds.some((r) => r.dispute === true),
+      provider: providerOf({ ...d, eventId: id }),
       fee: typeof d.fee === 'number' && d.fee > 0 ? d.fee : 0,
+      refundCost: round2(refunds.reduce((sum, r) => sum + (r.cost || 0), 0)),
       referredBy: typeof d.referredBy === 'string' ? d.referredBy : '',
       subscriptionId: typeof d.subscriptionId === 'string' ? d.subscriptionId : '',
       kind:
@@ -8372,6 +8474,7 @@ async function loadAllChargesMerged(): Promise<MergedCharge[]> {
         currency?: string
         fee?: number
         eventId?: string
+        saleId?: string
       }>
     }
     if (kd.nonPaidGrant) continue
@@ -8384,7 +8487,6 @@ async function loadAllChargesMerged(): Promise<MergedCharge[]> {
       const gross = typeof h.amount === 'number' ? h.amount : 0
       if (!(gross > 0) || !h.at) continue
       const id = h.eventId || `${doc.id}:${h.at}:${gross}`
-      if (claimedRefunded.has(id)) continue
       const existing = byId.get(id)
       if (existing) {
         if (!existing.referredBy && ref) existing.referredBy = ref
@@ -8399,8 +8501,14 @@ async function loadAllChargesMerged(): Promise<MergedCharge[]> {
           email,
           name,
           currency: (h.currency || 'ILS').toUpperCase(),
+          charged: gross,
           gross,
+          refunded: 0,
+          refundedAt: '',
+          disputed: false,
+          provider: providerOf({ subscriptionId: kd.subscriptionId, saleId: h.saleId, eventId: id }),
           fee: typeof h.fee === 'number' && h.fee > 0 ? h.fee : 0,
+          refundCost: 0,
           referredBy: ref,
           subscriptionId: kd.subscriptionId || '',
           kind: id.startsWith('initial-') ? 'initial' : 'renewal',
@@ -11639,44 +11747,11 @@ function parseCommission(body: {
   return { commissionType: type, commissionValue: value, commissionCurrency: currency }
 }
 
-/** Compute a partner's earnings from gross figures, per their
- *  commission. percent → gross×%; fixed → count×value (single
- *  currency). Returns { byCurrency, byMonth } of EARNINGS (not gross). */
-function computeEarnings(
-  commission: { commissionType: 'percent' | 'fixed'; commissionValue: number; commissionCurrency: string } | null,
-  grossByCurrency: Record<string, number>,
-  grossByMonth: Record<string, Record<string, number>>,
-  countByMonth: Record<string, number>,
-): { byCurrency: Record<string, number>; byMonth: Record<string, Record<string, number>> } {
-  if (!commission) return { byCurrency: {}, byMonth: {} }
-  if (commission.commissionType === 'percent') {
-    const f = commission.commissionValue / 100
-    const byCurrency: Record<string, number> = {}
-    for (const [c, v] of Object.entries(grossByCurrency)) byCurrency[c] = v * f
-    const byMonth: Record<string, Record<string, number>> = {}
-    for (const [m, rev] of Object.entries(grossByMonth)) {
-      byMonth[m] = {}
-      for (const [c, v] of Object.entries(rev)) byMonth[m][c] = v * f
-    }
-    return { byCurrency, byMonth }
-  }
-  // fixed: value per charge, in the commission currency.
-  const cur = commission.commissionCurrency
-  const val = commission.commissionValue
-  let totalCount = 0
-  const byMonth: Record<string, Record<string, number>> = {}
-  for (const [m, n] of Object.entries(countByMonth)) {
-    totalCount += n
-    byMonth[m] = { [cur]: n * val }
-  }
-  return { byCurrency: { [cur]: totalCount * val }, byMonth }
-}
-
 /* ──────────────────────────────────────────────────────────────
  *  Admin → Revenue report. Every paid charge, aggregated by month:
- *  gross, PayPal fees, net (gross−fee), each partner's payout (net for
- *  percent, flat for fixed — matching what the partner sees), and the
- *  owner's final take (net − all payouts). idToken-gated so BOTH the
+ *  gross, the payment companies' fees, net, each partner's payout (see
+ *  partnerEarning), the owner's final take (net − all payouts), and the
+ *  charges themselves: through which company, and what was refunded. idToken-gated so BOTH the
  *  website and desktop admin panels can call it.
  * ────────────────────────────────────────────────────────────── */
 type RevMoney = Record<string, number>
@@ -11874,69 +11949,55 @@ async function handleAdminRevenueReport(
     db.collection('referralPartners').get(),
   ])
 
-  const partners = new Map<
-    string,
-    {
-      name: string
-      type?: 'percent' | 'fixed'
-      value?: number
-      currency: string
-    }
-  >()
-  for (const p of partnersSnap.docs) {
-    const d = p.data() as ReferralPartnerDoc
-    partners.set(p.id, {
-      name: d.name || p.id,
-      type: d.commissionType || undefined,
-      value: typeof d.commissionValue === 'number' ? d.commissionValue : undefined,
-      currency: (d.commissionCurrency || 'ILS').toUpperCase(),
-    })
-  }
+  const partners = new Map(partnersSnap.docs.map((p) => [p.id, p.data() as ReferralPartnerDoc]))
 
   interface MonthAgg {
     gross: RevMoney
     fee: RevMoney
     vat: RevMoney
     net: RevMoney
+    refunded: RevMoney
     payouts: Record<string, RevMoney> // partner code → money
+    providers: ProviderSums
+    charges: object[]
   }
   const months = new Map<string, MonthAgg>()
   const ensureMonth = (m: string): MonthAgg => {
     let cur = months.get(m)
     if (!cur) {
-      cur = { gross: {}, fee: {}, vat: {}, net: {}, payouts: {} }
+      cur = {
+        gross: {},
+        fee: {},
+        vat: {},
+        net: {},
+        refunded: {},
+        payouts: {},
+        providers: noSums(),
+        charges: [],
+      }
       months.set(m, cur)
     }
     return cur
   }
 
-  for (const c of charges) {
+  for (const c of [...charges].sort((x, y) => String(x.at).localeCompare(String(y.at)))) {
     const cur = c.currency
-    const b = chargeNetBreakdown({
-      amount: c.gross,
-      currency: cur,
-      fee: c.fee,
-      vatPercent,
-      receiptsEnabled: receiptsOn,
-    })
-    const net = b.net
+    const b = chargeNetBreakdown(c, vatPercent, receiptsOn)
     const m = c.at ? String(c.at).slice(0, 7) : 'unknown'
     const M = ensureMonth(m)
     revAdd(M.gross, cur, b.gross)
     revAdd(M.fee, cur, b.fee)
     revAdd(M.vat, cur, b.vat)
-    revAdd(M.net, cur, net)
-    const refCode = c.referredBy
-    const partner = refCode ? partners.get(refCode) : undefined
-    if (partner && partner.type && (partner.value || 0) > 0) {
-      M.payouts[refCode] = M.payouts[refCode] || {}
-      if (partner.type === 'percent') {
-        revAdd(M.payouts[refCode], cur, net * ((partner.value || 0) / 100))
-      } else {
-        // fixed: a flat amount per charge, in the partner's currency.
-        revAdd(M.payouts[refCode], partner.currency, partner.value || 0)
-      }
+    revAdd(M.net, cur, b.net)
+    revAdd(M.refunded, cur, c.refunded)
+    addSums(M.providers, c, b.fee)
+    const partner = partners.get(c.referredBy)
+    const payout = partnerEarning(partner, c, b.base)
+    if (Object.keys(payout).length) {
+      M.payouts[c.referredBy] = M.payouts[c.referredBy] || {}
+      for (const [pc, v] of Object.entries(payout)) revAdd(M.payouts[c.referredBy], pc, v)
     }
+    M.charges.push(adminCharge(c, b, partner ? partner.name || c.referredBy : '', payout))
   }
 
   // Shape output, newest month first, with per-partner payouts +
@@ -11972,6 +12033,9 @@ async function handleAdminRevenueReport(
         fee: M.fee,
         vat: M.vat,
         net: M.net,
+        refunded: M.refunded,
+        providers: M.providers,
+        charges: M.charges.reverse(),
         partners: partnerRows.sort((a, b) => a.name.localeCompare(b.name)),
         ownerFinal: revSub(M.net, payoutTotal),
       }
@@ -12011,6 +12075,8 @@ async function handleAdminRevenueReport(
       costIls: cfIls,
       fxRate,
     },
+    provider: await paymentProvider(),
+    rates: PROVIDER_RATES,
   })
 }
 
@@ -18049,6 +18115,8 @@ async function handleAdminCasualReport(
     name: string
     currency: string
     gross: number
+    refunded: number
+    provider: Provider
     reported: boolean
   }
   // De-dupe by eventId: a charge can appear both in the durable ledger
@@ -18075,6 +18143,8 @@ async function handleAdminCasualReport(
       currency?: string
       reported?: boolean
       refundedAmount?: number
+      subscriptionId?: string
+      saleId?: string
     }
     // A refund reduces the charge it refunds (see recordCasualRefund).
     const refunded = typeof d.refundedAmount === 'number' && d.refundedAmount > 0 ? d.refundedAmount : 0
@@ -18091,6 +18161,8 @@ async function handleAdminCasualReport(
       name: (d.name || '').trim(),
       currency: (d.currency || 'ILS').toUpperCase(),
       gross,
+      refunded,
+      provider: providerOf({ ...d, eventId: id }),
       reported: d.reported === true,
     })
   }
@@ -18104,11 +18176,13 @@ async function handleAdminCasualReport(
       buyerEmail?: string
       redeemedByEmail?: string
       buyerName?: string
+      subscriptionId?: string
       billingHistory?: Array<{
         at?: string
         amount?: number
         currency?: string
         eventId?: string
+        saleId?: string
       }>
     }
     const email = (d.buyerEmail || d.redeemedByEmail || '').trim()
@@ -18129,6 +18203,8 @@ async function handleAdminCasualReport(
         name,
         currency: (h.currency || 'ILS').toUpperCase(),
         gross,
+        refunded: 0,
+        provider: providerOf({ subscriptionId: d.subscriptionId, saleId: h.saleId, eventId: id }),
         reported: false,
       })
     }
@@ -18145,6 +18221,8 @@ async function handleAdminCasualReport(
     gross: number
     vat: number
     net: number
+    refunded: number
+    provider: Provider
     reported: boolean
   }
   const sorted = Array.from(byId.values()).sort((a, b) =>
@@ -18163,6 +18241,8 @@ async function handleAdminCasualReport(
       gross: round2(r.gross),
       vat: round2(r.gross - net),
       net: round2(net),
+      refunded: r.refunded,
+      provider: r.provider,
       reported: r.reported,
     }
   })
@@ -18215,16 +18295,20 @@ async function handleAdminMarkCasualReported(
     reportedBy: reported ? admin : null,
   }
   // Backfill identity for legacy/billingHistory-only rows so the entry
-  // is complete and keeps showing in the report after it's marked.
-  if (typeof body.at === 'string' && body.at) patch.at = body.at
-  if (typeof body.amount === 'number' && body.amount > 0)
+  // is complete and keeps showing in the report after it's marked. Never over
+  // an existing entry: the row's amount is what is left after a refund, and
+  // writing it as the charge would subtract the refund twice.
+  const ref = getDb().collection('casualLedger').doc(id)
+  const isNew = !(await ref.get()).exists
+  if (isNew && typeof body.at === 'string' && body.at) patch.at = body.at
+  if (isNew && typeof body.amount === 'number' && body.amount > 0)
     patch.amount = body.amount
-  if (typeof body.currency === 'string' && body.currency)
+  if (isNew && typeof body.currency === 'string' && body.currency)
     patch.currency = body.currency.toUpperCase()
-  if (typeof body.email === 'string') patch.email = body.email
-  if (typeof body.name === 'string') patch.name = body.name
+  if (isNew && typeof body.email === 'string') patch.email = body.email
+  if (isNew && typeof body.name === 'string') patch.name = body.name
   patch.eventId = id
-  await getDb().collection('casualLedger').doc(id).set(patch, { merge: true })
+  await ref.set(patch, { merge: true })
   return res.status(200).json({ ok: true, reported })
 }
 
@@ -18254,8 +18338,8 @@ async function handleAdminReferralReport(
   const admin = await verifyAdmin2FA(req)
   if (!admin) return res.status(403).json({ ok: false, error: 'admin only' })
   const db = getDb()
-  // Commissions are paid on the money actually kept — gross minus
-  // PayPal fee minus VAT (VAT only when receipts are OFF). Fetch the
+  // Commissions are paid on the money actually kept — gross minus the
+  // payment company's fee minus VAT (VAT only when receipts are OFF). Fetch the
   // settings once for the whole report.
   const [receiptsOn, vatPercent] = await Promise.all([
     receiptsEnabled(),
@@ -18271,108 +18355,61 @@ async function handleAdminReferralReport(
   // even after the buyer cancelled and the key was removed. Aggregate
   // once, then look each partner up by code.
   const charges = await loadAllChargesMerged()
-  interface PartnerAgg {
-    paymentCount: number
-    accounts: Set<string>
-    revenueByCurrency: Record<string, number>
-    netByCurrency: Record<string, number>
-    // Initial-charge-only base, for partners on a "first purchase only"
-    // commission.
-    initialPaymentCount: number
-    initialNetByCurrency: Record<string, number>
-  }
-  const byPartner = new Map<string, PartnerAgg>()
+  const byPartner = new Map<string, MergedCharge[]>()
   for (const c of charges) {
     if (!c.referredBy) continue
-    let agg = byPartner.get(c.referredBy)
-    if (!agg) {
-      agg = {
-        paymentCount: 0,
-        accounts: new Set(),
-        revenueByCurrency: {},
-        netByCurrency: {},
-        initialPaymentCount: 0,
-        initialNetByCurrency: {},
-      }
-      byPartner.set(c.referredBy, agg)
-    }
-    const b = chargeNetBreakdown({
-      amount: c.gross,
-      currency: c.currency,
-      fee: c.fee,
-      vatPercent,
-      receiptsEnabled: receiptsOn,
-    })
-    agg.revenueByCurrency[c.currency] =
-      (agg.revenueByCurrency[c.currency] || 0) + b.gross
-    agg.netByCurrency[c.currency] = (agg.netByCurrency[c.currency] || 0) + b.net
-    agg.paymentCount++
-    if (c.kind === 'initial') {
-      agg.initialNetByCurrency[c.currency] =
-        (agg.initialNetByCurrency[c.currency] || 0) + b.net
-      agg.initialPaymentCount++
-    }
-    if (c.email) agg.accounts.add(c.email.toLowerCase())
-    else if (c.subscriptionId) agg.accounts.add(`sub:${c.subscriptionId}`)
+    byPartner.set(c.referredBy, [...(byPartner.get(c.referredBy) || []), c])
   }
 
   const rows = []
   for (const d of partnersSnap.docs) {
     const data = d.data() as ReferralPartnerDoc & { loginEmail?: string }
-    const agg = byPartner.get(data.code)
-    const paidAccounts = agg ? agg.accounts.size : 0
-    const paymentCount = agg ? agg.paymentCount : 0
-    const revenueByCurrency: Record<string, number> = agg
-      ? agg.revenueByCurrency
-      : {}
-    // Net after PayPal fee + VAT — the real base for the commission.
-    const netByCurrency: Record<string, number> = agg ? agg.netByCurrency : {}
-    const commission =
-      data.commissionType && data.commissionValue
-        ? {
-            commissionType: data.commissionType,
-            commissionValue: data.commissionValue,
-            commissionCurrency: data.commissionCurrency || 'ILS',
-          }
-        : null
-    // Commission owed (what the admin pays the partner) — percentage is
-    // taken on the NET (after PayPal fee + VAT), not the gross. When the
-    // partner is on "first purchase only", the base is the initial
-    // charges alone (net + count), not renewals.
-    const firstOnly = data.commissionFirstOnly === true
-    const earnNet = firstOnly && agg ? agg.initialNetByCurrency : netByCurrency
-    const earnCount =
-      firstOnly && agg ? agg.initialPaymentCount : paymentCount
-    const earningsByCurrency: Record<string, number> = {}
-    if (commission?.commissionType === 'percent') {
-      const f = commission.commissionValue / 100
-      for (const [c, v] of Object.entries(earnNet)) {
-        earningsByCurrency[c] = v * f
-      }
-    } else if (commission?.commissionType === 'fixed') {
-      earningsByCurrency[commission.commissionCurrency] =
-        earnCount * commission.commissionValue
+    const accounts = new Set<string>()
+    const revenueByCurrency: RevMoney = {}
+    // After fees + VAT — the base the commission is taken from.
+    const netByCurrency: RevMoney = {}
+    const refundedByCurrency: RevMoney = {}
+    const earningsByCurrency: RevMoney = {}
+    const providers = noSums()
+    for (const c of byPartner.get(data.code) || []) {
+      const b = chargeNetBreakdown(c, vatPercent, receiptsOn)
+      revAdd(revenueByCurrency, c.currency, b.gross)
+      revAdd(netByCurrency, c.currency, b.base)
+      revAdd(refundedByCurrency, c.currency, c.refunded)
+      addSums(providers, c, b.fee)
+      for (const [cur, v] of Object.entries(partnerEarning(data, c, b.base))) revAdd(earningsByCurrency, cur, v)
+      if (!(c.gross > 0)) continue
+      if (c.email) accounts.add(c.email.toLowerCase())
+      else if (c.subscriptionId) accounts.add(`sub:${c.subscriptionId}`)
     }
+    const hasTerms = !!(data.commissionType && data.commissionValue)
     rows.push({
       code: data.code,
       name: data.name,
       signups: typeof data.signups === 'number' ? data.signups : 0,
-      paidAccounts,
+      paidAccounts: accounts.size,
       revenueByCurrency,
       netByCurrency,
+      refundedByCurrency,
+      providers,
       loginEmail: data.loginEmail || '',
       hasLogin: Boolean(data.loginEmail),
-      commissionType: commission?.commissionType || null,
-      commissionValue: commission?.commissionValue || null,
-      commissionCurrency: commission?.commissionCurrency || null,
-      commissionFirstOnly: firstOnly,
+      commissionType: hasTerms ? data.commissionType : null,
+      commissionValue: hasTerms ? data.commissionValue : null,
+      commissionCurrency: hasTerms ? data.commissionCurrency || 'ILS' : null,
+      commissionFirstOnly: data.commissionFirstOnly === true,
       earningsByCurrency,
       visibility: resolveVisibility(data.visibility),
     })
   }
-  return res
-    .status(200)
-    .json({ ok: true, partners: rows, receiptsEnabled: receiptsOn, vatPercent })
+  return res.status(200).json({
+    ok: true,
+    partners: rows,
+    receiptsEnabled: receiptsOn,
+    vatPercent,
+    provider: await paymentProvider(),
+    rates: PROVIDER_RATES,
+  })
 }
 
 /** Full drill-down for one partner: every attributed account + the
@@ -18393,12 +18430,13 @@ async function handleAdminReferralDetail(
   // ended STILL shows up with the revenue they generated. keysSnap is
   // read alongside only to label each account's CURRENT subscription
   // status.
-  const [usersSnap, keysSnap, allCharges] = await Promise.all([
+  const [partnerSnap, usersSnap, keysSnap, allCharges] = await Promise.all([
+    db.collection('referralPartners').doc(code).get(),
     db.collection('users').where('referredBy', '==', code).get(),
     db.collection('productKeys').where('referredBy', '==', code).get(),
     loadAllChargesMerged(),
   ])
-  const charges = allCharges.filter((c) => c.referredBy === code)
+  const charges = chargesOf(code, allCharges)
 
   // email → current subscription status, from the live key (if any).
   const nowMs = Date.now()
@@ -18426,6 +18464,8 @@ async function handleAdminReferralDetail(
     emailToStatus.set(email, st)
   }
 
+  // Everything this account paid went back.
+  const returnedEmails = new Set<string>()
   const paidEmails = new Set<string>()
   const revenueByMonth: Record<string, Record<string, number>> = {}
   // First-seen info per paying email, so buyers with no user/key record
@@ -18434,7 +18474,7 @@ async function handleAdminReferralDetail(
   for (const c of charges) {
     const email = c.email.toLowerCase()
     if (email) {
-      paidEmails.add(email)
+      ;(c.gross > 0 ? paidEmails : returnedEmails).add(email)
       const ex = payerFirst.get(email)
       if (!ex || (c.at && c.at < ex.at))
         payerFirst.set(email, { email: c.email, at: c.at || '' })
@@ -18445,19 +18485,20 @@ async function handleAdminReferralDetail(
         ? `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
         : 'לא ידוע'
     revenueByMonth[month] = revenueByMonth[month] || {}
-    revenueByMonth[month][c.currency] =
-      (revenueByMonth[month][c.currency] || 0) + c.gross
+    revAdd(revenueByMonth[month], c.currency, c.gross)
   }
 
   // status: the subscription state shown next to each account.
   //   active/cancelled/expired/suspended — from a live key.
   //   ended  — paid in the past but the key is gone (deleted / removed).
+  //   refunded — paid, and got all of it back.
   //   none   — signed up but never paid.
   const statusFor = (
     email: string,
     paid: boolean,
-  ): 'active' | 'cancelled' | 'expired' | 'suspended' | 'ended' | 'none' => {
+  ): 'active' | 'cancelled' | 'expired' | 'suspended' | 'refunded' | 'ended' | 'none' => {
     const live = emailToStatus.get(email)
+    if (!paid && returnedEmails.has(email) && live !== 'active') return 'refunded'
     if (live) return live
     return paid ? 'ended' : 'none'
   }
@@ -18493,14 +18534,27 @@ async function handleAdminReferralDetail(
     accounts.push({
       email: info.email,
       createdAt: info.at,
-      paid: true,
-      status: statusFor(email.toLowerCase(), true),
+      paid: paidEmails.has(email),
+      status: statusFor(email, paidEmails.has(email)),
       keyless: true,
     })
   }
   accounts.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
 
-  return res.status(200).json({ ok: true, accounts, revenueByMonth })
+  // The partner's charges themselves, newest first.
+  const [receiptsOn, vatPercent] = await Promise.all([receiptsEnabled(), casualVatRatePercent()])
+  const terms = partnerSnap.data() as ReferralPartnerDoc | undefined
+  return res.status(200).json({
+    ok: true,
+    accounts,
+    revenueByMonth,
+    charges: charges
+      .map((c) => {
+        const b = chargeNetBreakdown(c, vatPercent, receiptsOn)
+        return adminCharge(c, b, '', partnerEarning(terms, c, b.base))
+      })
+      .reverse(),
+  })
 }
 
 /** Payment-level export for one partner — every individual charge
@@ -18537,7 +18591,8 @@ async function handleAdminReferralExport(
     db.collection('productKeys').where('referredBy', '==', code).get(),
     loadAllChargesMerged(),
   ])
-  const charges = allCharges.filter((c) => c.referredBy === code)
+  const charges = chargesOf(code, allCharges)
+  const terms = partnerSnap.data() as ReferralPartnerDoc | undefined
 
   const emailToName: Record<string, string> = {}
   for (const u of usersSnap.docs) {
@@ -18577,35 +18632,41 @@ async function handleAdminReferralExport(
     email: string
     name: string
     planType: 'monthly' | 'yearly'
+    provider: Provider
+    /** what the customer was charged, what went back, what is left */
+    charged: number
+    refunded: number
+    refundedAt: string
     amount: number
     fee: number
     vat: number
     net: number
     currency: string
+    /** the partner's share of this charge */
+    earning: RevMoney
   }> = []
   for (const c of charges) {
     const ms = Date.parse(c.at)
     if (isNaN(ms)) continue
     if (fromMs !== null && ms < fromMs) continue
     if (toMs !== null && ms > toMs) continue
-    const b = chargeNetBreakdown({
-      amount: c.gross,
-      currency: c.currency,
-      fee: c.fee,
-      vatPercent,
-      receiptsEnabled: receiptsOn,
-    })
+    const b = chargeNetBreakdown(c, vatPercent, receiptsOn)
     const email = c.email.toLowerCase()
     payments.push({
       at: c.at,
       email: c.email,
       name: emailToName[email] || c.name || '',
       planType: planFor(c),
+      provider: c.provider,
+      charged: c.charged,
+      refunded: c.refunded,
+      refundedAt: c.refundedAt,
       amount: b.gross,
       fee: b.fee,
       vat: b.vat,
       net: b.net,
       currency: c.currency,
+      earning: partnerEarning(terms, c, b.base),
     })
   }
 
@@ -18770,6 +18831,36 @@ async function requirePartner(token: string): Promise<{ code: string } | null> {
   return { code: claims.code }
 }
 
+const chargesOf = (code: string, all: MergedCharge[]) =>
+  all.filter((c) => c.referredBy === code).sort((a, b) => a.at.localeCompare(b.at))
+
+/** A partner's charges, one row each: what came in, what was taken from it and
+ *  what is theirs. No customer details. The parts are the partner's own share
+ *  (before − fee − vat = earning), and add up exactly. */
+function partnerCharges(list: MergedCharge[], p: ReferralPartnerDoc | undefined, vatPercent: number, receiptsOn: boolean) {
+  return list.map((c) => {
+    const b = chargeNetBreakdown(c, vatPercent, receiptsOn)
+    const earning = partnerEarning(p, c, b.base)
+    const counts = Object.keys(earning).length > 0
+    const f = counts && p?.commissionType === 'percent' ? (p.commissionValue || 0) / 100 : 0
+    return {
+      at: c.at,
+      provider: c.provider,
+      kind: c.kind,
+      currency: c.currency,
+      charged: c.charged,
+      refunded: c.refunded,
+      refundedAt: c.refundedAt,
+      /** all the money went back */
+      returned: !(c.gross > 0),
+      before: f ? { [c.currency]: b.gross * f } : earning,
+      fee: f ? { [c.currency]: (b.gross - b.vat - b.base) * f } : {},
+      vat: f ? { [c.currency]: b.vat * f } : {},
+      earning,
+    }
+  })
+}
+
 /** Aggregate stats for one partner code (no customer PII). */
 async function computePartnerStats(code: string) {
   const db = getDb()
@@ -18788,120 +18879,45 @@ async function computePartnerStats(code: string) {
     loadAllChargesMerged(),
     partnerTermsVersion(),
   ])
-  const charges = allCharges.filter((c) => c.referredBy === code)
+  const charges = chargesOf(code, allCharges)
   const data = partnerSnap.data() as ReferralPartnerDoc | undefined
-  // "מקנייה ראשונה בלבד": commission is earned on the initial charge (the
-  // first payment) only — NOT on renewals.
-  const firstOnly = data?.commissionFirstOnly === true
+  const rows = partnerCharges(charges, data, vatPercent, receiptsOn)
 
-  // Aggregate a charge list into by-currency / by-month buckets.
-  // chargeNetBreakdown applies the PayPal fee and (receipts OFF) VAT, so
-  // NET is what actually landed.
-  function buildAgg(list: MergedCharge[]) {
-    const grossByCurrency: Record<string, number> = {}
-    const grossByMonth: Record<string, Record<string, number>> = {}
-    const countByMonth: Record<string, number> = {}
-    const netByCurrency: Record<string, number> = {}
-    const netByMonth: Record<string, Record<string, number>> = {}
-    const feeByCurrency: Record<string, number> = {}
-    const vatByCurrency: Record<string, number> = {}
-    for (const c of list) {
-      const cur = c.currency
-      const b = chargeNetBreakdown({
-        amount: c.gross,
-        currency: cur,
-        fee: c.fee,
-        vatPercent,
-        receiptsEnabled: receiptsOn,
-      })
-      const m = c.at ? c.at.slice(0, 7) : 'unknown'
-      grossByCurrency[cur] = (grossByCurrency[cur] || 0) + b.gross
-      grossByMonth[m] = grossByMonth[m] || {}
-      grossByMonth[m][cur] = (grossByMonth[m][cur] || 0) + b.gross
-      netByCurrency[cur] = (netByCurrency[cur] || 0) + b.net
-      netByMonth[m] = netByMonth[m] || {}
-      netByMonth[m][cur] = (netByMonth[m][cur] || 0) + b.net
-      feeByCurrency[cur] = (feeByCurrency[cur] || 0) + b.fee
-      vatByCurrency[cur] = (vatByCurrency[cur] || 0) + b.vat
-      countByMonth[m] = (countByMonth[m] || 0) + 1
-    }
-    return {
-      grossByCurrency,
-      grossByMonth,
-      countByMonth,
-      netByCurrency,
-      netByMonth,
-      feeByCurrency,
-      vatByCurrency,
-    }
-  }
-
-  // Paying-account count = all attributed charges (the revenue view shows
-  // every sale regardless of the first-only commission rule).
+  // Accounts that paid and kept paying for something (all returned = didn't buy).
   const paidEmails = new Set<string>()
-  for (const c of charges) if (c.email) paidEmails.add(c.email.toLowerCase())
-
-  // FULL drives the revenue display; EARN drives the commission — when
-  // "first purchase only" is set, the commission is computed over the
-  // initial charges alone, not renewals.
-  const full = buildAgg(charges)
-  const earn = buildAgg(
-    firstOnly ? charges.filter((c) => c.kind === 'initial') : charges,
-  )
-
+  const revenueByCurrency: RevMoney = {}
+  const revenueByMonth: Record<string, RevMoney> = {}
+  const refundedByCurrency: RevMoney = {}
+  const gross: RevMoney = {}
+  const net: RevMoney = {}
+  const netByMonth: Record<string, RevMoney> = {}
+  const feeByProvider: Record<Provider, RevMoney> = { paypal: {}, payme: {} }
+  const vatShare: RevMoney = {}
+  const addAll = (to: RevMoney, m: RevMoney) => {
+    for (const [c, v] of Object.entries(m)) revAdd(to, c, v)
+  }
+  rows.forEach((r, i) => {
+    const c = charges[i]
+    if (c.email && c.gross > 0) paidEmails.add(c.email.toLowerCase())
+    const m = c.at.slice(0, 7)
+    revAdd(revenueByCurrency, c.currency, c.gross)
+    revAdd((revenueByMonth[m] ||= {}), c.currency, c.gross)
+    revAdd(refundedByCurrency, c.currency, c.refunded)
+    addAll(gross, r.before)
+    addAll(feeByProvider[c.provider], r.fee)
+    addAll(vatShare, r.vat)
+    addAll(net, r.earning)
+    addAll((netByMonth[m] ||= {}), r.earning)
+  })
   const commission =
     data?.commissionType && data?.commissionValue
       ? {
           commissionType: data.commissionType,
           commissionValue: data.commissionValue,
           commissionCurrency: data.commissionCurrency || 'ILS',
-          firstOnly,
+          firstOnly: data.commissionFirstOnly === true,
         }
       : null
-  // Gross earnings (before PayPal fee) + NET earnings (after fee).
-  // For fixed commissions both are identical (a flat per-charge payout
-  // isn't reduced by the sale fee); for percent, net rides on the
-  // post-fee revenue.
-  const grossEarnings = computeEarnings(
-    commission,
-    earn.grossByCurrency,
-    earn.grossByMonth,
-    earn.countByMonth,
-  )
-  const netEarnings = computeEarnings(
-    commission,
-    earn.netByCurrency,
-    earn.netByMonth,
-    earn.countByMonth,
-  )
-  // Split the deduction from the partner's earnings into its two parts:
-  // the PayPal-fee portion and the VAT portion (VAT only when receipts
-  // are OFF). For a percent commission each portion is commission% of
-  // the underlying fee/VAT; a fixed commission isn't reduced at all.
-  const f =
-    commission?.commissionType === 'percent'
-      ? commission.commissionValue / 100
-      : 0
-  const earningsPaypalFeeByCurrency: Record<string, number> = {}
-  const earningsVatByCurrency: Record<string, number> = {}
-  if (f > 0) {
-    for (const [c, v] of Object.entries(earn.feeByCurrency)) {
-      const x = v * f
-      if (x > 0.0001) earningsPaypalFeeByCurrency[c] = x
-    }
-    for (const [c, v] of Object.entries(earn.vatByCurrency)) {
-      const x = v * f
-      if (x > 0.0001) earningsVatByCurrency[c] = x
-    }
-  }
-  // Combined (fee + VAT) — kept for any consumer that wants the total
-  // shaved off; equals gross earnings − net earnings.
-  const earningsFeeByCurrency: Record<string, number> = {}
-  for (const c of Object.keys(grossEarnings.byCurrency)) {
-    const diff =
-      (grossEarnings.byCurrency[c] || 0) - (netEarnings.byCurrency[c] || 0)
-    if (diff > 0.0001) earningsFeeByCurrency[c] = diff
-  }
   const vis = resolveVisibility(data?.visibility)
 
   // MODULAR + PARTNER-SAFE: only the fields the admin allows this
@@ -18930,21 +18946,38 @@ async function computePartnerStats(code: string) {
     signups: vis.counts ? usersSnap.size : null,
     paidAccounts: vis.counts ? paidEmails.size : null,
     commission: vis.earnings ? commission : null,
-    // Main figure shown to the partner = NET (after PayPal fee).
-    earningsByCurrency: vis.earnings ? netEarnings.byCurrency : null,
-    earningsByMonth: vis.earnings ? netEarnings.byMonth : null,
-    // For the "אחרי עמלה" breakdown: what it would've been with no
-    // fee, and how much the fee shaved off the partner's earnings.
-    earningsGrossByCurrency: vis.earnings ? grossEarnings.byCurrency : null,
-    earningsFeeByCurrency: vis.earnings ? earningsFeeByCurrency : null,
-    // Split deduction: PayPal fee vs VAT (VAT only when receipts OFF).
-    earningsPaypalFeeByCurrency: vis.earnings
-      ? earningsPaypalFeeByCurrency
-      : null,
-    earningsVatByCurrency: vis.earnings ? earningsVatByCurrency : null,
+    // Main figure shown to the partner = what is theirs after fees and VAT.
+    earningsByCurrency: vis.earnings ? net : null,
+    earningsByMonth: vis.earnings ? netByMonth : null,
+    // For the "אחרי עמלה" breakdown: the same before any deduction, and what
+    // each payment company and the VAT took from it (VAT only when receipts
+    // are OFF).
+    earningsGrossByCurrency: vis.earnings ? gross : null,
+    earningsFeeByProvider: vis.earnings ? feeByProvider : null,
+    earningsVatByCurrency: vis.earnings ? vatShare : null,
     receiptsEnabled: receiptsOn,
-    revenueByCurrency: vis.revenue ? full.grossByCurrency : null,
-    revenueByMonth: vis.revenue ? full.grossByMonth : null,
+    revenueByCurrency: vis.revenue ? revenueByCurrency : null,
+    revenueByMonth: vis.revenue ? revenueByMonth : null,
+    refundedByCurrency: vis.revenue ? refundedByCurrency : null,
+    // Sale by sale, newest first. A list shows how many sales there were, so
+    // it needs the counts permission too; without it, only what was returned.
+    sales:
+      vis.earnings || vis.revenue
+        ? rows
+            .filter((r) => vis.counts || r.refunded > 0)
+            .map((r) => ({
+              at: r.at,
+              provider: r.provider,
+              kind: r.kind,
+              currency: r.currency,
+              returned: r.returned,
+              partly: r.refunded > 0 && !r.returned,
+              refundedAt: r.refundedAt,
+              ...(vis.revenue ? { charged: r.charged, refunded: r.refunded } : {}),
+              ...(vis.earnings ? { before: r.before, fee: r.fee, vat: r.vat, earning: r.earning } : {}),
+            }))
+            .reverse()
+        : null,
   }
 }
 

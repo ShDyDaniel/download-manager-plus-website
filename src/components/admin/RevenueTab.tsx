@@ -7,6 +7,8 @@ import {
   cachedCall,
   peekCall,
 } from '../../lib/adminCache'
+import { ChargesTable, FeesByProvider, RatesCard, fmt } from './charges'
+import type { ChargeRow, Money, ProviderId, ProviderRates, ProviderSums } from './charges'
 
 type UsageResp = {
   firestore?: {
@@ -26,7 +28,6 @@ function dbFromUsage(j: UsageResp | undefined): DbUsage | null {
   }
 }
 
-type Money = Record<string, number>
 interface PartnerRow {
   code: string
   name: string
@@ -38,10 +39,16 @@ interface MonthRow {
   fee: Money
   vat: Money
   net: Money
+  refunded?: Money
+  providers?: ProviderSums
+  charges?: ChargeRow[]
   partners: PartnerRow[]
   ownerFinal: Money
 }
 interface RevenueReport {
+  /** the company new purchases go through */
+  provider?: ProviderId
+  rates?: ProviderRates
   receiptsEnabled?: boolean
   vatPercent?: number
   months: MonthRow[]
@@ -84,13 +91,6 @@ function estimateDbMonthlyUsd(u: DbUsage | null): number {
   return billReads * FS_READ_USD_PER + billWrites * FS_WRITE_USD_PER
 }
 
-const SYM: Record<string, string> = { ILS: '₪', USD: '$', EUR: '€' }
-function fmt(m?: Money): string {
-  const parts = Object.entries(m || {})
-    .filter(([, v]) => Math.abs(v) > 0.001)
-    .map(([c, v]) => `${v.toFixed(2)} ${SYM[c] || c}`)
-  return parts.length ? parts.join(' · ') : '—'
-}
 function fmtMonth(m: string): string {
   if (m === 'unknown') return 'ללא תאריך'
   return `${m.slice(5, 7)}/${m.slice(0, 4)}`
@@ -196,8 +196,8 @@ export default function RevenueTab({
         <div>
           <h2 className="text-3xl font-bold font-display text-fg">הכנסות</h2>
           <p className="mt-1 text-sm text-fg-muted">
-            השורה התחתונה של החודש הנוכחי. למטה — כל חודש בנפרד, לחיצה פותחת
-            פירוט מלא.
+            השורה התחתונה של החודש הנוכחי. למטה כל חודש בנפרד, ולחיצה עליו פותחת
+            פירוט מלא וכל עסקה: דרך איזו חברה שולמה, מה הייתה העמלה ואם הוחזרה.
           </p>
         </div>
         <button
@@ -296,7 +296,7 @@ export default function RevenueTab({
                         </span>
                         <span className="text-xs text-fg-muted">
                           נשאר לך:{' '}
-                          <span className="text-fg">{fmt(m.ownerFinal)}</span>
+                          <bdi dir="ltr" className="text-fg">{fmt(m.ownerFinal)}</bdi>
                         </span>
                       </div>
                       <div className="grid grid-cols-3 gap-2 text-center">
@@ -312,8 +312,7 @@ export default function RevenueTab({
                             known for the CURRENT month (they're live readings,
                             not history), so they're shown there only — better
                             an omitted line than a fabricated one. */}
-                        <PnLRow label="הכנסות ברוטו" value={fmt(m.gross)} />
-                        <PnLRow label="עמלות סליקה" value={fmt(m.fee)} deduct />
+                        <IncomeRows m={m} />
                         {data.receiptsEnabled === false && (
                           <PnLRow
                             label={'מע"מ (עסקת אקראי)'}
@@ -353,6 +352,12 @@ export default function RevenueTab({
                           </>
                         )}
                         <PnLRow label="נשאר לך" value={fmt(m.ownerFinal)} hero />
+                        {m.charges && (
+                          <div className="mt-4">
+                            <div className="mb-1.5 text-xs font-medium text-fg">העסקאות של החודש</div>
+                            <ChargesTable rows={m.charges} partner={m.partners.length ? 'named' : undefined} />
+                          </div>
+                        )}
                         {m.month !== nowKey && (
                           <p className="mt-2 text-[10px] leading-relaxed text-fg-faint">
                             עלויות התשתית (Cloudflare, מסד נתונים) נמדדות בזמן
@@ -366,6 +371,8 @@ export default function RevenueTab({
               })}
             </div>
           )}
+
+          <RatesCard rates={data.rates} active={data.provider} />
         </>
       )}
     </div>
@@ -385,7 +392,7 @@ function PnLCard({
   receiptsEnabled,
   periodLabel,
 }: {
-  totals: RevenueReport['totals']
+  totals: MonthRow
   cloudflare?: RevenueReport['cloudflare']
   db: DbUsage | null
   /** When false (עסקת אקראי mode) the owner remits VAT himself, so it's
@@ -428,8 +435,7 @@ function PnLCard({
         </span>
       </div>
       <div className="px-5 py-1.5">
-        <PnLRow label="הכנסות ברוטו" value={fmt(totals.gross)} />
-        <PnLRow label="עמלות סליקה" value={fmt(totals.fee)} deduct />
+        <IncomeRows m={totals} />
         {!receiptsEnabled && (
           <PnLRow label={'מע"מ (עסקת אקראי)'} value={fmt(totals.vat)} deduct />
         )}
@@ -468,6 +474,25 @@ function PnLCard({
         </p>
       </div>
     </div>
+  )
+}
+
+/** From what customers paid down to the companies' fees. */
+function IncomeRows({ m }: { m: MonthRow }) {
+  const refunded = m.refunded || {}
+  const any = Object.values(refunded).some((v) => v > 0)
+  return (
+    <>
+      {any && (
+        <>
+          <PnLRow label="נגבה מהלקוחות" value={fmt(sumMoney([m.gross, refunded]))} />
+          <PnLRow label="הוחזר ללקוחות" value={fmt(refunded)} deduct />
+        </>
+      )}
+      <PnLRow label={any ? 'הכנסות ברוטו, אחרי החזרים' : 'הכנסות ברוטו'} value={fmt(m.gross)} />
+      <PnLRow label="עמלות סליקה" value={fmt(m.fee)} deduct />
+      <FeesByProvider sums={m.providers} />
+    </>
   )
 }
 
@@ -533,7 +558,7 @@ function PnLRow({
 function Mini({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-background px-2 py-2">
-      <div className="text-sm font-medium text-fg">{value}</div>
+      <div className="text-sm font-medium text-fg"><bdi dir="ltr">{value}</bdi></div>
       <div className="text-[10px] text-fg-muted">{label}</div>
     </div>
   )
