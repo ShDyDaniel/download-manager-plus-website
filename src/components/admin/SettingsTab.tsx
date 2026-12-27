@@ -1957,6 +1957,7 @@ function SumitTestCard({ onErr }: { onErr: (e: unknown) => void }) {
     emailed?: boolean
     error?: string | null
     raw?: unknown
+    credit?: { ok: boolean; url?: string | null; error?: string | null; raw?: unknown } | null
   } | null>(null)
 
   async function run() {
@@ -2010,20 +2011,30 @@ function SumitTestCard({ onErr }: { onErr: (e: unknown) => void }) {
               {result.url}
             </a>
           )}
+          {result.credit && (
+            <div className={result.credit.ok ? 'text-success' : 'text-destructive'}>
+              {result.credit.ok ? 'זיכוי חלקי לבדיקה הופק ' : `הזיכוי לבדיקה נכשל: ${result.credit.error || 'שגיאה'}`}
+              {result.credit.url && (
+                <a href={result.credit.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                  פתיחה
+                </a>
+              )}
+            </div>
+          )}
           <details>
             <summary className="cursor-pointer text-fg-faint">תשובת SUMIT הגולמית</summary>
             <pre
               dir="ltr"
               className="mt-1 max-h-60 overflow-auto rounded bg-black/30 p-2 text-[10px] leading-relaxed text-fg-muted"
             >
-              {JSON.stringify(result.raw, null, 2)}
+              {JSON.stringify({ receipt: result.raw, credit: result.credit?.raw }, null, 2)}
             </pre>
           </details>
         </div>
       )}
       <p className="text-[11px] text-fg-faint">
-        מפיק מסמך טיוטה ב-SUMIT ושולח אותו מהמייל שלנו. כשהעסק מוגדר,
-        הגדר env <code>SUMIT_LIVE=true</code> כדי להפיק מסמכים אמיתיים.
+        מפיק ב-SUMIT טיוטה של קבלה, שנשלחת מהמייל שלנו, וטיוטה של זיכוי חלקי עליה.
+        הבדיקה תמיד טיוטה. מסמכים אמיתיים על תשלומים מופקים רק כשמוגדר בשרת <code>SUMIT_LIVE=true</code>.
       </p>
     </Card>
   )

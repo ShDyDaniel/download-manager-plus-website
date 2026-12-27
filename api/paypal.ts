@@ -3508,6 +3508,16 @@ async function advancePayme(id: string): Promise<PaymeDoc | null> {
         throw new Error(`PayMe sale ${d.saleId}: ${sale.sale_price} ${sale.sale_currency}, expected ${d.firstCharge} ${d.currency}`)
       }
       const fee = paymeFee(sale)
+      // Made and sent by the next sync, so the buyer doesn't wait for it.
+      await queueReceipt({
+        saleId: sale.sale_payme_id,
+        subscriptionId: id,
+        email: d.email,
+        name: d.name,
+        amount: d.firstCharge,
+        currency: d.currency,
+        description: receiptText(d.plan === 'yearly'),
+      })
       await save({ state: 'paid', paidAt: paymeTime(sale.sale_paid_date) || new Date().toISOString(), fee, error: null, redirectUrl: null, ended: false })
       await getDb()
         .collection('pendingSubscriptions')
@@ -3582,7 +3592,7 @@ function paymeDeclined(details: string | null | undefined): string {
 /** Ask PayMe what happened and pass on whatever is new, as the PayPal event
  *  that means the same. false = something has to be tried again. The caller
  *  holds the document's lock. */
-async function syncPayme(id: string): Promise<boolean> {
+async function syncPayme(id: string, buyerWaits = false): Promise<boolean> {
   const d = await advancePayme(id)
   if (!d) return true
   const ref = paymeRef(id)
@@ -3592,6 +3602,7 @@ async function syncPayme(id: string): Promise<boolean> {
     if (!d.paidAt && Date.now() - Date.parse(d.createdAt) > 3 * DAY_MS) await ref.set({ ended: true, buyerKey: null }, { merge: true })
     return d.state === 'declined'
   }
+  if (d.saleId && !buyerWaits) await runReceipt(d.saleId)
   const [sub, first, renewals] = await Promise.all([
     d.paymeSubId ? paymeSubsAt({ sub_payme_id: d.paymeSubId }).then((x) => x[0]) : undefined,
     d.saleId ? paymeSales({ sale_payme_id: d.saleId }) : [],
@@ -3679,7 +3690,7 @@ async function syncPayme(id: string): Promise<boolean> {
   return allGood
 }
 /** null = someone is working on it at this moment. */
-const syncPaymeLocked = (id: string) => withDocLock(paymeRef(id), 'lockAt', () => syncPayme(id))
+const syncPaymeLocked = (id: string, buyerWaits = false) => withDocLock(paymeRef(id), 'lockAt', () => syncPayme(id, buyerWaits))
 
 /** Which company takes NEW purchases — the owner's switch in the admin panel.
  *  People who already pay stay where they are. */
@@ -3952,7 +3963,7 @@ async function handlePaymeStatus(req: VercelRequest, res: VercelResponse) {
   const d = (await ref.get()).data() as PaymeDoc | undefined
   if (!d) return res.status(404).json({ ok: false, error: 'לא נמצא תשלום כזה. לא חויבתם.' })
   if (!d.activatedAt && !d.ended && d.state !== 'declined') {
-    await syncPaymeLocked(id).catch((err) => console.error('[payme] status check failed:', err instanceof Error ? err.message : err))
+    await syncPaymeLocked(id, true).catch((err) => console.error('[payme] status check failed:', err instanceof Error ? err.message : err))
     return paymeReply(res, (await ref.get()).data() as PaymeDoc)
   }
   return paymeReply(res, d)
@@ -3988,7 +3999,8 @@ async function handlePaymeReconcile(req: VercelRequest, res: VercelResponse) {
   if (!secret || got.length !== want.length || !crypto.timingSafeEqual(got, want)) {
     return res.status(403).json({ ok: false, error: 'forbidden' })
   }
-  if (!paymeConfig()) return res.status(200).json({ ok: true, checked: 0 })
+  const receipts = issueWaitingReceipts()
+  if (!paymeConfig()) return res.status(200).json({ ok: true, checked: 0, receipts: await receipts })
   const open = (await getDb().collection('paymeSubs').where('ended', '==', false).get()).docs
     .map((x) => x.data() as PaymeDoc)
     .sort((a, b) => String(a.nextAt || '').localeCompare(String(b.nextAt || '')))
@@ -4020,7 +4032,7 @@ async function handlePaymeReconcile(req: VercelRequest, res: VercelResponse) {
       `⚠️ הבדיקה היומית מול פיימי לא הושלמה: ${failed.length} מנויים עם שגיאה, ${queue.length} שלא הספקנו. ננסה שוב מחר.\n${failed.slice(0, 5).join('\n')}`,
     )
   }
-  return res.status(200).json({ ok: true, checked, failed: failed.length, left: queue.length })
+  return res.status(200).json({ ok: true, checked, failed: failed.length, left: queue.length, receipts: await receipts })
 }
 
 /** What the admin panel shows next to the switch. */
@@ -4250,6 +4262,13 @@ async function handleSaleCompleted(event: PayPalWebhookEvent): Promise<WebhookRe
     return { ok: true, summary: 'sale without billing_agreement_id — ignored' }
   }
   const subscriptionId = resource.billing_agreement_id
+  const receiptOf = {
+    saleId: resource.id,
+    subscriptionId,
+    amount: parseFloat(resource.amount.total),
+    currency: resource.amount.currency,
+    description: receiptText(),
+  }
   const db = getDb()
   let keys = await db
     .collection('productKeys')
@@ -4309,26 +4328,14 @@ async function handleSaleCompleted(event: PayPalWebhookEvent): Promise<WebhookRe
     // never get one. The webhook is deduped per event.id, so this fires
     // exactly once for this charge. We don't touch the key/period here
     // (ACTIVATED creates it).
-    if (sumitConfigured() && (await receiptsEnabled())) {
-      try {
-        const sub = await paypalCall<{
-          subscriber?: { email_address?: string }
-        }>('GET', `/v1/billing/subscriptions/${subscriptionId}`)
-        const recipient = (sub.subscriber?.email_address || '').trim()
-        if (recipient) {
-          const amount = parseFloat(resource.amount.total)
-          await issueAndDeliverReceipt({
-            recipient,
-            amount,
-            currency: resource.amount.currency,
-            description: 'פריימליין · מנוי',
-            subscriptionId,
-          })
-        }
-      } catch (err) {
-        console.warn('[sumit] deferred receipt step threw (ignored):', err)
-      }
-    }
+    const { subscriber } = await paypalCall<{
+      subscriber?: { email_address?: string; name?: { given_name?: string; surname?: string } }
+    }>('GET', `/v1/billing/subscriptions/${subscriptionId}`).catch(() => ({ subscriber: undefined }))
+    await deliverReceipt({
+      ...receiptOf,
+      email: subscriber?.email_address || '',
+      name: [subscriber?.name?.given_name, subscriber?.name?.surname].filter(Boolean).join(' '),
+    })
     return {
       ok: true,
       summary: `sale for ${subscriptionId} — key deferred; receipt handled`,
@@ -4338,6 +4345,10 @@ async function handleSaleCompleted(event: PayPalWebhookEvent): Promise<WebhookRe
   let key = keyDoc.data() as KeyDoc
   const paidAmount = parseFloat(resource.amount.total)
   const saleFee = parseFloat(resource.transaction_fee?.value || '0') || 0
+  const buyer = {
+    email: key.buyerEmail || key.redeemedByEmail || '',
+    name: (key as { buyerName?: string }).buyerName || '',
+  }
 
   // The charge the activation already counted (new key, renewal, prorated
   // upgrade) — PayPal may send its PAYMENT.SALE.COMPLETED after the
@@ -4366,22 +4377,7 @@ async function handleSaleCompleted(event: PayPalWebhookEvent): Promise<WebhookRe
       const ref = db.collection('casualLedger').doc(id)
       if ((await ref.get()).exists) await ref.set({ fee: saleFee, saleId: resource.id }, { merge: true })
     }
-    if (sumitConfigured() && (await receiptsEnabled())) {
-      try {
-        const recipient = key.buyerEmail || key.redeemedByEmail || ''
-        if (recipient) {
-          await issueAndDeliverReceipt({
-            recipient,
-            amount: paidAmount,
-            currency: resource.amount.currency,
-            description: 'פריימליין · מנוי',
-            subscriptionId,
-          })
-        }
-      } catch (err) {
-        console.warn('[sumit] activation receipt step threw (ignored):', err)
-      }
-    }
+    await deliverReceipt({ ...receiptOf, email: buyer.email, name: buyer.name })
     return {
       ok: true,
       summary: `activation charge ${paidAmount} on ${keyDoc.id} already counted — not extended again`,
@@ -4485,36 +4481,20 @@ async function handleSaleCompleted(event: PayPalWebhookEvent): Promise<WebhookRe
     kind: 'renewal',
     referredBy: (key as { referredBy?: string }).referredBy || null,
   })
+  // (Also when it was counted before: a receipt is made once per charge.)
+  const receiptUrl = await deliverReceipt({
+    ...receiptOf,
+    email: key.buyerEmail || key.redeemedByEmail || '',
+    name: (key as { buyerName?: string }).buyerName || '',
+    description: receiptText((key.planDays || 30) >= 360),
+  })
+  if (receiptUrl) {
+    await keyDoc.ref.update({ lastReceiptUrl: receiptUrl, lastReceiptAt: new Date().toISOString() }).catch(() => undefined)
+  }
   if (applied.was === 'counted') {
     return { ok: true, summary: `charge ${resource.id} on ${keyDoc.id} already counted — delivered again, ignored` }
   }
   const { days, newExpiresAt } = applied
-
-  // Issue + email + log a SUMIT tax receipt for this charge. Fully
-  // best-effort: any failure is logged and ignored so it can never
-  // affect the subscription/payment flow.
-  if (sumitConfigured() && (await receiptsEnabled())) {
-    try {
-      const recipient = key.buyerEmail || key.redeemedByEmail || ''
-      if (recipient) {
-        const planLabel = days >= 360 ? 'מנוי שנתי' : 'מנוי חודשי'
-        const url = await issueAndDeliverReceipt({
-          recipient,
-          amount: paidAmount,
-          currency: resource.amount.currency,
-          description: `פריימליין · ${planLabel}`,
-          subscriptionId,
-        })
-        if (url) {
-          await keyDoc.ref
-            .update({ lastReceiptUrl: url, lastReceiptAt: new Date().toISOString() })
-            .catch(() => undefined)
-        }
-      }
-    } catch (err) {
-      console.warn('[sumit] receipt step threw (ignored):', err)
-    }
-  }
 
   // Tell the customer their subscription just auto-renewed — the charge
   // went through and access was extended. This branch only runs for a
@@ -4724,6 +4704,7 @@ async function handleMoneyReturned(event: PayPalWebhookEvent): Promise<WebhookRe
     saleId,
     dispute: event.event_type.endsWith('REVERSED'),
   })
+  await runReceipt(r.id)
   if (isNew) {
     await sendTelegramAlert(
       `↩️ ${what}: ${amount} ${currency} · ${key.buyerEmail || key.redeemedByEmail || subscriptionId}\nההכנסות עודכנו. הגישה והמנוי לא השתנו; אם צריך לעצור אותם, זה מפאנל הניהול.`,
@@ -7304,6 +7285,7 @@ async function recordCasualRefund(args: {
       .get()
     const known = (d: { refunds?: Array<{ id?: string }> } | undefined) =>
       !!d?.refunds?.some((r) => r.id === args.refundId)
+    if (args.saleId) await queueCredit(args.saleId, args.refundId, args.amount)
     if (snap.docs.some((d) => known(d.data()))) return false
     let target = (
       (args.saleId && snap.docs.find((d) => d.data().saleId === args.saleId)) ||
@@ -7334,6 +7316,8 @@ async function recordCasualRefund(args: {
       )
     }
     const ref = target
+    const chargeSale = args.saleId ? null : (await ref.get()).data()?.saleId
+    if (chargeSale) await queueCredit(String(chargeSale), args.refundId, args.amount)
     return await db.runTransaction(async (tx) => {
       const charge = (await tx.get(ref)).data()
       if (known(charge)) return false
@@ -8606,117 +8590,131 @@ async function loadAllChargesMerged(): Promise<MergedCharge[]> {
   return [...byId.values()]
 }
 
-async function issueSumitReceipt(args: {
-  customerName: string
-  customerEmail: string
+type SumitAnswer = {
+  ok: boolean
+  documentId?: number
+  documentNumber?: number | string | null
+  url?: string
+  raw?: unknown
+  error?: string
+  /** no clear answer: the document may exist all the same */
+  unclear?: boolean
+}
+async function sumitCall(path: string, body: object): Promise<SumitAnswer & { data: Record<string, unknown> }> {
+  try {
+    const r = await fetch(`${SUMIT_API_BASE}/accounting/documents/${path}/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        Credentials: { CompanyID: Number(process.env.SUMIT_COMPANY_ID), APIKey: process.env.SUMIT_API_KEY },
+        ...body,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    })
+    const json = (await r.json().catch(() => null)) as {
+      Status?: number | string
+      UserErrorMessage?: string
+      TechnicalErrorDetails?: string
+      Data?: Record<string, unknown>
+    } | null
+    const data = json?.Data || {}
+    if (r.ok && json && (json.Status === 0 || String(json.Status).startsWith('Success'))) {
+      return {
+        ok: true,
+        data,
+        raw: json,
+        documentId: Number(data.DocumentID) || undefined,
+        documentNumber: (data.DocumentNumber as number | undefined) ?? null,
+        url: typeof data.DocumentDownloadURL === 'string' ? data.DocumentDownloadURL : undefined,
+      }
+    }
+    return {
+      ok: false,
+      data,
+      raw: json,
+      error: json?.UserErrorMessage || json?.TechnicalErrorDetails || `HTTP ${r.status}`,
+      // 1 = refused by a business rule, so nothing was made.
+      unclear: !(json?.Status === 1 || String(json?.Status).startsWith('BusinessError')),
+    }
+  } catch (err) {
+    return { ok: false, data: {}, error: err instanceof Error ? err.message : 'no answer', unclear: true }
+  }
+}
+
+/** A receipt, or — with `credits` — the credit document for money that went
+ *  back on one. SUMIT makes a new document on every call. */
+async function sumitDocument(args: {
+  /** ours, printed on the document; how it's found again (findSumitDocument) */
+  reference: string
+  name: string
+  email: string
   description: string
   amount: number
   currency: string
-  /** the company that charged the card, as printed under the payment */
-  paidVia: 'PayPal' | 'PayMe'
-}): Promise<{
-  ok: boolean
-  url?: string
-  documentNumber?: number | string
+  provider: Provider
   draft: boolean
-  raw?: unknown
-  error?: string
-}> {
-  const companyId = Number(process.env.SUMIT_COMPANY_ID)
-  const apiKey = process.env.SUMIT_API_KEY || ''
-  const draft = process.env.SUMIT_LIVE !== 'true'
-  if (!companyId || !apiKey) {
-    return { ok: false, draft, error: 'SUMIT not configured' }
+  credits?: { documentId: number; amount: number }
+}): Promise<SumitAnswer> {
+  if (args.currency !== 'ILS') return { ok: false, error: `מטבע שלא מוגדר לקבלות: ${args.currency}` }
+  // All of it went back: SUMIT's own cancellation (only for final documents).
+  if (args.credits && !args.draft && Math.abs(args.credits.amount - args.amount) < 0.01) {
+    return sumitCall('cancel', { DocumentID: args.credits.documentId, Description: `${args.description} · ${args.reference}` })
   }
-  // SUMIT create-document. Schema verified against the OfficeGuy/SUMIT
-  // model (AccountingDocumentsCreateRequest): Items + Payments + VAT
-  // are TOP-LEVEL siblings of Details; the draft flag is Details.IsDraft;
-  // a payment carries an Amount + one Details_* object. Omitting
-  // SendByEmail means SUMIT does NOT email — we deliver from our mailbox.
-  const payload = {
-    Credentials: { CompanyID: companyId, APIKey: apiKey },
+  // עוסק פטור / זעיר may only issue a קבלה. SUMIT_DOC_TYPE switches to
+  // חשבונית מס קבלה for an עוסק מורשה.
+  const type = /invoice/i.test(process.env.SUMIT_DOC_TYPE || '') ? 'InvoiceAndReceipt' : 'Receipt'
+  // No SendByEmail: the document goes out from our own mailbox.
+  return sumitCall('create', {
     Details: {
-      IsDraft: draft,
-      // Document type. An עוסק פטור may only issue a קבלה (Receipt),
-      // not a חשבונית מס. Default to Receipt; an עוסק מורשה can switch
-      // to "InvoiceReceipt" (חשבונית מס/קבלה) via env SUMIT_DOC_TYPE.
-      Type: process.env.SUMIT_DOC_TYPE || 'Receipt',
-      Customer: {
-        Name: args.customerName || args.customerEmail,
-        EmailAddress: args.customerEmail,
-      },
+      IsDraft: args.draft,
+      Type: args.credits ? `Credit${type}` : type,
+      Customer: { Name: args.name || args.email, EmailAddress: args.email },
       Description: args.description,
+      ExternalReference: args.reference,
     },
     Items: [
       {
         Quantity: 1,
         UnitPrice: args.amount,
         Description: args.description,
-        // SUMIT requires each line to carry an Item with a Name.
         Item: { Name: args.description, Price: args.amount },
       },
     ],
     Payments: [
       {
         Amount: args.amount,
-        Details_Other: { Description: args.paidVia },
+        Details_Other: args.provider === 'payme' ? { Type: 'PayMe', Description: 'כרטיס אשראי, PayMe' } : { Type: 'PayPal', Description: 'PayPal' },
       },
     ],
     VATIncluded: true,
-  }
-  try {
-    const r = await fetch(`${SUMIT_API_BASE}/accounting/documents/create/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+    ...(args.credits ? { OriginalDocumentID: args.credits.documentId } : {}),
+  })
+}
+
+/** The document an earlier try may have made without us getting the answer. */
+async function findSumitDocument(reference: string, since: string): Promise<SumitAnswer | null> {
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+  for (let start = 0; start < 2000; start += 200) {
+    const r = await sumitCall('list', {
+      DateFrom: day(Date.parse(since) - DAY_MS),
+      DateTo: day(Date.now() + DAY_MS),
+      IncludeDrafts: true,
+      Paging: { StartIndex: start, PageSize: 200 },
     })
-    const json = (await r.json().catch(() => null)) as {
-      Status?: number
-      UserErrorMessage?: string
-      TechnicalErrorDetails?: string
-      Data?: Record<string, unknown>
-    } | null
-    if (!r.ok || !json || json.Status !== 0) {
+    if (!r.ok) throw new Error(r.error || 'SUMIT list failed')
+    const docs = (r.data.Documents || []) as Array<Record<string, unknown>>
+    const hit = docs.find((x) => x.ExternalReference === reference || String(x.Description || '').endsWith(reference))
+    if (hit) {
       return {
-        ok: false,
-        draft,
-        raw: json,
-        error:
-          json?.UserErrorMessage ||
-          json?.TechnicalErrorDetails ||
-          `HTTP ${r.status}`,
+        ok: true,
+        documentId: Number(hit.DocumentID),
+        documentNumber: (hit.DocumentNumber as number | undefined) ?? null,
+        url: typeof hit.DocumentDownloadURL === 'string' ? hit.DocumentDownloadURL : undefined,
       }
     }
-    const data = (json.Data || {}) as Record<string, unknown>
-    // Collect every URL SUMIT returned and prefer a direct PDF over the
-    // customer-portal page: '.pdf' first, then an "original" download,
-    // then DocumentDownloadURL, then any URL.
-    const urls = Object.values(data).filter(
-      (v): v is string => typeof v === 'string' && /^https?:\/\//.test(v),
-    )
-    const pickUrl =
-      urls.find((u) => /\.pdf(\?|$)/i.test(u)) ||
-      urls.find((u) => /original=true/i.test(u)) ||
-      (typeof data.DocumentDownloadURL === 'string'
-        ? data.DocumentDownloadURL
-        : undefined) ||
-      urls[0]
-    const docNum =
-      (data.DocumentNumber as number | string | undefined) ?? undefined
-    return {
-      ok: true,
-      draft,
-      url: pickUrl,
-      documentNumber: docNum,
-      raw: json,
-    }
-  } catch (err) {
-    return {
-      ok: false,
-      draft,
-      error: err instanceof Error ? err.message : 'sumit request failed',
-    }
+    if (!r.data.HasNextPage) return null
   }
+  throw new Error('too many SUMIT documents to look through')
 }
 
 /** Email the SUMIT receipt to the customer from OUR mailbox. The
@@ -8729,6 +8727,8 @@ async function sendReceiptEmail(args: {
   currency: string
   description: string
   draft: boolean
+  /** the document says that money went back */
+  credit?: boolean
 }): Promise<void> {
   const user = process.env.GMAIL_USER
   const pass = process.env.GMAIL_APP_PASSWORD
@@ -8747,6 +8747,7 @@ async function sendReceiptEmail(args: {
   // SUMIT serves a finalized document's PDF from the download URL; a
   // DRAFT has no official PDF (the URL returns the portal HTML), so we
   // fall back to a link in that case.
+  const doc = args.credit ? 'מסמך הזיכוי' : 'מסמך הקבלה'
   let pdf: Buffer | null = null
   try {
     const r = await fetch(args.url)
@@ -8759,31 +8760,31 @@ async function sendReceiptEmail(args: {
   }
 
   const ctaHtml = pdf
-    ? `<p style="font-size:13px;line-height:1.7;margin:0 0 8px;color:#C9BFA8;">הקבלה הרשמית מצורפת למייל זה כקובץ PDF.</p>`
+    ? `<p style="font-size:13px;line-height:1.7;margin:0 0 8px;color:#C9BFA8;">${doc} מצורף למייל זה כקובץ PDF.</p>`
     : `<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:18px 0 24px;">
         <tr><td align="center">
-          <a href="${args.url}" target="_blank" style="display:inline-block;padding:14px 36px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:15px;">צפייה / הורדת הקבלה</a>
+          <a href="${args.url}" target="_blank" style="display:inline-block;padding:14px 36px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:15px;">צפייה והורדה</a>
         </td></tr>
       </table>`
 
   const html = renderEmail({
-    heading: 'הקבלה שלך 🧾',
+    heading: args.credit ? 'זיכוי על החזר כספי' : 'הקבלה שלך 🧾',
     contentHtml: `
       ${draftNote}
       <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-        תודה על התשלום ל<strong>פריימליין</strong>. הקבלה הרשמית עבור: ${args.description}: <strong dir="ltr">${args.amount} ${sym}</strong>.
+        ${args.credit ? 'החזרנו לך כסף על' : 'תודה על התשלום. הקבלה הרשמית עבור'} ${args.description}: <strong dir="ltr">${args.amount} ${sym}</strong>.
       </p>
       ${ctaHtml}
-      <p style="font-size:11px;margin:0;color:#5C5444;">הקבלה הופקה דרך מערכת SUMIT.</p>
+      <p style="font-size:11px;margin:0;color:#5C5444;">המסמך הופק דרך מערכת SUMIT.</p>
     `,
   })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: args.to,
-    subject: 'הקבלה שלך · פריימליין',
+    subject: args.credit ? 'זיכוי על החזר כספי · פריימליין' : 'הקבלה שלך · פריימליין',
     html,
     attachments: pdf
-      ? [{ filename: 'קבלה.pdf', content: pdf, contentType: 'application/pdf' }]
+      ? [{ filename: args.credit ? 'זיכוי.pdf' : 'קבלה.pdf', content: pdf, contentType: 'application/pdf' }]
       : undefined,
   })
 }
@@ -8915,60 +8916,173 @@ async function sendPartnerCommissionChangeEmail(args: {
   })
 }
 
-/** Issue a SUMIT receipt, email it to the customer, and log it to the
- *  `receipts` collection (for the admin receipts log). One call covers
- *  every paid path. Fully best-effort — returns the URL when it
- *  succeeded, undefined otherwise; never throws. */
-async function issueAndDeliverReceipt(args: {
-  recipient: string
+/* ── Receipts: one per charge, one credit document per refund ──
+ *  Whatever the payment company, a charge first leaves a note in `receipts`
+ *  (document id = the sale's / the refund's id, so an event that comes twice
+ *  can't make two), and runReceipt then has SUMIT make it and mails it. What
+ *  didn't work is tried again by the daily run. Nothing is noted while the
+ *  owner's switch is off, and nothing is sent. */
+type ReceiptDoc = {
+  kind: 'receipt' | 'credit'
+  state: 'waiting' | 'unsent' | 'issued'
+  at: string
+  email: string
+  name: string
   amount: number
   currency: string
   description: string
-  subscriptionId?: string | null
-}): Promise<string | undefined> {
-  try {
-    const receipt = await issueSumitReceipt({
-      customerName: args.recipient,
-      customerEmail: args.recipient,
-      description: args.description,
-      amount: args.amount,
-      currency: args.currency,
-      paidVia: isPaymeSub(args.subscriptionId) ? 'PayMe' : 'PayPal',
+  provider: Provider
+  subscriptionId: string | null
+  /** credit: the sale whose receipt it credits */
+  creditOf?: string
+  /** SUMIT was asked and never clearly answered */
+  askedAt?: string | null
+  documentId?: number | null
+  documentNumber?: number | string | null
+  url?: string
+  draft?: boolean
+  error?: string | null
+  alertedAt?: string
+}
+type ReceiptArgs = {
+  saleId: string
+  subscriptionId: string
+  email: string
+  name: string
+  amount: number
+  currency: string
+  description: string
+}
+const receiptRef = (id: string) => getDb().collection('receipts').doc(id)
+const receiptText = (yearly?: boolean) => `פריימליין · מנוי${yearly === undefined ? '' : yearly ? ' שנתי' : ' חודשי'}`
+const receiptsOn = async () => sumitConfigured() && (await receiptsEnabled())
+
+async function noteReceipt(id: string, d: ReceiptDoc): Promise<void> {
+  await receiptRef(id)
+    .create(d)
+    .catch(async (err: { code?: unknown }) => {
+      if (err?.code === 6) return // noted before
+      console.error('[receipts] could not note', id, err)
+      await sendTelegramAlert(`⚠️ מסמך לא נרשם להפקה: ${d.email} · ${d.amount} ${d.currency}\nצריך להפיק אותו ידנית בסאמיט.\nעסקה: ${id}`)
     })
-    if (!receipt.ok || !receipt.url) {
-      console.warn('[sumit] receipt issue failed:', receipt.error, receipt.raw)
+}
+
+async function queueReceipt(a: ReceiptArgs): Promise<void> {
+  if (!a.saleId || !a.email || !(a.amount > 0) || !(await receiptsOn())) return
+  await noteReceipt(a.saleId, {
+    kind: 'receipt',
+    state: 'waiting',
+    at: new Date().toISOString(),
+    email: a.email,
+    name: a.name,
+    amount: a.amount,
+    currency: (a.currency || 'ILS').toUpperCase(),
+    description: a.description,
+    provider: providerOf(a),
+    subscriptionId: a.subscriptionId,
+  })
+}
+
+/** Money went back on a sale that has a receipt. */
+async function queueCredit(saleId: string, refundId: string, amount: number): Promise<void> {
+  const r = (await receiptRef(saleId).get()).data() as ReceiptDoc | undefined
+  if (!r || refundId === saleId) return
+  await noteReceipt(refundId, {
+    kind: 'credit',
+    state: 'waiting',
+    creditOf: saleId,
+    at: new Date().toISOString(),
+    email: r.email,
+    name: r.name,
+    amount: round2(amount),
+    currency: r.currency,
+    description: `החזר על ${r.description}`,
+    provider: r.provider,
+    subscriptionId: r.subscriptionId,
+  })
+}
+
+const deliverReceipt = async (a: ReceiptArgs) => {
+  await queueReceipt(a)
+  return runReceipt(a.saleId)
+}
+
+/** Makes and mails what is noted under this id. Returns the document's
+ *  address; never throws into the payment flow. */
+async function runReceipt(id: string): Promise<string | undefined> {
+  const ref = receiptRef(id)
+  try {
+    const noted = (await ref.get()).data() as ReceiptDoc | undefined
+    if (!noted || !['waiting', 'unsent'].includes(noted.state) || !(await receiptsOn())) return noted?.url
+    if (noted.creditOf) await runReceipt(noted.creditOf)
+    return (await withDocLock(ref, 'lockAt', () => makeReceipt(id))) ?? undefined
+  } catch (err) {
+    console.error('[receipts]', id, err)
+    return undefined
+  }
+}
+
+async function makeReceipt(id: string): Promise<string | undefined> {
+  const ref = receiptRef(id)
+  const d = (await ref.get()).data() as ReceiptDoc
+  const failed = async (error: string, more: Partial<ReceiptDoc> = {}) => {
+    await ref.update({ error, ...more, ...(d.alertedAt ? {} : { alertedAt: new Date().toISOString() }) })
+    if (!d.alertedAt) {
+      await sendTelegramAlert(
+        `⚠️ ${d.kind === 'credit' ? 'מסמך זיכוי' : 'קבלה'} ${d.state === 'unsent' || more.state === 'unsent' ? 'הופקה אבל לא נשלחה ללקוח' : 'לא הופקה'}: ${d.email} · ${d.amount} ${d.currency}\n${error}\nננסה שוב לבד פעם ביום.`,
+      )
+    }
+  }
+  if (d.state === 'waiting') {
+    const original = d.creditOf ? ((await receiptRef(d.creditOf).get()).data() as ReceiptDoc | undefined) : undefined
+    if (d.creditOf && !original?.documentId) {
+      await failed('הקבלה המקורית עוד לא הופקה')
       return undefined
     }
-    await sendReceiptEmail({
-      to: args.recipient,
-      url: receipt.url,
-      amount: args.amount,
-      currency: args.currency,
-      description: args.description,
-      draft: receipt.draft,
-    }).catch((e) => console.warn('[sumit] receipt email failed:', e))
-    // Log to the receipts collection for the admin panel. Best-effort.
-    try {
-      await getDb()
-        .collection('receipts')
-        .add({
-          at: new Date().toISOString(),
-          email: args.recipient,
-          amount: args.amount,
-          currency: args.currency,
-          description: args.description,
-          documentNumber: receipt.documentNumber ?? null,
-          url: receipt.url,
-          draft: receipt.draft,
-          subscriptionId: args.subscriptionId || null,
-        })
-    } catch (e) {
-      console.warn('[sumit] receipt log write failed:', e)
+    const draft = original ? original.draft === true : process.env.SUMIT_LIVE !== 'true'
+    let r = d.askedAt ? await findSumitDocument(id, d.at) : null
+    if (!r) {
+      await ref.update({ askedAt: new Date().toISOString() })
+      r = await sumitDocument({
+        ...d,
+        reference: id,
+        draft,
+        ...(original?.documentId ? { credits: { documentId: original.documentId, amount: original.amount } } : {}),
+      })
     }
-    return receipt.url
+    if (!r.ok || !r.documentId) {
+      console.error('[receipts] SUMIT:', id, r.error, r.raw)
+      await failed(r.error || 'סאמיט לא החזירה מספר מסמך', r.ok || r.unclear ? {} : { askedAt: null })
+      return undefined
+    }
+    Object.assign(d, { state: 'unsent', documentId: r.documentId, documentNumber: r.documentNumber ?? null, url: r.url || '', draft, error: null })
+    await ref.update({ state: d.state, documentId: d.documentId, documentNumber: d.documentNumber, url: d.url, draft, error: null, askedAt: null })
+  }
+  try {
+    await sendReceiptEmail({ ...d, to: d.email, url: d.url || '', draft: d.draft === true, credit: d.kind === 'credit' })
   } catch (err) {
-    console.warn('[sumit] issueAndDeliverReceipt threw (ignored):', err)
-    return undefined
+    await failed(err instanceof Error ? err.message : 'המייל לא נשלח')
+    return d.url
+  }
+  await ref.update({ state: 'issued', error: null })
+  return d.url
+}
+
+/** Daily: what is still waiting to be made or mailed. */
+async function issueWaitingReceipts(): Promise<number> {
+  try {
+    if (!(await receiptsOn())) return 0
+    const open = (await getDb().collection('receipts').where('state', 'in', ['waiting', 'unsent']).limit(200).get()).docs.map((x) => x.id)
+    const stopAt = Date.now() + 25_000
+    let n = 0
+    for (let id = open.shift(); id && Date.now() < stopAt; id = open.shift()) {
+      await runReceipt(id)
+      n++
+    }
+    return n
+  } catch (err) {
+    console.error('[receipts] daily run failed:', err)
+    return 0
   }
 }
 
@@ -10616,14 +10730,27 @@ async function handleAdminTestSumit(req: VercelRequest, res: VercelResponse) {
   }
 
   const recipient = targetEmail || email
-  const receipt = await issueSumitReceipt({
-    customerName: 'בדיקה · לקוח לדוגמה',
-    customerEmail: recipient,
-    description: 'פריימליין · מנוי חודשי (בדיקה)',
-    amount: 9,
+  // Always drafts, also when real receipts are on.
+  const sample = {
+    name: 'בדיקה · לקוח לדוגמה',
+    email: recipient,
     currency: 'ILS',
-    paidVia: 'PayPal',
-  })
+    provider: await paymentProvider(),
+    draft: true,
+  }
+  const receipt = {
+    draft: true,
+    ...(await sumitDocument({ ...sample, reference: `test-${Date.now()}`, description: 'פריימליין · מנוי חודשי (בדיקה)', amount: 9 })),
+  }
+  const credit = receipt.documentId
+    ? await sumitDocument({
+        ...sample,
+        reference: `test-credit-${Date.now()}`,
+        description: 'החזר על פריימליין · מנוי חודשי (בדיקה)',
+        amount: 4,
+        credits: { documentId: receipt.documentId, amount: 9 },
+      })
+    : null
 
   // If a document URL came back, also email it so the admin sees the
   // full end-to-end flow (issue → our mailbox).
@@ -10674,6 +10801,7 @@ async function handleAdminTestSumit(req: VercelRequest, res: VercelResponse) {
     error: receipt.error || null,
     // RAW response from SUMIT — lets us confirm field names live.
     raw: receipt.raw ?? null,
+    credit: credit && { ok: credit.ok, url: credit.url || null, error: credit.error || null, raw: credit.raw ?? null },
   })
 }
 
@@ -17925,6 +18053,10 @@ async function handleAdminListReceipts(
         draft?: boolean
         subscriptionId?: string | null
         test?: boolean
+        kind?: string
+        provider?: string
+        state?: string
+        error?: string | null
       }
       return {
         at: data.at || '',
@@ -17937,6 +18069,10 @@ async function handleAdminListReceipts(
         draft: Boolean(data.draft),
         subscriptionId: data.subscriptionId || null,
         test: Boolean(data.test),
+        kind: data.kind === 'credit' ? 'credit' : 'receipt',
+        provider: data.test ? null : data.provider || providerOf(data),
+        state: data.state || 'issued',
+        error: data.error || null,
       }
     })
     return res.status(200).json({ ok: true, receipts })

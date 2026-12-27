@@ -8,6 +8,7 @@
 // pretend PayMe (paymeApi) keeps its subscriptions in the same `pp.subs`, by
 // our id, so every test about PayPal customers is also a test about PayMe's.
 import crypto from 'node:crypto'
+import nodemailer from 'nodemailer'
 
 export const PAYME = process.env.PAYMENTS === 'payme'
 const PROJECT = PAYME ? 'demo-frameline-payme' : 'demo-frameline'
@@ -82,6 +83,15 @@ export const pp = {
   },
 }
 export const telegrams: string[] = []
+/** Mail that went out (only after sumit.on(), which sets a mailbox). */
+export const mails: { to: string; subject: string; html: string; attachments?: unknown[] }[] = []
+export const mailDown = { times: 0 }
+;(nodemailer as any).createTransport = () => ({
+  async sendMail(m: any) {
+    if (mailDown.times-- > 0) throw new Error('mailbox is full')
+    mails.push(m)
+  },
+})
 
 const J = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -332,6 +342,38 @@ const subOut = (s: Sub) => ({
   sub_next_date: s.status === 'CANCELLED' ? null : ilStamp(s.start_time),
 })
 
+/* ── The pretend SUMIT ── (off, like the live site, unless a test turns it on) */
+type SumitDoc = { DocumentID: number; DocumentNumber: number; Type: string; Description: string; ExternalReference?: string; amount: number; of?: number; email?: string; via?: string; draft: boolean }
+export const sumit = {
+  docs: [] as SumitDoc[],
+  calls: [] as string[],
+  /** what the next document calls do: refuse it, or make it and lose the answer */
+  next: [] as ('refuse' | 'lose')[],
+  async on(live = true) {
+    Object.assign(process.env, { SUMIT_COMPANY_ID: '1', SUMIT_API_KEY: 'k', GMAIL_USER: 'us@test', GMAIL_APP_PASSWORD: 'x', ...(live ? { SUMIT_LIVE: 'true' } : {}) })
+    await db.doc('appConfig/global').set({ receiptsEnabled: true }, { merge: true })
+  },
+}
+function sumitApi(path: string, b: Record<string, any>): Response {
+  sumit.calls.push(path)
+  const make = (x: Omit<SumitDoc, 'DocumentID' | 'DocumentNumber'>) => {
+    const plan = sumit.next.shift()
+    if (plan === 'refuse') return J(200, { Status: 1, UserErrorMessage: 'פרטי העסק לא הוגדרו', Data: null })
+    const n = sumit.docs.length + 1
+    sumit.docs.push({ DocumentID: 9000 + n, DocumentNumber: n, ...x })
+    if (plan === 'lose') throw new TypeError('fetch failed')
+    return J(200, { Status: 0, Data: { DocumentID: 9000 + n, DocumentNumber: n, DocumentDownloadURL: `https://pay.sumit.co.il/doc/${n}` } })
+  }
+  if (path === 'list')
+    return J(200, { Status: 0, Data: { HasNextPage: false, Documents: sumit.docs.map((d) => ({ ...d, DocumentDownloadURL: `https://pay.sumit.co.il/doc/${d.DocumentNumber}` })) } })
+  if (path === 'cancel') {
+    const o = sumit.docs.find((d) => d.DocumentID === b.DocumentID)
+    if (!o || o.draft) return J(200, { Status: 1, UserErrorMessage: 'cannot cancel' })
+    return make({ Type: `Credit${o.Type}`, Description: b.Description, amount: o.amount, of: o.DocumentID, draft: false })
+  }
+  return make({ Type: b.Details.Type, Description: b.Details.Description, ExternalReference: b.Details.ExternalReference, amount: b.Payments[0].Amount, of: b.OriginalDocumentID, email: b.Details.Customer.EmailAddress, via: b.Payments[0].Details_Other.Type, draft: b.Details.IsDraft })
+}
+
 const realFetch = globalThis.fetch
 globalThis.fetch = (async (input: any, init?: RequestInit) => {
   const url = new URL(typeof input === 'string' ? input : input.url ?? String(input))
@@ -342,6 +384,8 @@ globalThis.fetch = (async (input: any, init?: RequestInit) => {
     return paypal(init?.method || 'GET', url.pathname + url.search, body, (init?.headers || {}) as Record<string, string>)
   }
   if (url.hostname === 'sandbox.payme.io') return paymeApi(url.pathname.replace('/api/', ''), JSON.parse(String(init?.body)))
+  if (url.hostname === 'api.sumit.co.il') return sumitApi(url.pathname.split('/').at(-2)!, JSON.parse(String(init?.body)))
+  if (url.hostname === 'pay.sumit.co.il') return new Response('%PDF-1.4 receipt', { headers: { 'Content-Type': 'application/pdf' } })
   if (url.hostname === 'api.telegram.org') {
     telegrams.push(JSON.parse(String(init?.body)).text)
     return J(200, { ok: true })
@@ -573,6 +617,10 @@ export async function resetWorld() {
   pm.calls.length = 0
   pm.loseAnswer.length = 0
   refundRows.clear()
+  Object.assign(sumit, { docs: [], calls: [], next: [] })
+  for (const k of ['SUMIT_COMPANY_ID', 'SUMIT_API_KEY', 'SUMIT_LIVE', 'GMAIL_USER', 'GMAIL_APP_PASSWORD']) delete process.env[k]
+  mails.length = 0
+  mailDown.times = 0
   const t = (m: number, y: number) => ({ priceMonthly: m, priceMonthlySale: 0, priceYearly: y, priceYearlySale: 0 })
   await db.doc('appConfig/tiers').set({
     tiers: { free: t(0, 0), basic: t(29.9, 299), pro: t(49.9, 499), ultra: t(89.9, 899) },

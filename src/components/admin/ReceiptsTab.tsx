@@ -33,6 +33,10 @@ interface ReceiptRow {
   draft: boolean
   subscriptionId: string | null
   test?: boolean
+  kind?: 'receipt' | 'credit'
+  provider?: ProviderId | null
+  state?: 'waiting' | 'unsent' | 'issued'
+  error?: string | null
 }
 
 interface CasualRow {
@@ -567,8 +571,8 @@ export default function ReceiptsTab({
             <p className="mt-1 text-xs leading-relaxed text-fg-muted">
               כשהמתג כבוי, המערכת לא מפיקה קבלות ולא שולחת ל-SUMIT שום
               מידע על לקוחות. כל הגבייה ממשיכה כרגיל, פשוט בלי קבלה
-              אוטומטית. כשהוא דלוק, כל קבלה מופקת ונשלחת ללקוח בדיוק כמו
-              עכשיו.
+              אוטומטית. כשהוא דלוק, על כל תשלום, בפייפאל ובפיימי, מופקת
+              קבלה ונשלחת ללקוח במייל, ועל כל החזר מופק מסמך זיכוי.
             </p>
             {!sumitConfigured && (
               <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-amber-500">
@@ -696,7 +700,7 @@ function ReceiptsList({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <p className="text-sm text-fg-muted">
-          כל קבלות SUMIT שהופקו אוטומטית בעקבות תשלום או חידוש מנוי, מהחדש לישן.
+          הקבלות על תשלומים וחידושים, ומסמכי הזיכוי על החזרים, מהחדש לישן. מה שלא הצליח מנסים שוב פעם ביום.
         </p>
         <button
           type="button"
@@ -729,7 +733,8 @@ function ReceiptsList({
                 <th className="px-4 py-3 font-medium">תאריך</th>
                 <th className="px-4 py-3 font-medium">לקוח</th>
                 <th className="px-4 py-3 font-medium">סכום</th>
-                <th className="px-4 py-3 font-medium">מס׳ קבלה</th>
+                <th className="px-4 py-3 font-medium">שולם דרך</th>
+                <th className="px-4 py-3 font-medium">מסמך</th>
                 <th className="px-4 py-3 font-medium">קישור</th>
               </tr>
             </thead>
@@ -756,7 +761,19 @@ function ReceiptsList({
                     {row.amount != null ? `${row.amount} ${row.currency}` : '—'}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
-                    {row.documentNumber ?? (row.draft ? 'טיוטה' : '—')}
+                    {row.provider ? <ProviderBadge provider={row.provider} /> : '—'}
+                  </td>
+                  <td className="px-4 py-3">
+                    {row.kind === 'credit' ? 'זיכוי' : 'קבלה'}{' '}
+                    {row.documentNumber ?? (row.draft ? 'טיוטה' : '')}
+                    {row.state === 'waiting' && (
+                      <span className="block text-[11px] text-amber-500">
+                        ממתינה להפקה{row.error ? `: ${row.error}` : ''}
+                      </span>
+                    )}
+                    {row.state === 'unsent' && (
+                      <span className="block text-[11px] text-amber-500">הופקה, עוד לא נשלחה ללקוח</span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     {row.url ? (
