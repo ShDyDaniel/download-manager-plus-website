@@ -240,15 +240,15 @@ function FeatureTable({
         <h2 className="h2">השוואה מלאה</h2>
       </div>
       <div className="table-wrap">
-        <table className="tbl">
+        <table className="tbl" role="table">
           <caption className="sr">השוואה מלאה בין התוכניות</caption>
-          <thead>
-            <tr>
-              <th scope="col">תכונה</th>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">תכונה</th>
               {order.map((t) => {
                 const price = tierPrice(cfg[t], cycle).effective
                 return (
-                  <th key={t} scope="col" className={t === 'pro' ? 'pro' : undefined}>
+                  <th key={t} scope="col" role="columnheader" className={t === 'pro' ? 'pro' : undefined}>
                     {TIER_LABEL[t]}
                     <small key={cycle} data-fade="">
                       {t === 'free' ? (
@@ -273,18 +273,18 @@ function FeatureTable({
               })}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {TABLE_GROUPS.map((g) => [
-              <tr className="grp" key={g.title}>
-                <td colSpan={order.length + 1}>
+              <tr className="grp" key={g.title} role="row">
+                <td colSpan={order.length + 1} role="cell">
                   <span className="gl">{g.title}</span>
                 </td>
               </tr>,
               ...g.rows.map((row) => (
-                <tr key={row.label}>
-                  <th scope="row">{row.label}</th>
+                <tr key={row.label} role="row">
+                  <th scope="row" role="rowheader">{row.label}</th>
                   {order.map((t) => (
-                    <td key={t} className={t === 'pro' ? 'pro' : undefined}>
+                    <td key={t} role="cell" className={t === 'pro' ? 'pro' : undefined}>
                       <CellView v={row.render(t, cfg[t])} />
                     </td>
                   ))}

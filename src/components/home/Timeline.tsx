@@ -10,6 +10,8 @@ import { Film, Mic } from '../site/icons'
  * of the others. Places are in units of a timeline 2000 wide (from the app's own screen).
  */
 const WIDE = 2000, NAMES = 249, ROW = 157, GAP = 2
+/** So much less is left for the names in a narrow window, and everything stands that much to the left. */
+const NARROW = 99
 interface File {
   name: string
   /** Where it was filmed, and how long it is. */
@@ -143,7 +145,11 @@ export function Timeline({ paint }: { /** gets the function that moves the playh
       if (!box.clientWidth || !box.clientHeight) return
       const tall = box.clientHeight, small = matchMedia('(max-width:1000px)').matches, next = small ? tall / (ROW * 4) : box.clientWidth / WIDE, dense = Math.min(3, devicePixelRatio)
       const same = next === unit && dense === d && drawn.length
-      ;(w = box.clientWidth), (h = tall), (d = dense), (unit = next)
+      ;(h = tall), (d = dense), (unit = next)
+      const left = small ? NARROW * unit : 0
+      w = box.clientWidth + left
+      el.style.left = `${-left}px`
+      el.style.width = `${w}px`
       ;(el.width = Math.round(w * d)), (el.height = Math.round(h * d))
       if (!same) drawn = ROWS.map((row, r) => row.files.map((f, i) => ({ wait: sprite(row, f, INK.wait, r * 20 + i), done: sprite(row, f, f.lost ? INK.lost : INK.sync, r * 20 + i) })))
       draw()

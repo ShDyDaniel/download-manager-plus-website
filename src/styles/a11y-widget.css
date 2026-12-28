@@ -7,6 +7,8 @@
  * site's modals (z 200). */
 .fl.a11yw .fab.a11y{position:fixed;bottom:1rem;left:1rem;right:auto;z-index:300;width:2.625rem;height:2.625rem;padding:0;border-radius:0.5625rem;border:0;background:#3c3c41;color:var(--tx);display:grid;place-items:center;cursor:pointer;box-shadow:0 0.25rem 1rem rgba(0,0,0,.4)}
 .fl.a11yw .fab.a11y:hover{background:#4a4a50}
+@media (max-width:1000px){.fl.a11yw .fab.a11y{left:0.75rem;bottom:1.0625rem;width:2.5rem;height:2.5rem}
+}
 .fl.a11yw .fab.a11y:focus-visible{outline:0.125rem solid var(--cu);outline-offset:0.1875rem}
 .fl.a11yw .fab.a11y .ic{width:1.375rem;height:1.375rem}
 .fl.a11yw .fab.a11y .dot{position:absolute;top:0.1875rem;right:0.1875rem;width:0.6875rem;height:0.6875rem;border-radius:50%;background:var(--ok);border:0.125rem solid var(--bg)}

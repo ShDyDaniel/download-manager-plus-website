@@ -21,5 +21,10 @@
 .fl .pg-contact .ct-done h2{margin:0.75rem 0 0.375rem;font-size:1.5rem}
 .fl .pg-contact .ct-done p{margin:0 0 1.375rem;color:var(--tx2);max-width:40ch}
 .fl .pg-contact .ct-done bdi{color:var(--tx);font-weight:500}
-@media (max-width:900px){.fl .pg-contact .ct-grid{grid-template-columns:minmax(0,1fr)}
+@media (max-width:900px){.fl .pg-contact .ct-grid{grid-template-columns:minmax(0,1fr);padding-top:2rem}
+.fl .pg-contact .ct-side .lead{margin-bottom:1.25rem}
+.fl .pg-contact .ct-side dl>div{padding:0.875rem 0}
+}
+@media (max-width:620px){.fl .pg-contact .ct-side .part{display:none}
+.fl .pg-contact .ct-form .fmsg .textarea{min-height:8.5rem}
 }

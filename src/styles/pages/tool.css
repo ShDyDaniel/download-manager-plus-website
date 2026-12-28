@@ -31,10 +31,27 @@
 .fl .pg-music .mixer>p{margin-top:2rem;font-size:clamp(1.0625rem,1.35vw,1.25rem)}
 .fl .pg-music .mixer .part{box-shadow:none;margin-inline-end:calc(var(--edge)*-1);border-radius:0 0.625rem 0.625rem 0}
 
+@media (max-width:1000px){
+/* the opening is a whole window, and what follows comes closer than on a wide one */
+.fl .tool-page .opening{height:calc(100svh - 4rem)}
+.fl .tool-page .aslant,.fl .tool-page .aslant.over{padding-top:4rem}
+.fl .tool-page .talk{padding-top:3.5rem}
+.fl .tool-page .talk>p{line-height:1.6}
+.fl .tool-page .scene.wide{margin-top:4rem;min-height:min(calc(100svh - 4rem),44rem)}
+.fl .tool-page .s-revisions{padding-top:0}
+.fl .pg-sync .round{padding-top:4rem}
+.fl .pg-music .mixer{padding-top:3.5rem}
+.fl .pg-music .mixer>h2{margin-bottom:1.75rem}
+}
 @media (max-width:900px){
-.fl .tool-page .aslant,.fl .tool-page .aslant.over{grid-template-columns:minmax(0,1fr);padding-inline:var(--edge)}
+.fl .tool-page .aslant,.fl .tool-page .aslant.over{grid-template-columns:minmax(0,1fr);gap:1.5rem;padding-inline:var(--edge)}
 .fl .tool-page .aslant .part,.fl .tool-page .aslant.over .part{order:0;border-radius:0.625rem}
-.fl .pg-sync .round{grid-template-columns:minmax(0,1fr)}
-.fl .pg-sync .round>div+div{margin-top:1rem}
-.fl .pg-music .mixer>div{grid-template-columns:minmax(0,1fr);gap:0.75rem;margin-bottom:2.25rem}
+.fl .tool-page .aslant p{margin-top:0.625rem}
+.fl .pg-sync .round{grid-template-columns:minmax(0,1fr);gap:3rem}
+.fl .pg-sync .round>div+div{margin-top:0}
+.fl .pg-sync .round h2{margin-top:1.25rem}
+.fl .pg-sync .round p{margin-top:0.5rem}
+.fl .pg-music .mixer>div{grid-template-columns:minmax(0,1fr);gap:0.625rem;margin-bottom:1.75rem}
+.fl .pg-music .mixer .part{margin-inline-end:0;border-radius:0.5rem}
+.fl .pg-music .mixer>p{margin-top:1rem}
 }

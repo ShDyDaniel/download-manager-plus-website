@@ -73,7 +73,9 @@ export function PassingFiles({ only, look, low = 0, free = 100 }: { only: Passin
     const EMPTY = document.createElement("canvas");
     const lay = () => {
       half = (h - low) / 2;
-      const room = half - free - (low ? 10 : 40), rows = room < 150 ? 1 : Math.round(room / 92);
+      // What is written is narrower and lower on a phone.
+      const near = w < 620 ? Math.min(free, 108) : free;
+      const room = half - near - (low ? 10 : 40), rows = room < 150 ? 1 : Math.round(room / 92);
       pitch = room / rows;
       tall = Math.min(88, pitch - LABEL - 12);
       lanes = [];
@@ -93,7 +95,7 @@ export function PassingFiles({ only, look, low = 0, free = 100 }: { only: Passin
           files.push({ way, weight: WEIGHTS[k % WEIGHTS.length], long, at, before: make(way?.before ?? reel, img, long, seed, size), after: way ? make(way.after, img, long, seed, size) : EMPTY, heavy });
           at += long + 14;
         }
-        const y = up ? half - free - pitch * (rows - row - 1) - tall - LABEL - 12 : half + free + pitch * row + 6;
+        const y = up ? half - near - pitch * (rows - row - 1) - tall - LABEL - 12 : half + near + pitch * row + 6;
         lanes.push({ y, does, files, long: at, speed: [25, 34, 29, 38, 27, 32][r % 6] });
       }
     };

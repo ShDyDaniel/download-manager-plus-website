@@ -25,7 +25,7 @@ export function CollabLandingPage() {
       />
       <Marked />
       <section className="aslant">
-        <Part src={list} alt="כל הפרויקטים: מה מחכה לכם ומה נמצא אצל הלקוח" part={[310, 104, 890, 600]} />
+        <Part src={list} alt="כל הפרויקטים: מה מחכה לכם ומה נמצא אצל הלקוח" part={[310, 104, 890, 600]} phone={[596, 104, 584, 356]} />
         <div>
           <h2>יודעים מי מחכה למי</h2>
           <p>
@@ -36,7 +36,7 @@ export function CollabLandingPage() {
       </section>
       <Handed />
       <section className="aslant over">
-        <Part src={handing} alt="מסירה חדשה: סרטון, שם, כמה זמן הקישור פעיל וסיסמה" part={[120, 210, 940, 420]} />
+        <Part src={handing} alt="מסירה חדשה: סרטון, שם, כמה זמן הקישור פעיל וסיסמה" part={[120, 210, 940, 420]} phone={[148, 232, 424, 350]} />
         <div>
           <h2>נסגר כשאתם מחליטים</h2>
           <p>

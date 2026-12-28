@@ -36,13 +36,13 @@ export function MusicLandingPage() {
               <h3 style={{ color: c.ink }}>{c.name}</h3>
               <p>{c.say}</p>
             </div>
-            <Part src={mixer} alt="" part={[34, c.y, 897, 120]} />
+            <Part src={mixer} alt="" part={[34, c.y, 897, 120]} phone={[130, c.y, 560, 120]} />
           </div>
         ))}
         <p>ואז שומרים ערוץ אחד או את כל המיקס, כקובץ <L>WAV</L>.</p>
       </section>
       <section className="aslant">
-        <Part src={choose} alt="השיר לפני ההפרדה: הגל, התדרים, ובחירה לכמה ערוצים לפרק" part={[0, 60, 1200, 650]} />
+        <Part src={choose} alt="השיר לפני ההפרדה: הגל, התדרים, ובחירה לכמה ערוצים לפרק" part={[0, 60, 1200, 650]} phone={[720, 228, 460, 414]} />
         <div>
           <h2>שניים, ארבעה או שישה</h2>
           <p>

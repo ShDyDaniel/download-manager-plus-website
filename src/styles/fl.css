@@ -221,10 +221,18 @@
 .fl .burger{display:grid}
 .fl .site-h .in{justify-content:space-between}
 .fl .g3,.fl .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
-.fl .site-f .cols{grid-template-columns:1fr 1fr}
+.fl .site-f{padding:2.25rem 0 1.5rem}
+.fl .site-f .cols{grid-template:auto auto 1fr/1fr 1fr;gap:1.5rem 2rem}
 .fl .site-f .about{grid-column:1/-1}
+.fl .site-f .cols>:nth-child(2){grid-area:2/1/4/2}
+.fl .site-f .cols>:nth-child(n+3){grid-column:2}
+.fl .site-f .meta{margin-top:1.75rem}
+.fl .site-f .meta nav{gap:0.5rem 1.375rem}
+.fl .site-f .meta nav a+a::before{display:none}
 }
 @media (max-width:620px){.fl .g2,.fl .g3,.fl .g4{grid-template-columns:1fr}
+.fl .input,.fl .textarea,.fl .select{font-size:1rem}
+.fl .sec-head{margin-bottom:1.25rem}
 .fl .site-f .meta{flex-direction:column}
 }
 @media (prefers-reduced-motion:reduce){.fl *,.fl *::before,.fl *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}
@@ -318,10 +326,6 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 /* the marks behind the words, hardly there */
 .fl .cut .marks{position:absolute;z-index:-1;inset:0 0 var(--bar,0rem) 36%;opacity:.3;-webkit-mask-image:none;mask-image:none}
 .fl .cut.left .marks{inset:0 36% var(--bar,0rem) 0}
-@media (max-width:1000px){.fl .scene.wide.cut .marks{inset:42% 0 0}
-.fl .scene.wide.cut .live{inset:0;bottom:auto;height:54%;clip-path:polygon(0 0,100% 0,100% calc(100% - 4rem),0 100%);-webkit-mask-image:none;mask-image:none}
-.fl .scene.wide.cut .live::after{clip-path:polygon(0 calc(100% - var(--w)),100% calc(100% - 4rem - var(--w)),100% calc(100% - 4rem),0 100%)}
-}
 /* the mark, small and many (components/live/Marks.tsx), strongest at the edges */
 .fl .marks{-webkit-mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%);mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%)}
 .fl .marks canvas{display:block;width:100%;height:100%}
@@ -336,8 +340,11 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 /* what is read there stands on the page's own grey, and the marks are seen at its sides */
 .fl .ground{margin-inline:-6rem;padding-inline:6rem;background:linear-gradient(90deg,transparent,var(--bg) 6rem,var(--bg) calc(100% - 6rem),transparent)}
 /* a part of a real screen of the app */
-.fl .part{position:relative;overflow:hidden;border-radius:0.625rem;background:var(--bg);box-shadow:0 0 0 0.0625rem #3f3f45}
-.fl .part img{position:absolute;max-width:none}
+.fl .part{position:relative;aspect-ratio:var(--shape);overflow:hidden;border-radius:0.625rem;background:var(--bg);box-shadow:0 0 0 0.0625rem #3f3f45}
+.fl .part img{position:absolute;left:var(--left);top:var(--top);width:var(--wide);max-width:none}
+@media (max-width:620px){.fl .part.near{aspect-ratio:var(--nshape)}
+.fl .part.near img{left:var(--nleft);top:var(--ntop);width:var(--nwide)}
+}
 /* a page that is one box (components/site/Gate.tsx) */
 .fl .gate{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:min(46rem,calc(100svh - 4rem));padding:3rem 1rem}
 .fl .gate>div:not(.live,.marks){width:min(100%,25rem)}
@@ -359,7 +366,13 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 
 .fl .opening .say{max-width:33rem;margin:1rem 0 0;font-size:clamp(1.0625rem,1.35vw,1.25rem);line-height:1.6;color:var(--tx2);text-wrap:pretty}
 @media (max-width:1000px){.fl .title{flex-direction:column;align-items:flex-start;gap:1.5rem}
-.fl .opening .live{-webkit-mask-image:linear-gradient(#000 34%,rgba(0,0,0,.1) 52%,transparent 62%);mask-image:linear-gradient(#000 34%,rgba(0,0,0,.1) 52%,transparent 62%)}
+/* the picture above and the words under it, with the cut between them */
+.fl .opening:not(.cut){display:grid;align-items:stretch;grid-template:minmax(10rem,1fr) auto/minmax(0,1fr);padding-bottom:1.75rem}
+.fl .opening:not(.cut) .live{--drop:3.25rem;--w:0.1875rem;position:relative;inset:auto;z-index:0;margin-inline:calc(-1*var(--edge));clip-path:polygon(0 0,100% 0,100% calc(100% - var(--drop)),0 100%);-webkit-mask-image:none;mask-image:none}
+.fl .opening:not(.cut) .live canvas{-webkit-mask-image:none!important;mask-image:none!important}
+.fl .opening:not(.cut) .live::after{content:"";position:absolute;inset:0;z-index:1;background:var(--cu);clip-path:polygon(0 calc(100% - var(--w)),100% calc(100% - var(--drop) - var(--w)),100% calc(100% - var(--drop)),0 100%)}
+.fl .opening:not(.cut) .title{margin-top:0.875rem;gap:1.25rem}
+.fl .opening .say{margin-top:0.625rem;font-size:1.0625rem;line-height:1.55}
 }
 /* the end of a page: said in one breath, with the way in */
 .fl .ending{padding-top:clamp(5rem,14vh,9rem);padding-bottom:clamp(5rem,14vh,9rem)}
@@ -367,4 +380,7 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 .fl .ending bdi,.fl .ending b{color:var(--tx);font-weight:600}
 .fl .ending .btn{margin-top:1rem;padding:1rem 2.25rem;font-size:1.125rem}
 .fl:has(.ending) .site-f{margin-top:0}
+@media (max-width:1000px){.fl .ending{padding-block:3.5rem}
+.fl .ending p{margin-bottom:1rem}
+}
 .fl .page:has(>.ending){padding-bottom:0}

@@ -131,28 +131,59 @@
 .fl .pg-home .s-timetrack p{max-width:33rem;margin-inline:auto}
 
 @media (max-width:1000px){
-.fl .pg-home .opening{--fs:clamp(2.25rem,11.6vw,5rem);--up:calc(var(--fs)*3.18 + 12.5rem);padding-top:2.25rem}
-.fl .pg-home .title{justify-content:flex-start;gap:1.75rem}
+.fl .pg-home .opening{--fs:clamp(2.25rem,11.6vw,5rem);--up:calc(var(--fs)*3.18 + 10.75rem);padding-top:1.75rem}
+.fl .pg-home .title{justify-content:flex-start;gap:1.5rem}
 .fl .pg-home .opening .marks{inset:0 0 40% 0}
 .fl .pg-home .opening .live{inset:var(--up) 0 var(--bar) 0;clip-path:polygon(0 4rem,100% 0,100% 100%,0 100%)}
 .fl .pg-home .opening .live::after{clip-path:polygon(0 4rem,100% 0,100% var(--w),0 calc(4rem + var(--w)))}
-.fl .pg-home .bar{justify-content:flex-start;overflow-x:auto;padding-inline-end:4rem}
-.fl .pg-home .bar button{flex:0 0 6.25rem}
-.fl .pg-home .wide{align-items:flex-end;justify-content:flex-start;min-height:calc(88svh - 4rem);padding-bottom:calc(var(--bar) + 2rem)}
-.fl .pg-home .wide .live{-webkit-mask-image:linear-gradient(#000 46%,transparent 68%);mask-image:linear-gradient(#000 46%,transparent 68%)}
-.fl .pg-home .wide .words,.fl .pg-home .s-music .words{display:block;width:auto;margin-inline:0;padding:0;max-width:34rem}
-.fl .pg-home .s-music .words p{margin-top:1rem}
-.fl .pg-home :is(.s-quotes,.s-youtube){min-height:0}
-.fl .pg-home .s-quotes,.fl .pg-home .s-youtube{grid-template-columns:minmax(0,1fr);gap:2rem;padding-top:5rem;padding-bottom:4rem}
-.fl .pg-home .s-transcribe{flex-direction:column;justify-content:flex-end;align-items:flex-start}
-.fl .pg-home .s-transcribe .film{width:100%}
-.fl .pg-home .s-transcribe .live{-webkit-mask-image:linear-gradient(#000 40%,transparent 60%);mask-image:linear-gradient(#000 40%,transparent 60%)}
-.fl .pg-home .s-convert,.fl .pg-home .s-timetrack{align-items:center;justify-content:center}
-.fl .pg-home .s-convert .live,.fl .pg-home .s-timetrack .live{-webkit-mask-image:none;mask-image:none}
+/* the bar ends where the accessibility button stands, so that it is over none of the tabs */
+.fl .pg-home .bar{justify-content:flex-start;overflow-x:auto;border-left:4rem solid var(--card)}
+.fl .pg-home .bar button{flex:0 0 5.875rem;font-size:0.8125rem}
+.fl .pg-home .low{align-items:stretch;padding-bottom:calc(var(--bar) + 1.75rem)}
+.fl .pg-home :is(.s-music,.s-transcribe,.s-downloads) .words{display:block;width:auto;max-width:34rem;padding:0}
+.fl .pg-home .s-music .words p{margin-top:0.75rem}
+.fl .pg-home .s-transcribe .film{width:auto;aspect-ratio:3/2;box-shadow:none;border-radius:0}
+.fl .pg-home .s-transcribe .film p{bottom:4.25rem;font-size:1.375rem}
+.fl .pg-home .s-transcribe{gap:0}
+.fl .pg-home .s-transcribe .words{align-self:center}
+.fl .pg-home .s-convert,.fl .pg-home .s-timetrack{display:flex;align-items:center;justify-content:center;padding-bottom:var(--bar)}
 .fl .pg-home .s-timetrack .flipclock{transform:translateX(-0.75rem)}
+.fl .pg-home .s-quotes,.fl .pg-home .s-youtube{grid-template-columns:minmax(0,1fr);align-content:start;gap:1.25rem;padding-top:1.75rem;padding-bottom:calc(var(--bar) + 1.25rem)}
 }
-@media (max-width:760px){.fl .picker{grid-template-columns:minmax(0,1fr)}
-.fl .picker .how{min-height:0}
+@media (max-width:760px){
+/* the quote: what is ticked and the sheet it is written on, both in sight */
+.fl .pg-home .s-quotes{gap:0.875rem;padding-top:1.375rem}
+.fl .pg-home .picks{display:flex;flex-wrap:wrap;gap:0 1rem;margin-top:0.5rem}
+.fl .pg-home .picks label{gap:0.5rem;padding:0.5625rem 0;font-size:0.9375rem}
+.fl .pg-home .paper{position:relative;z-index:2;padding:1rem 1.25rem 0.875rem;box-shadow:0 1rem 2.5rem rgba(0,0,0,.4)}
+.fl .pg-home .paper .top{margin-bottom:0.5rem}
+.fl .pg-home .paper .top div span{display:none}
+.fl .pg-home .paper .top b{font-size:1.5rem}
+.fl .pg-home .paper strong{display:inline;margin-inline-start:0.5rem;font-size:1.0625rem}
+.fl .pg-home .paper ul{margin-top:0.375rem}
+.fl .pg-home .paper li>div{line-height:1.6875rem}
+.fl .pg-home .paper .vat{margin-top:0.5rem}
+.fl .pg-home .paper .sum{margin-top:0.125rem;font-size:1.125rem}
+.fl .pg-home .paper .sum bdi{font-size:1.75rem}
+/* a link: the window in one look, without what explains it, and nothing drawn behind it */
+.fl .pg-home .s-youtube h2{font-size:1.75rem}
+.fl .pg-home .s-youtube .marks{bottom:auto;height:17rem;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.fl .picker{grid-template-columns:minmax(0,1fr);gap:0.875rem}
+.fl .pg-home .s-youtube{gap:1rem;padding-top:1.375rem}
+.fl .picker .shot{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:0.625rem 1rem}
+.fl .picker .strip{order:1;grid-column:1/-1;height:1.125rem;margin:0}
+.fl .picker .under{flex-direction:column;justify-content:center;gap:0.375rem;margin:0;font-size:0.9375rem}
+.fl .picker .asks>b{font-size:1rem}
+.fl .picker :is(.by,.asks>h3,.how h3,.to,small){display:none}
+.fl .picker .two{margin-top:0.75rem}
+.fl .picker .two button{height:2.125rem}
+.fl .picker .how{min-height:8.25rem;margin-top:0.5rem}
+.fl .picker .sizes button{height:2.375rem}
+.fl .picker .sizes .best{grid-column:auto}
+.fl .picker label{align-items:center;margin-top:0.75rem}
+.fl .picker input{width:1.125rem;height:1.125rem;margin:0}
+.fl .picker .go{margin-top:0.875rem}
+.fl .picker .go button{height:2.75rem;font-size:1rem}
 }
 @media (prefers-reduced-motion:reduce){.fl .pg-home .pen g path{animation:none!important}
 .fl .pg-home .drawn path{stroke-dashoffset:0}

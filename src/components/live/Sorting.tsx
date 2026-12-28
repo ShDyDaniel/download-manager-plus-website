@@ -144,7 +144,7 @@ export function Sorting({ on = true, clear, sides = false, calm }: { /** behind 
             c.restore();
             continue;
           }
-          const turn = Math.max(0, Math.min(1, (order - 0.8) / 0.18)), was = sides && (k + i) % 2 ? 0 : Math.max(0, 1 - turn * 2.2), is = Math.max(0, turn * 2.2 - 1.2);
+          const turn = Math.max(0, Math.min(1, (order - 0.8) / 0.18)), was = w < 620 || (sides && (k + i) % 2) ? 0 : Math.max(0, 1 - turn * 2.2), is = Math.max(0, turn * 2.2 - 1.2);
           for (const [text, ink, alpha] of [[FOLDERS[lane.f].names[k % OF_EACH], GREY, was], [FOLDERS[lane.f].name, pace > 0.5 ? ORANGE : GREY, is]] as const) {
             if (!alpha) continue;
             c.globalAlpha = strong * alpha;

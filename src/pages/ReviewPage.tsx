@@ -2013,7 +2013,7 @@ function ReviewWorkspace({
         )}
       </div>
 
-      <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* Player column */}
         <div className="space-y-3">
           {/* Player surface — black bg + centered video. We do NOT
@@ -2045,11 +2045,11 @@ function ReviewWorkspace({
               // A failed source can leave the video box with no height at all,
               // so give the surface something to be — otherwise the message
               // below would have nowhere to appear.
-              videoError && !fsActive ? 'min-h-[240px]' : ''
+              videoError && !fsActive ? 'min-h-[300px] sm:min-h-[240px]' : ''
             }`}
           >
             {videoError && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/85 px-6 text-center">
+              <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-black px-6 text-center">
                 <div className="flex h-11 w-11 items-center justify-center rounded-full bg-destructive/15 text-destructive">
                   <AlertTriangle className="h-5 w-5" />
                 </div>
