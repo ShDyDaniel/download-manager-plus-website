@@ -8,7 +8,9 @@
   /* how far everything stands from the sides of the window */
   --edge:max(clamp(1.25rem,5vw,5rem),(100vw - 84rem)/2);
   /* the computer's own typeface, as in the app */
-  --f:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,"Arial Hebrew",sans-serif;}
+  --f:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,"Arial Hebrew",sans-serif;
+  /* titles */
+  --fh:"IBM Plex Sans Hebrew",var(--f);}
 .fl *{box-sizing:border-box}
 .fl{scroll-behavior:smooth;scroll-padding-top:5.5rem}
 .fl,.fl{margin:0}
@@ -235,7 +237,7 @@
 .fl h4{font-size:1em;margin:1.33em 0}
 .fl h5{font-size:.83em;margin:1.67em 0}
 .fl h6{font-size:.67em;margin:2.33em 0}
-.fl h1,.fl h2,.fl h3,.fl h4,.fl h5,.fl h6{font-weight:700;line-height:inherit;letter-spacing:normal;font-family:var(--f)}
+.fl h1,.fl h2,.fl h3,.fl h4,.fl h5,.fl h6{font-weight:700;line-height:inherit;letter-spacing:normal;font-family:var(--fh)}
 .fl p{margin:1em 0}
 .fl ul,.fl ol{margin:1em 0;padding-inline-start:2.5rem}
 .fl ul{list-style:disc}.fl ol{list-style:decimal}
