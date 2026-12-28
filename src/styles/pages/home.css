@@ -4,17 +4,11 @@
 .fl .pg-home .sr{position:absolute;width:0.0625rem;height:0.0625rem;overflow:hidden;clip-path:inset(50%)}
 
 .fl .pg-home .show{position:relative}
-.fl .pg-home .opening{--bar:4.75rem;--fs:clamp(1.75rem,5.6vw,4.75rem);padding-top:clamp(2.5rem,8vh,5rem);padding-bottom:calc(var(--bar) + clamp(2rem,5vh,3rem))}
-/* the title stands at the top right and the way in at the bottom left, over the tools at
-   their work. Nothing is dimmed behind them: the letters throw a shadow of their own */
-.fl .pg-home .title{align-self:stretch;align-items:stretch}
-.fl .pg-home .title>div{align-self:flex-end}
-.fl .pg-home .opening h1{font-size:var(--fs);line-height:1.12}
-.fl .pg-home .title .btn{box-shadow:0 0.25rem 1rem rgba(0,0,0,.45)}
-.fl .pg-home .opening .live{bottom:var(--bar);-webkit-mask-image:none;mask-image:none}
-/* lower still where the picture is made of light letters and digits itself */
-.fl .pg-home .opening .live>:is([data-of=quotes],[data-of=convert]){opacity:.62}
-.fl .pg-home .opening .live>[data-of=timetrack]{opacity:.5}
+.fl .pg-home .opening{--bar:4.75rem;--fs:clamp(3rem,5.7vw,6rem);padding-bottom:var(--bar)}
+.fl .pg-home .title{align-self:stretch;flex-direction:column;justify-content:center;align-items:flex-start;gap:clamp(1.75rem,5vh,3.25rem)}
+.fl .pg-home .opening h1{font-size:var(--fs);line-height:1.06}
+.fl .pg-home .title p{color:var(--mu)}
+.fl .pg-home .opening .live{-webkit-mask-image:none;mask-image:none}
 .fl .pg-home .one{position:relative;display:inline-block}
 .fl .pg-home .pen{position:absolute;inset-inline:-5% -7%;top:0.98em;width:112%;overflow:visible}
 .fl .pg-home .pen g path{fill:none;stroke:var(--cu);stroke-width:9;stroke-linecap:round;stroke-dasharray:1 2;animation:written .62s cubic-bezier(.5,.05,.45,.95) .7s backwards}
@@ -58,7 +52,7 @@
 .fl .pg-home .paper .sum bdi{font-size:2.25rem;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 
 /* downloads: the files fall around what is written */
-.fl .pg-home .s-downloads .words{width:29rem;margin-inline-start:4vw;padding:1.5rem 2rem}
+.fl .pg-home .s-downloads .words{width:27rem}
 
 /* a link: the app's own screen runs out of the page */
 .fl .pg-home .s-youtube h2{font-size:clamp(1.75rem,2.7vw,2.5rem);line-height:1.18}
@@ -124,9 +118,10 @@
 .fl .pg-home .s-timetrack p{max-width:33rem;margin-inline:auto}
 
 @media (max-width:1000px){
-.fl .pg-home .opening{--fs:clamp(1.75rem,8.6vw,4.25rem)}
-.fl .pg-home .title{justify-content:space-between}
-.fl .pg-home .title>div{align-self:flex-start}
+.fl .pg-home .opening{--fs:clamp(2.25rem,11.6vw,5rem);--up:calc(var(--fs)*3.18 + 12.5rem);padding-top:2.25rem}
+.fl .pg-home .title{justify-content:flex-start;gap:1.75rem}
+.fl .pg-home .opening .live{inset:var(--up) 0 var(--bar) 0;clip-path:polygon(0 4rem,100% 0,100% 100%,0 100%)}
+.fl .pg-home .opening .live::after{clip-path:polygon(0 4rem,100% 0,100% var(--w),0 calc(4rem + var(--w)))}
 .fl .pg-home .bar{justify-content:flex-start;overflow-x:auto;padding-inline-end:4rem}
 .fl .pg-home .bar button{flex:0 0 6.25rem}
 .fl .pg-home .wide{align-items:flex-end;justify-content:flex-start;min-height:calc(88svh - 4rem);padding-bottom:calc(var(--bar) + 2rem)}

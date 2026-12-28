@@ -68,11 +68,13 @@ export function HomePage() {
   return (
     <FlPage name="home">
       <div className="show" id="features" ref={show}>
-        <div className="opening onpic">
+        <div className="opening cut">
           <Live tool={TOOLS[turn].key} />
           <div className="title">
             <h1>
-              כל מה שמסביב לעריכה
+              כל מה
+              <br />
+              שמסביב לעריכה
               <br />
               בתוכנה{' '}
               <span className="one">

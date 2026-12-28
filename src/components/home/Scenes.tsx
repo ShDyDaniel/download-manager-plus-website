@@ -108,7 +108,7 @@ function Quote() {
 /* ── files that find their folder ────────────────────────────────────────── */
 function Sorted() {
   return (
-    <Scene tool="downloads" className="wide onpic">
+    <Scene tool="downloads" className="wide cut">
       <Live tool="downloads" />
       <div className="words">
         <h2>כל קובץ הולך למקום שלו</h2>
@@ -305,7 +305,7 @@ export function Marked({ more }: { /** leads to the page of the tool */ more?: b
 /* ── the finished film, on every screen ──────────────────────────────────── */
 export function Handed() {
   return (
-    <Scene tool="deliveries" className="wide onpic">
+    <Scene tool="deliveries" className="wide cut left">
       <Live tool="deliveries" />
       <div className="words">
         <h2>קישור אחד, והסרטון אצלו</h2>

@@ -305,14 +305,19 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 .fl .live>.coming{animation:liveIn 1s ease-out}
 .fl .live>.going{animation:liveIn 1s ease-in reverse forwards}
 @keyframes liveIn{from{opacity:0}}
-/* words over a picture that goes on behind them. Nothing is cleared for them: every letter of
-   the title has a side, to the right and down, and then a shadow on what is behind it, and the
-   whole picture is a little lower, all of it alike */
-.fl .onpic :is(h1,h2){text-shadow:0.0075em 0.0075em 0 #96969c,0.015em 0.015em 0 #84848a,0.0225em 0.0225em 0 #717177,0.03em 0.03em 0 #5f5f65,0.0375em 0.0375em 0 #4c4c52,0.045em 0.045em 0 #3a3a40;filter:drop-shadow(0.03em 0.05em 0.04em rgba(0,0,0,.75)) drop-shadow(0.07em 0.11em 0.14em rgba(0,0,0,.75))}
-.fl .onpic p{color:#fff;text-shadow:0 0.0625rem 0.125rem #000,0 0.0625rem 0.3125rem rgba(0,0,0,.9),0 0.125rem 0.75rem rgba(0,0,0,.75)}
-.fl .scene.onpic .words p{color:#fff}
-.fl .onpic .live>div{opacity:.8}
-.fl .scene.onpic .live>div{opacity:.6}
+/* Words and a living picture beside each other, and between them one slanted cut from the top
+   of the scene to its bottom, with a line on it like a playhead's. Nothing is ever behind the
+   words. --a: how wide the picture is; --b: how far along it the cut comes down. `left`: the
+   words are on the left */
+.fl .cut{overflow:hidden}
+.fl .cut .live{--a:57%;--b:68.4%;--w:0.1875rem;inset:0 calc(100% - var(--a)) var(--bar,0rem) 0;background:var(--bg2);clip-path:polygon(0 0,100% 0,var(--b) 100%,0 100%);-webkit-mask-image:none;mask-image:none}
+.fl .cut .live canvas{-webkit-mask-image:none!important;mask-image:none!important}
+.fl .cut .live::after{content:"";position:absolute;inset:0;z-index:1;background:var(--cu);clip-path:polygon(calc(100% - var(--w)) 0,100% 0,var(--b) 100%,calc(var(--b) - var(--w)) 100%)}
+.fl .cut.left .live{inset:0 0 var(--bar,0rem) calc(100% - var(--a));clip-path:polygon(calc(100% - var(--b)) 0,100% 0,100% 100%,0 100%)}
+.fl .cut.left .live::after{clip-path:polygon(calc(100% - var(--b)) 0,calc(100% - var(--b) + var(--w)) 0,var(--w) 100%,0 100%)}
+@media (max-width:1000px){.fl .scene.wide.cut .live{inset:0;bottom:auto;height:54%;clip-path:polygon(0 0,100% 0,100% calc(100% - 4rem),0 100%);-webkit-mask-image:none;mask-image:none}
+.fl .scene.wide.cut .live::after{clip-path:polygon(0 calc(100% - var(--w)),100% calc(100% - 4rem - var(--w)),100% calc(100% - 4rem),0 100%)}
+}
 /* the mark, small and many (components/live/Marks.tsx), strongest at the edges */
 .fl .marks{-webkit-mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%);mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%)}
 .fl .marks canvas{display:block;width:100%;height:100%}
