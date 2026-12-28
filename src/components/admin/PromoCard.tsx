@@ -175,9 +175,8 @@ export default function PromoCard({ onErr }: { onErr: (e: unknown) => void }) {
             <div className="px-5 pb-4 pt-2">
               <div className="break-words text-[17px] font-semibold leading-tight text-white">{now.title}</div>
               <p className="mt-1.5 break-words text-[13px] leading-relaxed text-[#cfcfd4]">{now.text}</p>
-              <div className="mt-3 flex items-center gap-4 text-[13px]">
+              <div className="mt-3 flex justify-end text-[13px]">
                 <span className="rounded-lg bg-[#e8a15d] px-4 py-2 font-semibold text-[#1f1f22]">7 ימי ניסיון חינם</span>
-                <span className="text-[#cfcfd4]">להציץ בכלי</span>
               </div>
             </div>
           </div>
