@@ -5,6 +5,8 @@ import { Live } from '../live/Live'
 import { Marks } from '../live/Marks'
 import { quiet } from '../live/quiet'
 import { photoUrl } from '../live/photos'
+import { useNarrow } from './narrow'
+import { PhoneLink } from './PhoneLink'
 import { Picker } from './Picker'
 import { Timeline } from './Timeline'
 import { InTurn, Turn } from './Turns'
@@ -55,6 +57,44 @@ function Quote() {
   const [on, setOn] = useState([true, false, true, false, true])
   const sum = ITEMS.reduce((a, [, price], i) => a + (on[i] ? price : 0), 0)
   const vat = Math.round(sum * 0.18)
+  const flip = (i: number) => setOn((s) => s.map((v, k) => (k === i ? !v : v)))
+  const narrow = useNarrow()
+  if (narrow)
+    // On a phone the sheet is the scene: it fills the width, and what the project includes is
+    // ticked on the sheet itself.
+    return (
+      <Scene tool="quotes">
+        <Marks />
+        <div className="words">
+          <h2>הצעת מחיר מסודרת ללקוח</h2>
+          <p>המחירון כבר מכיר את השוק בישראל, ואם לא בטוחים כמה לבקש, יש יועץ. מסמנים מה כולל הפרויקט, והמסמך נכתב לבד ומוכן לשליחה. נסו:</p>
+        </div>
+        <div className="sheet">
+          <div className="top">
+            <b>סטודיו גליל</b>
+            <span>הצעת מחיר לצימר בגליל</span>
+          </div>
+          <div className="rows">
+            {ITEMS.map(([name, price], i) => (
+              <label key={name}>
+                <input type="checkbox" checked={on[i]} onChange={() => flip(i)} />
+                <span>{name}</span>
+                <L>{shekels(price)}</L>
+              </label>
+            ))}
+          </div>
+          <div className="sum" aria-live="polite">
+            <span>
+              סה״כ לתשלום
+              <small>
+                כולל מע״מ <L>18%</L>
+              </small>
+            </span>
+            <L>{shekels(sum + vat)}</L>
+          </div>
+        </div>
+      </Scene>
+    )
   return (
     <Scene tool="quotes">
       <Marks />
@@ -64,7 +104,7 @@ function Quote() {
         <div className="picks">
           {ITEMS.map(([name], i) => (
             <label key={name}>
-              <input type="checkbox" checked={on[i]} onChange={() => setOn((s) => s.map((v, k) => (k === i ? !v : v)))} />
+              <input type="checkbox" checked={on[i]} onChange={() => flip(i)} />
               {name}
             </label>
           ))}
@@ -125,16 +165,26 @@ function Sorted() {
 
 /* ── a link ──────────────────────────────────────────────────────────────── */
 function Linked() {
+  const narrow = useNarrow()
+  const words = (
+    <div className="words">
+      <h2>מורידים סרטונים, סאונדים, או&nbsp;תיקיות שלמות&nbsp;בדרייב</h2>
+      <p>
+        סרטון שלם, קטע ממנו או רק הסאונד, וגם תיקיות שלמות מ־<L>Google Drive</L>. מורידים רק מה שיש לכם זכות להשתמש בו.
+      </p>
+    </div>
+  )
   return (
     <Scene tool="youtube" className="lined">
       <Marks />
-      <div className="words">
-        <h2>מורידים סרטונים, סאונדים, או&nbsp;תיקיות שלמות&nbsp;בדרייב</h2>
-        <p>
-          סרטון שלם, קטע ממנו או רק הסאונד, וגם תיקיות שלמות מ־<L>Google Drive</L>. מורידים רק מה שיש לכם זכות להשתמש בו.
-        </p>
-      </div>
-      <Picker />
+      {narrow ? (
+        <PhoneLink words={words} />
+      ) : (
+        <>
+          {words}
+          <Picker />
+        </>
+      )}
     </Scene>
   )
 }

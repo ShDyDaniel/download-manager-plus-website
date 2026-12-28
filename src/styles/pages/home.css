@@ -155,39 +155,62 @@
 .fl .pg-home .s-quotes,.fl .pg-home .s-youtube{grid-template-columns:minmax(0,1fr);align-content:start;gap:1.25rem;padding-top:1.75rem;padding-bottom:calc(var(--bar) + 1.25rem)}
 }
 @media (max-width:760px){
-/* the quote: what is ticked and the sheet it is written on, both in sight */
-.fl .pg-home .s-quotes{gap:0.875rem;padding-top:1.375rem}
-.fl .pg-home .picks{display:flex;flex-wrap:wrap;gap:0 1rem;margin-top:0.5rem}
-.fl .pg-home .picks label{gap:0.5rem;padding:0.5625rem 0;font-size:0.9375rem}
-.fl .pg-home .paper{padding:1rem 1.25rem 0.875rem;box-shadow:0 1rem 2.5rem rgba(0,0,0,.4)}
-.fl .pg-home .paper .top{margin-bottom:0.5rem}
-.fl .pg-home .paper .top div span{display:none}
-.fl .pg-home .paper .top b{font-size:1.5rem}
-.fl .pg-home .paper strong{display:inline;margin-inline-start:0.5rem;font-size:1.0625rem}
-.fl .pg-home .paper ul{margin-top:0.375rem}
-.fl .pg-home .paper li>div{line-height:1.6875rem}
-.fl .pg-home .paper .vat{margin-top:0.5rem}
-.fl .pg-home .paper .sum{margin-top:0.125rem;font-size:1.125rem}
-.fl .pg-home .paper .sum bdi{font-size:1.75rem}
-/* a link: the window in one look, without what explains it, and nothing drawn behind it */
-.fl .pg-home .s-youtube h2{font-size:1.75rem}
-.fl .pg-home .s-youtube .marks{bottom:auto;height:17rem;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
-.fl .picker{grid-template-columns:minmax(0,1fr);gap:0.875rem}
-.fl .pg-home .s-youtube{gap:1rem;padding-top:1.375rem}
-.fl .picker .shot{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:0.625rem 1rem}
-.fl .picker .strip{order:1;grid-column:1/-1;height:1.125rem;margin:0}
-.fl .picker .under{flex-direction:column;justify-content:center;gap:0.375rem;margin:0;font-size:0.9375rem}
-.fl .picker .asks>b{font-size:1rem}
-.fl .picker :is(.by,.asks>h3,.how h3,.to,small){display:none}
-.fl .picker .two{margin-top:0.75rem}
-.fl .picker .two button{height:2.125rem}
-.fl .picker .how{min-height:8.25rem;margin-top:0.5rem}
-.fl .picker .sizes button{height:2.375rem}
-.fl .picker .sizes .best{grid-column:auto}
-.fl .picker label{align-items:center;margin-top:0.75rem}
-.fl .picker input{width:1.125rem;height:1.125rem;margin:0}
-.fl .picker .go{margin-top:0.875rem}
-.fl .picker .go button{height:2.75rem;font-size:1rem}
+/* the quote: one white sheet from side to side, down to the bar, and it is ticked itself */
+.fl .pg-home .s-quotes{grid-template:auto minmax(0,1fr)/minmax(0,1fr);align-items:stretch;gap:0;padding-top:1.25rem;padding-bottom:var(--bar)}
+.fl .pg-home .s-quotes .marks{bottom:auto;height:20rem;opacity:.3}
+.fl .pg-home .s-quotes .words{background:none;box-shadow:none}
+.fl .pg-home .sheet{--drop:3.25rem;position:relative;display:flex;flex-direction:column;margin:0.625rem calc(-1*var(--edge)) 0;padding:1.375rem var(--edge) 0.75rem;background:#fff;color:#161619;clip-path:polygon(0 var(--drop),100% 0,100% 100%,0 100%)}
+.fl .pg-home .sheet::before{content:"";position:absolute;inset:0;background:var(--cu);clip-path:polygon(0 var(--drop),100% 0,100% 0.1875rem,0 calc(var(--drop) + 0.1875rem))}
+.fl .pg-home .sheet .top b{display:block;font-family:var(--fh);font-size:1.75rem;line-height:1.1;letter-spacing:-.02em}
+.fl .pg-home .sheet .top span{display:block;margin-top:0.1875rem;color:#6c6c74;font-size:0.9375rem}
+.fl .pg-home .sheet .rows{flex:1;display:grid;grid-auto-rows:minmax(2.375rem,1fr);margin-top:0.5rem}
+.fl .pg-home .sheet label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0.75rem;border-top:0.0625rem solid #e4e4e8;font-size:1.0625rem;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fl .pg-home .sheet input{appearance:none;width:1.375rem;height:1.375rem;margin:0;border:0.125rem solid #b9b9c1;border-radius:0.25rem;background:#fff;cursor:pointer;transition:background .15s,border-color .15s}
+.fl .pg-home .sheet input:checked{border-color:var(--cta);background:var(--cta) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d1509' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/0.875rem no-repeat}
+.fl .pg-home .sheet label>:is(span,bdi){transition:color .15s}
+.fl .pg-home .sheet label:not(:has(:checked))>:is(span,bdi){color:#75757e}
+.fl .pg-home .sheet .sum{display:flex;justify-content:space-between;align-items:center;padding-top:0.625rem;border-top:0.125rem solid #161619;font-size:1.0625rem;font-weight:700;line-height:1.3}
+.fl .pg-home .sheet .sum small{display:block;color:#6c6c74;font-size:0.8125rem;font-weight:400}
+.fl .pg-home .sheet .sum>bdi{font-family:var(--fh);font-size:2.25rem;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+
+.fl .pg-home .s-quotes h2{font-size:min(1.875rem,7.6vw)}
+
+/* a link: the film from side to side, and the cut under it is the progress of its download */
+.fl .pg-home .s-youtube{grid-template:minmax(12rem,1fr) auto auto/minmax(0,1fr);align-items:stretch;gap:0;padding-top:0;padding-bottom:calc(var(--bar) + 1.25rem)}
+.fl .pg-home .s-youtube h2{font-size:1.75rem;line-height:1.15}
+.fl .pg-home .s-youtube .marks{top:38%}
+.fl .pg-home .s-youtube .words{margin-top:0.75rem}
+.fl .pg-home .clip{--drop:3.25rem;--w:0.1875rem;position:relative;margin-inline:calc(-1*var(--edge));background:var(--bg2);clip-path:polygon(0 0,100% 0,100% calc(100% - var(--drop)),0 100%)}
+.fl .pg-home .clip :is(img,canvas){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .35s}
+.fl .pg-home .clip canvas,.fl .pg-home .clip[data-sound] img{opacity:0}
+.fl .pg-home .clip[data-sound] canvas{opacity:1}
+.fl .pg-home .clip i{position:absolute;inset:0;background:var(--cu);clip-path:polygon(0 calc(100% - var(--w)),100% calc(100% - var(--drop) - var(--w)),100% calc(100% - var(--drop)),0 100%);transition:clip-path .25s}
+.fl .pg-home .clip b{position:absolute;inset:0;background:var(--cu);transform:scaleX(0);transform-origin:100% 0}
+.fl .pg-home .clip:not([data-state=open]){--w:0.4375rem}
+.fl .pg-home .clip[data-state=going] i{background:#5b5b63}
+.fl .pg-home .clip[data-state=going] b{transform:none;transition:transform 2.3s cubic-bezier(.3,.1,.5,1)}
+.fl .pg-home .clip[data-state=done] b{transform:none;background:#6fae80}
+.fl .pg-home .take{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0.75rem;margin-top:1.125rem}
+.fl .pg-home .take>div{display:grid;grid-template-columns:repeat(3,1fr);padding:0.1875rem;border-radius:var(--r2);background:var(--bg2)}
+.fl .pg-home .take>div button{height:2.625rem;padding:0;border:0;border-radius:0.4375rem;background:none;color:var(--mu);font-size:0.9375rem;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fl .pg-home .take>div button[aria-pressed=true]{background:#4d4d54;color:#fff;font-weight:600}
+.fl .pg-home .take .btn{height:3rem;padding:0;font-size:1.0625rem}
+.fl .pg-home .take .btn[disabled]{opacity:1}
+.fl .pg-home .take .btn span{display:inline-flex;align-items:center;gap:0.375rem}
+}
+/* a low phone: the sum stays in sight */
+@media (max-width:760px) and (min-height:481px) and (max-height:620px){
+.fl .pg-home .s-quotes{padding-top:0.875rem}
+.fl .pg-home .s-quotes .words p{margin-top:0.5rem;font-size:1rem;line-height:1.45}
+.fl .pg-home .sheet{--drop:2.5rem;margin-top:0.375rem;padding-top:1rem;padding-bottom:0.5rem}
+.fl .pg-home .sheet .top b{font-size:1.5rem}
+.fl .pg-home .sheet .top span{display:none}
+.fl .pg-home .sheet .rows{grid-auto-rows:minmax(2.0625rem,1fr);margin-top:0.375rem}
+.fl .pg-home .sheet label{font-size:1rem}
+.fl .pg-home .sheet .sum{padding-top:0.375rem}
+.fl .pg-home .sheet .sum>bdi{font-size:1.875rem}
+.fl .pg-home .s-youtube{grid-template-rows:minmax(9.5rem,1fr) auto auto;padding-bottom:calc(var(--bar) + 0.875rem)}
+.fl .pg-home .take{margin-top:0.875rem}
 }
 @media (prefers-reduced-motion:reduce){.fl .pg-home .pen g path{animation:none!important}
 .fl .pg-home .drawn path{stroke-dashoffset:0}
