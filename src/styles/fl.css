@@ -309,7 +309,7 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
    of the scene to its bottom, with a line on it like a playhead's. Nothing is ever behind the
    words. --a: how wide the picture is; --b: how far along it the cut comes down. `left`: the
    words are on the left */
-.fl .cut{overflow:hidden}
+.fl .cut{overflow:clip}
 .fl .cut .live{--a:57%;--b:68.4%;--w:0.1875rem;inset:0 calc(100% - var(--a)) var(--bar,0rem) 0;background:var(--bg2);clip-path:polygon(0 0,100% 0,var(--b) 100%,0 100%);-webkit-mask-image:none;mask-image:none}
 .fl .cut .live canvas{-webkit-mask-image:none!important;mask-image:none!important}
 .fl .cut .live::after{content:"";position:absolute;inset:0;z-index:1;background:var(--cu);clip-path:polygon(calc(100% - var(--w)) 0,100% 0,var(--b) 100%,calc(var(--b) - var(--w)) 100%)}
