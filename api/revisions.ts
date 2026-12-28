@@ -10603,7 +10603,16 @@ function signAnswers(req: VercelRequest, res: VercelResponse, action: string): v
  *  Google's sign-in, and that is what is asked. */
 async function handleAccountOpen(req: VercelRequest, res: VercelResponse) {
   const idToken = String((req.body || {}).idToken || '').trim()
-  if (await verifyFirebaseIdToken(idToken)) return res.status(200).json({ ok: true })
+  if (!idToken) return res.status(401).json({ ok: false, error: 'unauthorized' })
+  const { getAuth } = await import('firebase-admin/auth')
+  try {
+    await getAuth(getFirebase()).verifyIdToken(idToken, true)
+    return res.status(200).json({ ok: true })
+  } catch (err) {
+    // Google out of reach is no answer about the account, and must not sound like a no.
+    const code = String((err as { code?: string }).code || '')
+    if (!code.startsWith('auth/') || code === 'auth/internal-error') return res.status(503).json({ ok: false, error: 'try-again' })
+  }
   const uid = await closedUid(idToken)
   if (uid && (await refusedAsBlocked(res, uid))) return
   return res.status(401).json({ ok: false, error: 'unauthorized' })
