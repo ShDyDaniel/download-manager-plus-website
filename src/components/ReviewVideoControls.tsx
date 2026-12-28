@@ -253,7 +253,7 @@ export function ReviewVideoControls({
           it follows the same auto-hide as the bar. */}
       {busy && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-black/55 text-white">
             <Loader2 className="h-7 w-7 animate-spin" />
           </div>
         </div>
@@ -267,7 +267,7 @@ export function ReviewVideoControls({
               show()
             }}
             aria-label="נגן"
-            className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/70"
+            className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full bg-black/55 text-white transition hover:bg-black/70"
           >
             <Play className="h-7 w-7 translate-x-0.5" fill="currentColor" />
           </button>
@@ -333,7 +333,7 @@ export function ReviewVideoControls({
             {!narrow && (
               <span
                 dir="ltr"
-                className="inline-flex select-none items-center gap-1 font-sans text-[11px] font-medium leading-none tracking-tight text-white/80"
+                className="inline-flex select-none items-center gap-1 font-sans text-xs font-medium leading-none tracking-tight text-white/80"
               >
                 <span>15</span>
                 <span>שנ׳</span>
@@ -363,7 +363,7 @@ export function ReviewVideoControls({
             >
               <StepBack className="h-4 w-4" />
             </button>
-            <span className="select-none font-sans text-[11px] font-medium leading-none tracking-tight text-white/80">
+            <span className="select-none font-sans text-xs font-medium leading-none tracking-tight text-white/80">
               פריים
             </span>
             <button
@@ -395,7 +395,7 @@ export function ReviewVideoControls({
             />
           </div>
 
-          <span className="mx-1 select-none whitespace-nowrap font-mono text-[11px] tabular-nums text-white/85">
+          <span className="mx-1 select-none whitespace-nowrap tabular-nums text-xs text-white/85">
             {fmt(current)} / {fmt(duration)}
           </span>
 
@@ -406,7 +406,7 @@ export function ReviewVideoControls({
               onClick={cycleSpeed}
               title="מהירות נגינה"
               aria-label="מהירות נגינה"
-              className="min-w-[2.5rem] rounded-md px-1.5 py-1 text-center font-mono text-[11px] font-semibold tabular-nums text-white/85 transition-colors hover:bg-white/15 hover:text-white"
+              className="min-w-[2.5rem] rounded-md px-1.5 py-1 text-center tabular-nums text-xs font-semibold text-white/85 transition-colors hover:bg-white/15 hover:text-white"
             >
               {rate}×
             </button>

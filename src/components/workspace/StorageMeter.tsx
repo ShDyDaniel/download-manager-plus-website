@@ -15,7 +15,7 @@ export function StorageMeter({ usedBytes, limitBytes }: { usedBytes: number; lim
   const tone = high ? 'text-destructive' : med ? 'text-amber-400' : 'text-foreground'
   const barTone = high ? 'bg-destructive' : med ? 'bg-amber-400' : 'bg-primary'
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
       <Cloud className="h-3 w-3" aria-hidden />
       <span>שטח אחסון בחשבון</span>
       <span aria-hidden>·</span>
@@ -25,7 +25,7 @@ export function StorageMeter({ usedBytes, limitBytes }: { usedBytes: number; lim
         className={'inline-flex items-center gap-1.5 ' + tone}
         title={`${formatStorageSize(usedBytes)} בשימוש מתוך ${formatStorageSize(limitBytes)} (${pct.toFixed(0)}%)`}
       >
-        <span className="font-mono">
+        <span className="tabular-nums">
           {formatStorageSize(usedBytes)} / {formatStorageSize(limitBytes)}
         </span>
         <span className="relative h-1 w-16 overflow-hidden rounded-full bg-white/10">

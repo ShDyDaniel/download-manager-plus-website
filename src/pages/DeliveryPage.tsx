@@ -185,8 +185,8 @@ export function DeliveryPage() {
         )}
 
         {state.kind === 'password' && (
-          <div className="mx-auto mt-10 w-full max-w-sm rounded-2xl border border-border bg-card p-6 text-center shadow-xl">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-primary">
+          <div className="mx-auto mt-10 w-full max-w-sm rounded-xl border border-border bg-card p-6 text-center shadow-xl">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-primary">
               <Lock className="h-6 w-6" />
             </div>
             <h1 className="mb-1 text-lg font-bold">{state.title || 'מסירה מוגנת בסיסמה'}</h1>
@@ -200,7 +200,7 @@ export function DeliveryPage() {
                 onChange={(e) => setPwInput(e.target.value)}
                 placeholder="סיסמה"
                 autoFocus
-                className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-center text-sm outline-none focus:border-primary"
+                className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-center text-sm outline-none focus:border-primary"
               />
               {state.error && (
                 <p className="text-xs font-medium text-destructive">{state.error}</p>
@@ -208,7 +208,7 @@ export function DeliveryPage() {
               <button
                 type="submit"
                 disabled={state.busy || !pwInput.trim()}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 {state.busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 כניסה
@@ -413,7 +413,7 @@ function DeliveryReady({ data }: { data: DeliveryData }) {
               <button
                 onClick={canZip ? () => void downloadFolder() : separately}
                 disabled={zip.kind === 'working'}
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-opacity hover:opacity-90 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
               >
                 {zip.kind === 'working' ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -431,7 +431,7 @@ function DeliveryReady({ data }: { data: DeliveryData }) {
               {zip.kind === 'working' && (
                 <div className="h-1 w-56 overflow-hidden rounded-full bg-border">
                   <div
-                    className="h-full rounded-full bg-primary transition-[width] duration-300"
+                    className="h-full rounded-md bg-primary transition-[width] duration-300"
                     style={{
                       width: `${Math.min(100, zip.total ? (zip.done / zip.total) * 100 : 0)}%`,
                     }}
@@ -451,14 +451,14 @@ function DeliveryReady({ data }: { data: DeliveryData }) {
             return (
               <div
                 key={i}
-                className="overflow-hidden rounded-3xl border border-border bg-card shadow-2xl shadow-black/40"
+                className="overflow-hidden rounded-xl border border-border bg-card shadow-2xl shadow-black/40"
               >
                 {/* Big hero player. Wait for the FIRST video's canplay
                     to reveal the page. If the browser can't decode the
                     file, fall back to a download card. */}
                 {errored[i] ? (
                   <div className="flex aspect-video w-full flex-col items-center justify-center gap-4 bg-black/40 p-8 text-center">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary">
                       <FileVideo className="h-7 w-7" />
                     </div>
                     <p className="max-w-sm text-sm text-muted-foreground">
@@ -467,7 +467,7 @@ function DeliveryReady({ data }: { data: DeliveryData }) {
                     </p>
                     <a
                       href={v.downloadUrl}
-                      className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-opacity hover:opacity-90"
+                      className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
                     >
                       <DownloadIcon className="h-4 w-4" />
                       הורדת הסרטון
@@ -497,7 +497,7 @@ function DeliveryReady({ data }: { data: DeliveryData }) {
                 {/* Info bar — name + size on ONE line, download CTA. */}
                 <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                       <FileVideo className="h-5 w-5" />
                     </div>
                     {/* RTL group: name first (right, next to the icon),
@@ -525,7 +525,7 @@ function DeliveryReady({ data }: { data: DeliveryData }) {
                   </div>
                   <a
                     href={v.downloadUrl}
-                    className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-opacity hover:opacity-90"
+                    className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
                   >
                     <DownloadIcon className="h-4 w-4" />
                     הורדה
@@ -557,7 +557,7 @@ function BrandBar() {
         </a>
         <a
           href={SITE_URL}
-          className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+          className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
         >
           לאתר שלנו
           <ArrowLeft className="h-3.5 w-3.5" />
@@ -582,7 +582,7 @@ function BrandFooter() {
         </p>
         <a
           href={SITE_URL}
-          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+          className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
         >
           גלו עוד
           <ArrowLeft className="h-3.5 w-3.5" />
@@ -606,8 +606,8 @@ function Notice({
   body: string
 }) {
   return (
-    <div className="mx-auto mt-10 w-full max-w-sm rounded-2xl border border-border bg-card p-6 text-center">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-background">
+    <div className="mx-auto mt-10 w-full max-w-sm rounded-xl border border-border bg-card p-6 text-center">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-background">
         {icon}
       </div>
       <h1 className="mb-1 text-lg font-bold">{title}</h1>

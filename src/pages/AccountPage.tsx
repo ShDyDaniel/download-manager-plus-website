@@ -1,25 +1,10 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { AuthInput, AuthButton, AuthError } from '../components/authUi'
+import { FlPage } from '../components/site/FlPage'
+import { Gate } from '../components/site/Gate'
+import '../styles/pages/account.css'
 import { offerCredentialSave, redeemProductKey } from '../lib/webSession'
-import {
-  ArrowRight,
-  ArrowUp,
-  ArrowDown,
-  Loader2,
-  CheckCircle2,
-  AlertTriangle,
-  Crown,
-  Mail,
-  Key as KeyIcon,
-  Calendar,
-  Lock,
-  Receipt,
-  Shield,
-  RefreshCw,
-  LogOut,
-} from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import {
   PAID_TIERS,
   TIER_LABEL,
@@ -710,73 +695,41 @@ export default function AccountPage() {
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.35 }}
-      className="min-h-screen px-6 py-12 md:py-20"
-      dir="rtl"
-    >
-      <div className="mx-auto max-w-3xl">
-        <Link
-          to="/"
-          className="mb-8 inline-flex items-center gap-2 text-sm text-fg-muted transition-colors hover:text-fg"
-        >
-          <ArrowRight className="h-4 w-4" />
-          חזרה לדף הבית
-        </Link>
-
-        <header className="mb-10 text-center">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-primary">
-            <Crown className="h-3 w-3" />
-            החשבון שלי
+    <>
+    <FlPage name="account" title="החשבון שלי">
+      {ssoState === 'exchanging' ? (
+        /* ── SSO bootstrap in progress ── */
+        <Gate>
+<div className="dialog">
+          <div className="wait" role="status">
+            <Loader2 className="ic spin" aria-hidden />
+            מתחברים לחשבון שלכם…
           </div>
-          <h1 className="text-3xl font-bold font-display text-fg md:text-4xl">
-            {profile?.email ? 'הפרופיל שלך' : 'התחברות לחשבון שלך'}
-          </h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-fg-muted md:text-base">
-            פרטי החשבון, המנוי, וההיסטוריית התשלומים שלך, במקום אחד.
-          </p>
-        </header>
-
-        {ssoState === 'exchanging' ? (
-          /* ── SSO bootstrap in progress ── */
-          <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-border/60 bg-white/[0.015] p-8 text-center">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-            <div className="text-sm font-medium text-fg">
-              מתחבר אוטומטית לחשבון שלך…
-            </div>
-            <div className="text-xs text-fg-muted">
-              שניה אחת, מקבלים את פרטי המנוי שלך.
-            </div>
-          </div>
-        ) : !token && forgotPasswordMode ? (
-          /* ── Forgot-password mode ── *
-           *
-           * Replaces the login form entirely while the user resets
-           * their password. Keeping the same card chrome and email
-           * state so the toggle feels in-place rather than a
-           * separate page; sharing the email state means an
-           * address typed in one mode pre-fills the other on
-           * toggle.
-           */
+        </div>
+</Gate>
+      ) : !token && forgotPasswordMode ? (
+        /* ── Forgot-password mode ── *
+         *
+         * Replaces the login form entirely while the user resets
+         * their password. The email state is shared, so an address
+         * typed in one mode pre-fills the other on toggle.
+         */
+        <Gate>
+<div className="dialog">
           <form
             onSubmit={(e) => {
               e.preventDefault()
               const cleanEmail = email.trim().toLowerCase()
               if (!cleanEmail) {
-                setResetError('הזן את כתובת המייל שלך')
+                setResetError('הזינו את כתובת המייל שלכם')
                 return
               }
               setResetError(null)
               void handleSendResetEmail(cleanEmail)
             }}
-            className="mx-auto max-w-md space-y-7"
+            className="form"
           >
-            <div className="flex items-center gap-2 text-sm font-semibold text-fg">
-              <Lock className="h-4 w-4 text-accent" />
-              איפוס סיסמה
-            </div>
+            <h1>איפוס סיסמה</h1>
             {resetSent ? (
               // ── Sent-success view ──
               // Hedged copy ("if the account exists") matches the
@@ -784,15 +737,17 @@ export default function AccountPage() {
               // API returns 200 for unknown emails too, so we
               // can't promise an email was actually sent.
               <>
-                <div className="rounded-md border border-success/40 bg-success/10 px-3 py-2.5 text-xs text-success">
-                  ✓ אם החשבון קיים, נשלח אליו מייל איפוס סיסמה
-                  {email && (
-                    <>
-                      {' '}לכתובת <strong>{email.trim()}</strong>
-                    </>
-                  )}
-                  . בדוק את תיבת הדואר (כולל ספאם).
-                </div>
+                <p className="note ok" role="status">
+                  <span>
+                    אם החשבון קיים, נשלח אליו מייל לאיפוס הסיסמה
+                    {email && (
+                      <>
+                        {' '}לכתובת <bdi>{email.trim()}</bdi>
+                      </>
+                    )}
+                    . כדאי לבדוק גם בספאם.
+                  </span>
+                </p>
                 <button
                   type="button"
                   onClick={() => {
@@ -800,20 +755,16 @@ export default function AccountPage() {
                     setResetSent(false)
                     setResetError(null)
                   }}
-                  className="flex w-full items-center justify-center gap-2 rounded-md border border-border bg-bg-elevated px-4 py-2.5 text-sm font-medium text-fg transition-colors hover:bg-bg-faint"
+                  className="btn btn-s btn-block"
                 >
-                  <ArrowRight className="h-4 w-4" />
                   חזרה להתחברות
                 </button>
               </>
             ) : (
               // ── Email-entry view ──
               <>
-                <p className="text-xs text-fg-muted">
-                  הזן את האימייל שאיתו נרשמת, ונשלח אליו קישור לאיפוס
-                  הסיסמה.
-                </p>
-                <AuthInput
+                <p className="say">הזינו את האימייל שאיתו נרשמתם, ונשלח אליו קישור לאיפוס הסיסמה.</p>
+                <Field
                   label="אימייל"
                   type="email"
                   value={email}
@@ -822,24 +773,30 @@ export default function AccountPage() {
                   disabled={resetSending}
                   autoFocus
                 />
-                {resetError && <AuthError message={resetError} />}
-                <AuthButton busy={resetSending}>שלח לי קישור איפוס</AuthButton>
+                {resetError && <Problem>{resetError}</Problem>}
+                <button type="submit" disabled={resetSending} className="btn btn-p btn-block">
+                  {resetSending && <Loader2 className="ic spin" aria-hidden />}
+                  שליחת קישור איפוס
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     setForgotPasswordMode(false)
                     setResetError(null)
                   }}
-                  className="flex w-full items-center justify-center gap-2 rounded-md border border-border bg-transparent px-4 py-2 text-xs text-fg-muted transition-colors hover:bg-bg-elevated hover:text-fg"
+                  className="link quiet"
                 >
-                  <ArrowRight className="h-3.5 w-3.5" />
                   חזרה להתחברות
                 </button>
               </>
             )}
           </form>
-        ) : !token ? (
-          /* ── Login form (SSO failed or never present) ── */
+        </div>
+</Gate>
+      ) : !token ? (
+        /* ── Login form (SSO failed or never present) ── */
+        <Gate>
+<div className="dialog">
           <form
             ref={loginFormRef}
             onSubmit={handleLogin}
@@ -850,17 +807,14 @@ export default function AccountPage() {
             // picture Chrome's save-password heuristic walks.
             method="post"
             action="/api/paypal?action=session"
-            className="mx-auto max-w-md space-y-7"
+            className="form"
           >
-            <p className="text-xs text-fg-muted">
-              השתמש באותם פרטי גישה שאיתם נכנסת לתוכנת פריימליין.
-            </p>
+            <h1>החשבון שלי</h1>
+            <p className="say">מתחברים עם אותם פרטים שאיתם נכנסים לתוכנה.</p>
             {ssoState === 'failed' && ssoError && (
-              <AuthError
-                message={`התחברות אוטומטית נכשלה (${ssoError}). התחבר עם סיסמה.`}
-              />
+              <Problem>{`ההתחברות האוטומטית נכשלה (${ssoError}). התחברו עם סיסמה.`}</Problem>
             )}
-            <AuthInput
+            <Field
               label="אימייל"
               type="email"
               value={email}
@@ -869,7 +823,7 @@ export default function AccountPage() {
               name="email"
               disabled={authing}
             />
-            <AuthInput
+            <Field
               label="סיסמה"
               type="password"
               value={password}
@@ -878,37 +832,17 @@ export default function AccountPage() {
               name="password"
               disabled={authing}
             />
-            {authError && <AuthError message={authError} />}
-            <AuthButton busy={authing}>התחברות</AuthButton>
-            {/* Toggle to forgot-password mode. Just flips the
-                forgotPasswordMode flag — the email-entry +
-                send-reset flow lives in its own form block above
-                (rendered when forgotPasswordMode === true) so the
-                user gets a dedicated screen for the reset action
-                rather than being asked to fill the login form's
-                email field first. The login authError gets cleared
-                on toggle because it's no longer relevant once the
-                user has decided they don't remember the password. */}
-            {/* Two secondary affordances under the login button:
-                "שכחתי סיסמה" stays inline (same page handles the
-                reset flow), and "יצירת חשבון חדש" goes out to
-                /revisions which already has the two-step signup
-                code flow built. The session JWT they get after
-                signup auto-shares with /account via the common
-                sessionStorage key, so once they finish signup
-                they can navigate to /account and see their
-                dashboard without a second login. */}
-            <div className="flex items-center justify-between gap-3 pt-2 text-[11px] text-fg-muted">
-              <Link
-                // `?mode=signup` deep-links straight into the
-                // signup form on /revisions — without it the user
-                // lands on the login form and has to manually
-                // click "יצירת חשבון" to get to the actual signup
-                // flow, which the operator flagged as confusing
-                // ("שני קליקים לאותה משימה").
-                to="/revisions?mode=signup"
-                className="underline-offset-4 transition-colors hover:text-accent hover:underline"
-              >
+            {authError && <Problem>{authError}</Problem>}
+            <button type="submit" disabled={authing} className="btn btn-p btn-block">
+              {authing && <Loader2 className="ic spin" aria-hidden />}
+              התחברות
+            </button>
+            {/* "שכחתי סיסמה" stays on this page; "יצירת חשבון חדש" goes to
+                /revisions, which has the two-step signup. `?mode=signup`
+                opens the signup form itself. The session made there is
+                shared with this page through sessionStorage. */}
+            <div className="between">
+              <Link to="/revisions?mode=signup" className="link quiet">
                 יצירת חשבון חדש
               </Link>
               <button
@@ -920,324 +854,227 @@ export default function AccountPage() {
                   setForgotPasswordMode(true)
                 }}
                 disabled={authing}
-                className="underline-offset-4 transition-colors hover:text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+                className="link quiet"
               >
                 שכחתי סיסמה
               </button>
             </div>
           </form>
-        ) : (
-          /* ── Authenticated dashboard ── */
-          <div className="space-y-6">
-            {/* Profile card */}
-            <section className="rounded-2xl border border-border/60 bg-white/[0.015] p-6 md:p-8">
-              <div className="mb-5 flex items-center justify-between gap-3">
-                <h2 className="flex items-center gap-2 text-lg font-bold text-fg">
-                  <Crown className="h-4 w-4 text-accent" />
-                  פרטי החשבון
-                </h2>
-                <button
-                  onClick={signOut}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-[11px] text-fg-muted transition-colors hover:border-destructive/40 hover:text-destructive"
-                >
-                  <LogOut className="h-3 w-3" />
-                  התנתק
-                </button>
-              </div>
+        </div>
+</Gate>
+      ) : (
+        /* ── Authenticated dashboard ── */
+        <div className="wrap area">
+          <header>
+            <div>
+              <h1>החשבון שלי</h1>
+              <p>
+                <bdi dir="ltr">{profile?.email || sessionEmail || '—'}</bdi>
+              </p>
+            </div>
+            <button type="button" onClick={signOut} className="btn btn-s">
+              התנתקות
+            </button>
+          </header>
 
-              <div className="space-y-2.5">
-                <ProfileRow
-                  icon={<Mail className="h-3.5 w-3.5 text-accent" />}
-                  label="כתובת מייל"
-                >
-                  <span dir="ltr" className="font-mono text-sm text-fg">
-                    {profile?.email || sessionEmail || '—'}
-                  </span>
-                </ProfileRow>
-
-                <ProfileRow
-                  icon={<Crown className="h-3.5 w-3.5 text-accent" />}
-                  label="תוכנית"
-                >
-                  <PlanBadge plan={profile?.plan || 'free'} label={profile?.planLabel || 'חינם'} />
-                </ProfileRow>
-
-                <ProfileRow
-                  icon={<KeyIcon className="h-3.5 w-3.5 text-accent" />}
-                  label="מפתח מוצר"
-                >
-                  {profile?.keyLast8 ? (
-                    <span dir="ltr" className="font-mono text-sm tracking-wide text-fg">
-                      …{profile.keyLast8}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-fg-muted">לא מומש מפתח</span>
-                  )}
-                </ProfileRow>
-
-                <ValidityRow profile={profile ?? null} />
-
-                {/* Marketing opt-in toggle. Sits inside the
-                    profile rows so the user reads it as part of
-                    "my account settings", not a buried preference.
-                    Visually matches a ProfileRow but the right-hand
-                    slot holds an interactive switch. Optimistically
-                    updates the UI on flip + rolls back if the
-                    backend rejects. */}
-                <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-bg-elevated px-3 py-2.5">
-                  <div className="flex items-center gap-2 text-sm">
-                    <Mail className="h-3.5 w-3.5 text-accent" />
-                    <span className="text-fg-muted">התראות במייל</span>
-                  </div>
-                  <MarketingToggle
-                    enabled={profile?.marketingOptIn ?? false}
-                    saving={marketingSaving}
-                    onChange={(v) => void handleMarketingToggle(v)}
-                  />
-                </div>
-                <p className="-mt-1 px-1 text-[11px] text-fg-muted">
-                  קבלת הצעות מיוחדות, מבצעים ועדכוני מוצר. ניתן לשנות בכל עת.
-                </p>
-                {marketingError && (
-                  <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                    {marketingError}
-                  </div>
-                )}
-              </div>
-
-              {/* Change password */}
-              <div className="mt-5 border-t border-border pt-5">
-                {resetSent ? (
-                  <div className="flex items-start gap-2 rounded-md border border-success/40 bg-success/10 px-3 py-2.5 text-xs text-success">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
-                    <span>
-                      קישור לאיפוס סיסמה נשלח ל-
-                      <span dir="ltr" className="font-mono">
-                        {sessionEmail || profile?.email}
-                      </span>
-                      . בדוק את תיבת הדואר שלך (כולל ספאם).
-                    </span>
-                  </div>
+          {/* Subscriptions */}
+          <section>
+            <h2>המנוי</h2>
+            {subs.length === 0 ? (
+              <div>
+                {/* "No subscriptions" here means "no PayPal subscription
+                    record" — which is NOT the same as having no plan. A plan
+                    set from the admin panel, a granted key and a trial all
+                    land here with real, working access, and flatly telling
+                    those users they have nothing contradicts the app they're
+                    signed into. */}
+                {profileHasAccess(profile) ? (
+                  <GrantedPlanNotice profile={profile!} />
                 ) : (
-                  <>
-                    <button
-                      type="button"
-                      disabled={resetSending}
-                      // Wrap in arrow so the MouseEvent React passes
-                      // doesn't get coerced into the new optional
-                      // `overrideEmail` string parameter.
-                      onClick={() => void handleSendResetEmail()}
-                      className="flex w-full items-center justify-center gap-2 rounded-md border border-border bg-bg-elevated px-4 py-2.5 text-sm font-medium text-fg transition-colors hover:bg-bg-faint disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {resetSending ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Lock className="h-3.5 w-3.5" />
-                      )}
-                      שנה סיסמה (שלח קישור איפוס למייל)
-                    </button>
-                    {resetError && (
-                      <div className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                        {resetError}
-                      </div>
-                    )}
-                  </>
+                  <p className="big">אין לכם מנוי פעיל כרגע.</p>
+                )}
+                {goError && <Problem>{goError}</Problem>}
+                <div className="actions">
+                  <button type="button" disabled={going} onClick={() => void handleGoBuy()} className="btn btn-p">
+                    {going && <Loader2 className="ic spin" aria-hidden />}
+                    {profile?.keyLast8 ? 'חידוש המנוי שלי' : 'לקניית רישיון'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRedeemOpen((o) => !o)
+                      setRedeemError(null)
+                    }}
+                    className="btn btn-s"
+                  >
+                    מימוש מפתח מוצר
+                  </button>
+                </div>
+                {redeemDone ? (
+                  <p className="done" role="status">
+                    המפתח הופעל. מרעננים את החשבון…
+                  </p>
+                ) : (
+                  redeemOpen && (
+                    <form onSubmit={handleRedeem} className="form redeem">
+                      <Field
+                        label="מפתח מוצר"
+                        value={redeemKey}
+                        onChange={(v) => setRedeemKey(v.toUpperCase())}
+                        placeholder="XXXX-XXXX-XXXX-XXXX"
+                        autoFocus
+                      />
+                      {redeemError && <Problem>{redeemError}</Problem>}
+                      <button type="submit" disabled={redeeming} className="btn btn-p">
+                        {redeeming && <Loader2 className="ic spin" aria-hidden />}
+                        הפעלת מפתח
+                      </button>
+                    </form>
+                  )
                 )}
               </div>
-            </section>
+            ) : (
+              <ul className="subs">
+                {subs.map((s) => (
+                  <SubscriptionCard
+                    key={s.subscriptionId}
+                    sub={s}
+                    onCancel={() => setPendingCancelId(s.subscriptionId)}
+                    onSwitchPlan={() => void handleSwitchPlan(s.subscriptionId, s.planDays)}
+                    onChangeTier={(t) => void handleChangeTier(s.subscriptionId, t)}
+                    switchingThisSub={switchingSubId === s.subscriptionId}
+                    switchError={switchingSubId === null && switchError ? switchError : null}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
 
-            {/* Subscriptions */}
-            <section className="rounded-2xl border border-border/60 bg-white/[0.015] p-6 md:p-8">
-              <h2 className="mb-5 flex items-center gap-2 text-lg font-bold text-fg">
-                <Shield className="h-4 w-4 text-accent" />
-                המנוי שלך
-              </h2>
-              {subs.length === 0 ? (
-                <div className="rounded-md border border-border bg-bg-elevated px-4 py-6 text-center text-sm text-fg-muted">
-                  {/* "No subscriptions" here means "no PayPal subscription
-                      record" — which is NOT the same as having no plan. A plan
-                      set from the admin panel, a granted key and a trial all
-                      land here with real, working access, and flatly telling
-                      those users they have nothing contradicts the app they're
-                      signed into. */}
-                  {profileHasAccess(profile) ? (
-                    <GrantedPlanNotice profile={profile!} />
-                  ) : (
-                    'אין לך מנוי פעיל כרגע.'
-                  )}
-                  {goError && (
-                    <div className="mt-2 text-xs text-destructive">{goError}</div>
-                  )}
-                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      disabled={going}
-                      onClick={() => void handleGoBuy()}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-bg transition-colors hover:bg-primary-hover disabled:opacity-60"
-                    >
-                      {going ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <Crown className="h-3 w-3" />
-                      )}
-                      {profile?.keyLast8 ? 'חידוש המנוי שלי' : 'לקניית רישיון'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRedeemOpen((o) => !o)
-                        setRedeemError(null)
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-fg transition-colors hover:bg-bg-elevated"
-                    >
-                      <KeyIcon className="h-3 w-3" />
-                      מימוש מפתח מוצר
-                    </button>
-                  </div>
-                  {redeemDone ? (
-                    <div className="mt-4 flex items-center justify-center gap-1.5 text-xs text-success">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      המפתח הופעל! מרעננים את החשבון…
-                    </div>
-                  ) : (
-                    redeemOpen && (
-                      <form
-                        onSubmit={handleRedeem}
-                        className="mx-auto mt-4 max-w-xs space-y-3 text-right"
-                      >
-                        <AuthInput
-                          label="מפתח מוצר"
-                          value={redeemKey}
-                          onChange={(v) => setRedeemKey(v.toUpperCase())}
-                          placeholder="XXXX-XXXX-XXXX-XXXX"
-                          autoFocus
-                        />
-                        {redeemError && <AuthError message={redeemError} />}
-                        <AuthButton busy={redeeming}>הפעלת מפתח</AuthButton>
-                      </form>
-                    )
-                  )}
-                </div>
-              ) : (
-                <ul className="space-y-3">
-                  {subs.map((s) => (
-                    <SubscriptionCard
-                      key={s.subscriptionId}
-                      sub={s}
-                      onCancel={() => setPendingCancelId(s.subscriptionId)}
-                      onSwitchPlan={() =>
-                        void handleSwitchPlan(s.subscriptionId, s.planDays)
-                      }
-                      onChangeTier={(t) => void handleChangeTier(s.subscriptionId, t)}
-                      switchingThisSub={switchingSubId === s.subscriptionId}
-                      switchError={
-                        switchingSubId === null && switchError
-                          ? switchError
-                          : null
-                      }
-                    />
-                  ))}
-                </ul>
-              )}
-            </section>
+          {/* Profile */}
+          <section>
+            <h2>הפרטים</h2>
+            <div className="rows">
+              <ProfileRow label="תוכנית">
+                <PlanBadge plan={profile?.plan || 'free'} label={profile?.planLabel || 'חינם'} />
+              </ProfileRow>
+              <ValidityRow profile={profile ?? null} />
+              <ProfileRow label="מפתח מוצר">
+                {profile?.keyLast8 ? (
+                  <bdi dir="ltr" className="mono">
+                    …{profile.keyLast8}
+                  </bdi>
+                ) : (
+                  <span className="muted">לא מומש מפתח</span>
+                )}
+              </ProfileRow>
+              {/* Marketing opt-in. Optimistic: updates at once, and goes back
+                  if the server refuses. */}
+              <ProfileRow label="התראות במייל" about="הצעות, מבצעים ועדכוני מוצר">
+                <MarketingToggle
+                  enabled={profile?.marketingOptIn ?? false}
+                  saving={marketingSaving}
+                  onChange={(v) => void handleMarketingToggle(v)}
+                />
+              </ProfileRow>
+              {marketingError && <Problem>{marketingError}</Problem>}
+              {/* Change password */}
+              <ProfileRow label="סיסמה" about={resetSent ? undefined : 'נשלח למייל שלכם קישור להחלפה'}>
+                {resetSent ? (
+                  <span className="done" role="status">
+                    הקישור נשלח. כדאי לבדוק גם בספאם.
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={resetSending}
+                    // Wrap in arrow so the MouseEvent React passes
+                    // doesn't get coerced into the new optional
+                    // `overrideEmail` string parameter.
+                    onClick={() => void handleSendResetEmail()}
+                    className="btn btn-s btn-sm"
+                  >
+                    {resetSending && <Loader2 className="ic spin" aria-hidden />}
+                    החלפת סיסמה
+                  </button>
+                )}
+              </ProfileRow>
+              {resetError && <Problem>{resetError}</Problem>}
+            </div>
+          </section>
 
-            {/* Computers signed in to this account */}
-            {token && <MyComputers token={token} />}
+          {/* Computers signed in to this account */}
+          {token && <MyComputers token={token} />}
 
-            {/* Billing history (collapsed by default) */}
-            <section className="rounded-2xl border border-border/60 bg-white/[0.015] p-6 md:p-8">
-              <button
-                onClick={toggleBilling}
-                className="flex w-full items-center justify-between gap-3 text-right"
-              >
-                <h2 className="flex items-center gap-2 text-lg font-bold text-fg">
-                  <Receipt className="h-4 w-4 text-accent" />
-                  היסטוריית תשלומים
-                </h2>
-                <span className="text-xs text-fg-muted">
-                  {billingOpen ? 'הסתר' : 'הצג'}
-                </span>
+          {/* Billing history (collapsed by default) */}
+          <section>
+            <h2>תשלומים</h2>
+            <div>
+              <button type="button" onClick={toggleBilling} aria-expanded={billingOpen} className="btn btn-s">
+                {billingOpen ? 'הסתרת התשלומים' : 'הצגת כל התשלומים'}
               </button>
-
               {billingOpen && (
-                <div className="mt-5">
+                <div className="bills">
                   {billingLoading ? (
-                    <div className="flex items-center justify-center gap-2 py-6 text-sm text-fg-muted">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      טוען נתונים…
+                    <div className="wait" role="status">
+                      <Loader2 className="ic spin" aria-hidden />
+                      טוענים את התשלומים…
                     </div>
                   ) : billingError ? (
-                    <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs text-destructive">
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
-                      <div className="flex-1">
-                        {billingError}
-                        <button
-                          onClick={() => void loadBilling()}
-                          className="mr-2 underline hover:no-underline"
-                        >
-                          נסה שוב
-                        </button>
-                      </div>
-                    </div>
+                    <Problem>
+                      {billingError}{' '}
+                      <button type="button" onClick={() => void loadBilling()} className="link">
+                        לנסות שוב
+                      </button>
+                    </Problem>
                   ) : transactions && transactions.length > 0 ? (
                     <>
-                      <div className="overflow-hidden rounded-md border border-border">
-                        <table className="w-full text-right text-xs">
-                          <thead className="bg-bg-elevated text-fg-muted">
+                      <div className="table-wrap">
+                        <table className="tbl">
+                          <thead>
                             <tr>
-                              <th className="px-3 py-2 font-medium">תאריך</th>
-                              <th className="px-3 py-2 font-medium">סכום</th>
-                              <th className="px-3 py-2 font-medium">סטטוס</th>
-                              <th className="px-3 py-2 font-medium">מס׳ עסקה</th>
+                              <th>תאריך</th>
+                              <th>סכום</th>
+                              <th>מצב</th>
+                              <th>מס׳ עסקה</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-border">
+                          <tbody>
                             {transactions.map((t) => (
                               <tr key={t.transactionId}>
-                                <td className="px-3 py-2 text-fg">
-                                  {formatDateTime(t.time)}
+                                <td>{formatDateTime(t.time)}</td>
+                                <td>
+                                  <bdi dir="ltr">
+                                    {t.amountValue} {t.amountCurrency}
+                                  </bdi>
                                 </td>
-                                <td className="px-3 py-2 font-medium text-fg" dir="ltr">
-                                  {t.amountValue} {t.amountCurrency}
-                                </td>
-                                <td className="px-3 py-2">
+                                <td>
                                   <TxStatusBadge status={t.status} />
                                 </td>
-                                <td
-                                  className="px-3 py-2 text-fg-muted"
-                                  dir="ltr"
-                                  title={t.transactionId}
-                                >
-                                  {t.transactionId.slice(-10)}
+                                <td title={t.transactionId}>
+                                  <bdi dir="ltr">{t.transactionId.slice(-10)}</bdi>
                                 </td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
-                      <div className="mt-3 flex items-center justify-between text-[11px] text-fg-muted">
-                        <span>הנתונים נמשכים ישירות מחברת הסליקה בזמן אמת.</span>
-                        <button
-                          onClick={() => void loadBilling()}
-                          className="inline-flex items-center gap-1 hover:text-fg"
-                        >
-                          <RefreshCw className="h-3 w-3" />
-                          רענן
+                      <p className="muted between">
+                        הנתונים מגיעים ישירות מחברת הסליקה.
+                        <button type="button" onClick={() => void loadBilling()} className="link quiet">
+                          רענון
                         </button>
-                      </div>
+                      </p>
                     </>
                   ) : (
-                    <div className="rounded-md border border-border bg-bg-elevated px-4 py-6 text-center text-sm text-fg-muted">
-                      אין עדיין חיובים להציג.
-                    </div>
+                    <p className="muted">אין עדיין תשלומים להציג.</p>
                   )}
                 </div>
               )}
-            </section>
-          </div>
-        )}
-      </div>
-
+            </div>
+          </section>
+        </div>
+      )}
+    </FlPage>
       {/* Cancel-subscription dialog: shows exactly what cancelling means
           (refund, fee, when access ends) before anything happens. */}
       {pendingCancelId && token && (
@@ -1248,24 +1085,33 @@ export default function AccountPage() {
           onCancelled={() => void refreshStatus()}
         />
       )}
-    </motion.div>
+    </>
   )
 }
 
-function ProfileRow({
-  icon,
-  label,
-  children,
-}: {
-  icon: React.ReactNode
-  label: string
-  children: React.ReactNode
-}) {
+function Field({ label, onChange, ...input }: { label: string; onChange: (v: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'>) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-bg-elevated px-3 py-2.5">
-      <div className="flex items-center gap-2 text-sm">
-        {icon}
-        <span className="text-fg-muted">{label}</span>
+    <label className="field">
+      <span className="lbl">{label}</span>
+      <input className="input" dir="ltr" required onChange={(e) => onChange(e.target.value)} {...input} />
+    </label>
+  )
+}
+
+function Problem({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="note err" role="alert">
+      <div>{children}</div>
+    </div>
+  )
+}
+
+function ProfileRow({ label, about, children }: { label: string; about?: string; children: React.ReactNode }) {
+  return (
+    <div className="row">
+      <div>
+        {label}
+        {about && <small>{about}</small>}
       </div>
       <div>{children}</div>
     </div>
@@ -1275,14 +1121,9 @@ function ProfileRow({
 /**
  * "בתוקף עד" row with state-aware rendering. Four cases:
  *   1. Admin           → "ללא הגבלה" (admins don't expire)
- *   2. No key at all   → "—" with muted text (user never redeemed)
- *   3. Key expired     → "פג תוקף" in destructive color, red calendar
- *   4. Key valid       → formatted date in normal text, green calendar
- *
- * Earlier this just printed the raw date even when it was in the
- * past, which confused users into thinking their key was still
- * good — the user explicitly asked to surface "פג תוקף" in that
- * case so there's no ambiguity.
+ *   2. No key at all   → "—" (user never redeemed)
+ *   3. Key expired     → "פג תוקף", in the colour of a fault
+ *   4. Key valid       → the date
  */
 function ValidityRow({ profile }: { profile: Profile | null }) {
   const isAdmin = profile?.plan === 'admin'
@@ -1290,43 +1131,21 @@ function ValidityRow({ profile }: { profile: Profile | null }) {
   // plan wasn't bought: an admin grant has no end date, and a trial's end
   // lives on the account. Older backends only send `validUntil`.
   const validUntil = profile?.accessUntil ?? profile?.validUntil ?? null
-  const expired = validUntil
-    ? Date.parse(validUntil) <= Date.now()
-    : false
-
-  let iconColor: string
-  let content: React.ReactNode
-
-  if (isAdmin) {
-    iconColor = 'text-success'
-    content = <span className="text-sm text-fg">ללא הגבלה</span>
-  } else if (!validUntil && profileHasAccess(profile)) {
-    // A plan set from the admin panel lives on the account, not on a product
-    // key, so there is no expiry date to print — but the access is real. "—"
-    // read as "nothing here", which is how an Ultra user ended up looking free.
-    iconColor = 'text-success'
-    content = <span className="text-sm text-fg">ללא הגבלה</span>
-  } else if (!validUntil) {
-    iconColor = 'text-fg-muted'
-    content = <span className="text-xs text-fg-muted">—</span>
-  } else if (expired) {
-    iconColor = 'text-destructive'
-    content = (
-      <span className="text-sm font-semibold text-destructive">
-        פג תוקף ({formatDate(validUntil)})
-      </span>
-    )
-  } else {
-    iconColor = 'text-success'
-    content = <span className="text-sm text-fg">{formatDate(validUntil)}</span>
-  }
-
+  const expired = validUntil ? Date.parse(validUntil) <= Date.now() : false
   return (
-    <ProfileRow
-      icon={<Calendar className={`h-3.5 w-3.5 ${iconColor}`} />}
-      label="בתוקף עד"
-    >
-      {content}
+    <ProfileRow label="בתוקף עד">
+      {isAdmin || (!validUntil && profileHasAccess(profile)) ? (
+        // A plan set from the admin panel lives on the account, not on a product
+        // key, so there is no expiry date to print — but the access is real. "—"
+        // read as "nothing here", which is how an Ultra user ended up looking free.
+        'ללא הגבלה'
+      ) : !validUntil ? (
+        <span className="muted">—</span>
+      ) : expired ? (
+        <b className="bad">פג תוקף ({formatDate(validUntil)})</b>
+      ) : (
+        formatDate(validUntil)
+      )}
     </ProfileRow>
   )
 }
@@ -1348,18 +1167,18 @@ function GrantedPlanNotice({ profile }: { profile: Profile }) {
   const detail = ((): string => {
     switch (profile.accessSource) {
       case 'admin':
-        return 'חשבון ניהול — גישה מלאה לכל התכונות.'
+        return 'חשבון ניהול, גישה מלאה לכל התכונות.'
       case 'beta':
-        return 'גרסת בטא — כל התכונות פתוחות לכולם בתקופה הזו.'
+        return 'גרסת בטא, כל התכונות פתוחות לכולם בתקופה הזו.'
       case 'grant':
-        return 'המנוי הוענק לך על ידי ההנהלה, ללא חיוב ובלי תאריך סיום.'
+        return 'המנוי הוענק לכם על ידי ההנהלה, ללא חיוב ובלי תאריך סיום.'
       case 'trial':
         return until
-          ? `תקופת התנסות — בתוקף עד ${formatDate(until)}.`
+          ? `תקופת התנסות, בתוקף עד ${formatDate(until)}.`
           : 'תקופת התנסות פעילה.'
       case 'key':
         return until
-          ? `הופעל באמצעות מפתח מוצר — בתוקף עד ${formatDate(until)}.`
+          ? `הופעל באמצעות מפתח מוצר, בתוקף עד ${formatDate(until)}.`
           : 'הופעל באמצעות מפתח מוצר.'
       default:
         return until ? `בתוקף עד ${formatDate(until)}.` : 'המנוי פעיל.'
@@ -1367,15 +1186,10 @@ function GrantedPlanNotice({ profile }: { profile: Profile }) {
   })()
 
   return (
-    <div className="rounded-md border border-success/30 bg-success/5 px-4 py-4">
-      <div className="flex items-center justify-center gap-2 text-sm font-semibold text-fg">
-        <Crown className="h-4 w-4 text-success" />
-        <span>מנוי {label} פעיל</span>
-      </div>
-      <p className="mt-1.5 text-xs text-fg-muted">{detail}</p>
-      <p className="mt-1 text-xs text-fg-muted">
-        אין כאן חיוב תקופתי לניהול — כל התכונות של המסלול זמינות בתוכנה.
-      </p>
+    <div>
+      <p className="big">מנוי {label} פעיל</p>
+      <p>{detail}</p>
+      <p className="muted">אין כאן חיוב תקופתי לניהול. כל התכונות של המסלול זמינות בתוכנה.</p>
     </div>
   )
 }
@@ -1383,19 +1197,7 @@ function GrantedPlanNotice({ profile }: { profile: Profile }) {
 function PlanBadge({ plan, label }: { plan: Profile['plan']; label: string }) {
   // `plan` still only distinguishes admin / paid / free; the LABEL carries the
   // real tier name, so an Ultra user reads "Ultra" here rather than "Pro".
-  const cls =
-    plan === 'admin'
-      ? 'border-primary/40 bg-primary/15 text-primary'
-      : plan === 'pro'
-        ? 'border-success/40 bg-success/15 text-success'
-        : 'border-border bg-bg-elevated text-fg-muted'
-  return (
-    <span
-      className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${cls}`}
-    >
-      {label}
-    </span>
-  )
+  return <b className={plan === 'free' ? undefined : 'good'}>{label}</b>
 }
 
 function SubscriptionCard({
@@ -1445,13 +1247,7 @@ function SubscriptionCard({
           : status === 'EXPIRED'
             ? 'פג תוקף'
             : status || 'לא ידוע'
-  const statusColor = isCancelled
-    ? 'text-fg-muted'
-    : isActive
-      ? 'text-success'
-      : isPastDue || isSuspended
-        ? 'text-destructive'
-        : 'text-accent'
+  const statusColor = isCancelled ? 'muted' : isActive ? 'good' : isPastDue || isSuspended ? 'bad' : 'warm'
 
   // The "שינוי תוכנית" affordance only makes sense while the
   // subscription is ACTIVE. An ended one gets "חידוש המנוי" instead —
@@ -1468,181 +1264,93 @@ function SubscriptionCard({
     : []
 
   return (
-    <li className="rounded-md border border-border bg-bg-elevated p-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
+    <li>
+      <div className="between top">
         <div>
-          <div className="text-sm font-semibold text-fg">
-            {`מסלול ${TIER_LABEL[currentTier]}`}
-            <span className="mr-1.5 text-xs font-normal text-fg-muted">
-              · {sub.cycleLabel}
-            </span>
-          </div>
-          <div className="mt-0.5 text-xs text-fg-muted">
+          <p className="big">
+            מסלול {TIER_LABEL[currentTier]} <small>{sub.cycleLabel}</small>
+          </p>
+          <p>
             {sub.price !== null
-              ? `${sub.price} ${sub.currency} ${sub.cycleLabel === 'שנתי' ? 'לשנה' : 'לחודש'}`
+              ? `${sub.currency === 'ILS' ? '₪' : `${sub.currency} `}${sub.price} ${sub.cycleLabel === 'שנתי' ? 'לשנה' : 'לחודש'}`
               : '—'}
-          </div>
+          </p>
         </div>
-        {/* Status + "שינוי תוכנית" affordance — sit side-by-side,
-            with the link to the RIGHT of the status text per user's
-            request. The link only renders for active subscriptions
-            (otherwise the user has nothing to switch FROM). */}
-        <div className="flex items-center gap-2">
-          {canSwitch && (
-            <>
-              <button
-                type="button"
-                onClick={onSwitchPlan}
-                disabled={switchingThisSub}
-                title={
-                  sub.planDays === 30
-                    ? 'מעבר למסלול שנתי'
-                    : 'מעבר למסלול חודשי'
-                }
-                className="inline-flex items-center gap-1 text-xs text-fg-muted underline-offset-4 transition-colors hover:text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {switchingThisSub ? (
-                  <>
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                    טוען…
-                  </>
-                ) : (
-                  'שינוי תוכנית'
-                )}
-              </button>
-              <span className="text-xs text-fg-faint" aria-hidden>
-                ·
-              </span>
-            </>
-          )}
-          {isEnded && (
-            <>
-              <button
-                type="button"
-                // Renews at the SAME tier the plan ended on, so a lapsed Pro
-                // buyer isn't dropped onto some other default plan. Runs
-                // through the renewal token: the existing key is extended,
-                // not a second one minted.
-                onClick={() => onChangeTier(currentTier)}
-                disabled={switchingThisSub}
-                className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-bg transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {switchingThisSub ? (
-                  <>
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                    טוען…
-                  </>
-                ) : (
-                  'חידוש המנוי'
-                )}
-              </button>
-              <span className="text-xs text-fg-faint" aria-hidden>
-                ·
-              </span>
-            </>
-          )}
-          <span className={`text-xs font-medium ${statusColor}`}>
-            {statusLabel}
-          </span>
-        </div>
+        <b className={statusColor}>{statusLabel}</b>
       </div>
 
-      {switchError && (
-        <div className="mb-3 rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-[11px] text-destructive">
-          {switchError}
-        </div>
-      )}
+      {switchError && <Problem>{switchError}</Problem>}
 
-      <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-xs">
-        <div>
-          <div className="text-fg-muted">התחיל ב-</div>
-          <div className="mt-0.5 text-fg">{formatDate(sub.startedAt)}</div>
-        </div>
-        <div>
-          <div className="text-fg-muted">
-            {/* The tense has to follow the date. "מסתיים ב-" beside a date
-                that has already gone by reads as if the plan were still
-                running. An active plan whose renewal date has passed is a
-                payment still being retried — it hasn't ended, so it gets its
-                own wording rather than "הסתיים". */}
-            {(() => {
-              const t = Date.parse(String(sub.expiresAt ?? ''))
-              const past = Number.isFinite(t) && t < Date.now()
-              if (isCancelled) return past ? 'הסתיים ב-' : 'מסתיים ב-'
-              return past ? 'היה אמור להתחדש ב-' : 'מתחדש ב-'
-            })()}
-          </div>
-          <div className="mt-0.5 text-fg">{formatDate(sub.expiresAt)}</div>
-        </div>
-      </div>
-
-      {tierTargets.length > 0 && (
-        <div className="mt-4 border-t border-border pt-3">
-          <div className="mb-2 text-xs font-medium text-fg-muted">שינוי מסלול</div>
-          <div className="flex flex-wrap gap-2">
-            {tierTargets.map((t) => {
-              const isUpgrade = tierRank(t) > tierRank(currentTier)
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => onChangeTier(t)}
-                  disabled={switchingThisSub}
-                  title={
-                    isUpgrade
-                      ? `שדרוג ל-${TIER_LABEL[t]} — מיידי, בתשלום ההפרש על הזמן שנשאר`
-                      : `מעבר ל-${TIER_LABEL[t]} — יחל בסוף תקופת החיוב הנוכחית`
-                  }
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-                    isUpgrade
-                      ? 'border-accent/50 text-accent hover:bg-accent/10'
-                      : 'border-border text-fg-muted hover:bg-bg-elevated hover:text-fg'
-                  }`}
-                >
-                  {isUpgrade ? (
-                    <ArrowUp className="h-3 w-3" />
-                  ) : (
-                    <ArrowDown className="h-3 w-3" />
-                  )}
-                  {isUpgrade ? 'שדרוג ל-' : 'מעבר ל-'}
-                  {TIER_LABEL[t]}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
-      {isActive && !isCancelled && (
-        <button
-          onClick={onCancel}
-          className="mt-4 w-full rounded-md border border-destructive/40 px-3 py-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
+      <div className="rows">
+        <ProfileRow label="התחיל ב־">{formatDate(sub.startedAt)}</ProfileRow>
+        {/* The tense has to follow the date. "מסתיים ב-" beside a date
+            that has already gone by reads as if the plan were still
+            running. An active plan whose renewal date has passed is a
+            payment still being retried — it hasn't ended, so it gets its
+            own wording rather than "הסתיים". */}
+        <ProfileRow
+          label={(() => {
+            const t = Date.parse(String(sub.expiresAt ?? ''))
+            const past = Number.isFinite(t) && t < Date.now()
+            if (isCancelled) return past ? 'הסתיים ב־' : 'מסתיים ב־'
+            return past ? 'היה אמור להתחדש ב־' : 'מתחדש ב־'
+          })()}
         >
-          ביטול המנוי
-        </button>
-      )}
+          {formatDate(sub.expiresAt)}
+        </ProfileRow>
+      </div>
+
+      <div className="actions">
+        {isEnded && (
+          <button
+            type="button"
+            // Renews at the SAME tier the plan ended on, so a lapsed Pro
+            // buyer isn't dropped onto some other default plan. Runs
+            // through the renewal token: the existing key is extended,
+            // not a second one minted.
+            onClick={() => onChangeTier(currentTier)}
+            disabled={switchingThisSub}
+            className="btn btn-p"
+          >
+            {switchingThisSub ? 'טוען…' : 'חידוש המנוי'}
+          </button>
+        )}
+        {canSwitch && (
+          <button type="button" onClick={onSwitchPlan} disabled={switchingThisSub} className="btn btn-s">
+            {switchingThisSub ? 'טוען…' : sub.planDays === 30 ? 'מעבר לתשלום שנתי' : 'מעבר לתשלום חודשי'}
+          </button>
+        )}
+        {tierTargets.map((t) => {
+          const isUpgrade = tierRank(t) > tierRank(currentTier)
+          return (
+            <button
+              key={t}
+              type="button"
+              onClick={() => onChangeTier(t)}
+              disabled={switchingThisSub}
+              title={
+                isUpgrade
+                  ? `שדרוג ל-${TIER_LABEL[t]}: מיידי, בתשלום ההפרש על הזמן שנשאר`
+                  : `מעבר ל-${TIER_LABEL[t]}: יחל בסוף תקופת החיוב הנוכחית`
+              }
+              className="btn btn-s"
+            >
+              {isUpgrade ? 'שדרוג ל־' : 'מעבר ל־'}
+              {TIER_LABEL[t]}
+            </button>
+          )
+        })}
+        {isActive && !isCancelled && (
+          <button type="button" onClick={onCancel} className="btn btn-g bad">
+            ביטול המנוי
+          </button>
+        )}
+      </div>
     </li>
   )
 }
 
-/**
- * Settings-style toggle with a clearly distinct visual between
- * on and off states. Previous version used a 30%-opacity success
- * bg vs the elevated bg, which looked nearly identical in dark
- * mode — user couldn't tell at a glance which state they were in.
- *
- * New design borrows the iOS pattern:
- *   - ON  → SOLID success green pill, thumb pinned right (RTL
- *           reading order: right = active), tiny "פעיל" badge
- *           inside the pill for absolute clarity.
- *   - OFF → muted gray pill (darker than the row bg so it stands
- *           out), thumb pinned left, "כבוי" badge inside the pill.
- *
- * The state label sits INSIDE the pill on the opposite side of
- * the thumb, so the user reads the pill as a labeled control
- * rather than a mystery switch. Larger overall size (48×26) so
- * the label fits at a readable size.
- */
+/** The app's switch: a square one, orange when it is on. */
 function MarketingToggle({
   enabled,
   saving,
@@ -1657,40 +1365,11 @@ function MarketingToggle({
       type="button"
       role="switch"
       aria-checked={enabled}
+      aria-label="התראות במייל"
       disabled={saving}
       onClick={() => onChange(!enabled)}
-      className={`relative inline-flex h-7 w-[68px] shrink-0 cursor-pointer items-center rounded-full px-1 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-        enabled
-          ? 'bg-success'
-          : 'bg-fg-faint/30 ring-1 ring-inset ring-border'
-      }`}
-    >
-      {/* The label sits INSIDE the pill on the side OPPOSITE to the
-          thumb's resting position — so when ON the label "פעיל" is
-          on the LEFT (under the thumb-on-right), when OFF the label
-          "כבוי" is on the RIGHT (under the thumb-on-left). Same
-          pattern iOS uses with the 1/0 inside system switches. */}
-      <span
-        className={`absolute top-1/2 -translate-y-1/2 text-[9px] font-bold uppercase tracking-wider pointer-events-none transition-colors ${
-          enabled ? 'left-2 text-bg/80' : 'right-2 text-fg-muted'
-        }`}
-      >
-        {enabled ? 'פעיל' : 'כבוי'}
-      </span>
-
-      {/* Thumb — solid cream circle so it pops against either the
-          green or gray bg. Negative translate-x here is the RTL-
-          aware way to move "right" vs "left" in the pill. */}
-      <span
-        className={`relative z-10 inline-block h-5 w-5 rounded-full bg-fg shadow-md transition-transform ${
-          enabled ? 'translate-x-0' : '-translate-x-[40px]'
-        }`}
-        aria-hidden
-      />
-      <span className="sr-only">
-        {enabled ? 'מקבל התראות במייל' : 'לא מקבל התראות במייל'}
-      </span>
-    </button>
+      className="switch"
+    />
   )
 }
 
@@ -1698,11 +1377,6 @@ function TxStatusBadge({ status }: { status: string }) {
   const s = status.toUpperCase()
   const good = s === 'COMPLETED' || s === 'CAPTURED'
   const pending = s === 'PENDING' || s === 'PARTIALLY_REFUNDED'
-  const cls = good
-    ? 'border-success/40 bg-success/15 text-success'
-    : pending
-      ? 'border-accent/40 bg-accent/15 text-accent'
-      : 'border-destructive/40 bg-destructive/15 text-destructive'
   const label = good
     ? 'הושלם'
     : pending
@@ -1712,9 +1386,5 @@ function TxStatusBadge({ status }: { status: string }) {
         : s === 'DECLINED'
           ? 'נדחה'
           : s
-  return (
-    <span className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${cls}`}>
-      {label}
-    </span>
-  )
+  return <span className={good ? 'good' : pending ? 'warm' : 'bad'}>{label}</span>
 }

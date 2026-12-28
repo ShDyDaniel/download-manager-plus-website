@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import { Check, Copy, ExternalLink, Info, Settings, ShieldCheck } from 'lucide-react'
+import { Check, Copy, ExternalLink, Info, ShieldCheck } from 'lucide-react'
+import { Part } from './site/ToolPage'
+import help from '../assets/screens/help.webp'
 
 /**
  * Shared view of the three support landings (/support, /device-check,
@@ -15,38 +17,14 @@ const MARK = '/logo-mark.svg?v=1'
 export function SupportPath() {
   return (
     <>
-      <b>הגדרות</b> ← <b>תמיכה</b> ← <b>הזנת קוד תמיכה</b>
+      <b>הגדרות</b>, ליד <b>קוד תמיכה</b>
     </>
   )
 }
 
-/** Small sketch of the app's Settings → "תמיכה" section. */
-export function SettingsMini({ caption }: { caption: string }) {
-  return (
-    <figure className="smini">
-      <figcaption>{caption}</figcaption>
-      <div className="win">
-        <div className="bar">
-          <i />
-          <i />
-          <i />
-          <span>
-            <Settings className="ic" aria-hidden />
-            הגדרות
-          </span>
-        </div>
-        <div className="sec">
-          <div className="txt">
-            <b>תמיכה</b>
-            <small>
-              קיבלת קוד מצוות התמיכה? הזינו אותו כאן. התוכנה תבדוק שהכול עובד ותשלח את התוצאה לתמיכה.
-            </small>
-          </div>
-          <span className="fbtn">הזנת קוד תמיכה</span>
-        </div>
-      </div>
-    </figure>
-  )
+/** Where the code goes: that row of the app's settings, as it is there. */
+export function SettingsMini() {
+  return <Part src={help} alt="השורה ״קוד תמיכה״ בהגדרות של התוכנה" part={[264, 350, 672, 76]} />
 }
 
 /** Preview of the consent windows the app shows before a remote-support
@@ -186,7 +164,7 @@ export function SupportLanding({
               <Check className="ic ok" aria-hidden />
             </button>
           </div>
-          <SettingsMini caption="כך זה נראה בהגדרות של התוכנה" />
+          <SettingsMini />
         </div>
       </div>
       <p className="sl-foot">פריימליין · קישור זה נשלח אליך על ידי צוות התמיכה</p>

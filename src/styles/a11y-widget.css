@@ -5,9 +5,9 @@
  * and every rule is scoped to it. Positions and z-order are the widget's
  * original ones: bottom-left on phones, bottom-right from 768px, above the
  * site's modals (z 200). */
-.fl.a11yw .fab.a11y{position:fixed;bottom:1rem;left:1rem;right:auto;z-index:300;width:3rem;height:3rem;padding:0;border-radius:50%;border:0.0625rem solid var(--cta);background:var(--cta);color:var(--bg);display:grid;place-items:center;cursor:pointer;box-shadow:0 0.625rem 1.875rem rgba(0,0,0,.45);transition:background .15s}
-.fl.a11yw .fab.a11y:hover{background:var(--cta2);border-color:var(--cta2)}
-.fl.a11yw .fab.a11y:focus-visible{outline:0.125rem solid var(--cu);outline-offset:0.1875rem;border-radius:50%}
+.fl.a11yw .fab.a11y{position:fixed;bottom:1rem;left:1rem;right:auto;z-index:300;width:2.625rem;height:2.625rem;padding:0;border-radius:0.5625rem;border:0;background:#3c3c41;color:var(--tx);display:grid;place-items:center;cursor:pointer;box-shadow:0 0.25rem 1rem rgba(0,0,0,.4)}
+.fl.a11yw .fab.a11y:hover{background:#4a4a50}
+.fl.a11yw .fab.a11y:focus-visible{outline:0.125rem solid var(--cu);outline-offset:0.1875rem}
 .fl.a11yw .fab.a11y .ic{width:1.375rem;height:1.375rem}
 .fl.a11yw .fab.a11y .dot{position:absolute;top:0.1875rem;right:0.1875rem;width:0.6875rem;height:0.6875rem;border-radius:50%;background:var(--ok);border:0.125rem solid var(--bg)}
 .fl.a11yw .a11y-scrim{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.35)}

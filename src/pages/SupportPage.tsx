@@ -34,7 +34,7 @@ export default function SupportPage() {
   }
 
   return (
-    <FlPage name="support" chrome="min" title="תמיכה מרחוק">
+    <FlPage name="support" chrome="min" live="downloads" title="תמיכה מרחוק">
       <SupportLanding
         badge={<LifeBuoy className="ic" aria-hidden />}
         title="תמיכה מרחוק"

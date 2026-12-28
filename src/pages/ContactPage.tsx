@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertCircle, CheckCircle2, HelpCircle, LifeBuoy, Loader2, Mail } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { FlPage } from '../components/site/FlPage'
 import { SettingsMini, SupportPath } from '../components/SupportLanding'
 import '../styles/pages/contact.css'
@@ -60,17 +60,36 @@ export default function ContactPage() {
 
   return (
     <FlPage name="contact" chrome="full" title="צור קשר">
-      <div className="narrow">
-        <div className="phero ct-hero">
-          <span className="ct-tile">
-            <Mail className="ic" aria-hidden />
-          </span>
+      <div className="wrap ct-grid">
+        <div className="ct-side">
           <h1 className="display">צור קשר</h1>
           <p className="lead">יש לכם שאלה, בעיה או הצעה? כתבו לנו ונחזור אליכם למייל בהקדם.</p>
+          <dl>
+            <div>
+              <dt>במייל</dt>
+              <dd>
+                <a className="link" href="mailto:help.frameline@gmail.com">
+                  <bdi dir="ltr">help.frameline@gmail.com</bdi>
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt>אולי כבר יש תשובה</dt>
+              <dd>
+                <Link className="link" to="/faq">
+                  לשאלות הנפוצות
+                </Link>
+              </dd>
+            </div>
+            <div>
+              <dt>קיבלתם קוד מצוות התמיכה?</dt>
+              <dd>
+                מזינים אותו בתוכנה, ב<SupportPath />.
+                <SettingsMini />
+              </dd>
+            </div>
+          </dl>
         </div>
-      </div>
-
-      <div className="wrap ct-grid">
         <div className="ct-main">
           <div>
             {sent ? (
@@ -174,7 +193,7 @@ export default function ContactPage() {
                   disabled={!canSubmit || busy}
                   aria-busy={busy || undefined}
                 >
-                  {busy ? <Loader2 className="ic spin" aria-hidden /> : <Mail className="ic" aria-hidden />}
+                  {busy && <Loader2 className="ic spin" aria-hidden />}
                   שליחת הפנייה
                 </button>
               </form>
@@ -182,44 +201,6 @@ export default function ContactPage() {
           </div>
         </div>
 
-        <aside className="ct-side" aria-label="דרכים נוספות ליצור קשר">
-          <div className="card ct-alt">
-            <span className="ct-ic">
-              <Mail className="ic" aria-hidden />
-            </span>
-            <div>
-              <h2 className="h3">אפשר גם במייל</h2>
-              <p>כתבו לנו ישירות לכתובת:</p>
-              <a className="link ct-mailto" href="mailto:help.frameline@gmail.com">
-                <bdi dir="ltr">help.frameline@gmail.com</bdi>
-              </a>
-            </div>
-          </div>
-          <div className="card ct-alt">
-            <span className="ct-ic">
-              <HelpCircle className="ic" aria-hidden />
-            </span>
-            <div>
-              <h2 className="h3">שאלות נפוצות</h2>
-              <p>אולי כבר יש תשובה לשאלה שלכם.</p>
-              <Link className="link" to="/faq">
-                לשאלות הנפוצות
-              </Link>
-            </div>
-          </div>
-          <div className="card ct-alt ct-code">
-            <span className="ct-ic">
-              <LifeBuoy className="ic" aria-hidden />
-            </span>
-            <div>
-              <h2 className="h3">קיבלתם קוד מצוות התמיכה?</h2>
-              <p>
-                מזינים אותו בתוכנה, ב<SupportPath />.
-              </p>
-            </div>
-            <SettingsMini caption="כך זה נראה בהגדרות של התוכנה" />
-          </div>
-        </aside>
       </div>
     </FlPage>
   )

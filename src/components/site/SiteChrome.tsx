@@ -1,31 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import {
-  AudioLines,
-  BookOpen,
-  ChevronDown,
-  Download,
-  Menu,
-  Music2,
-  PanelsTopLeft,
-  PenLine,
-  User,
-  X,
-} from 'lucide-react'
+import { ChevronDown, Menu, X } from 'lucide-react'
 import { useDownload } from './DownloadGate'
+import { TOOLS } from './tools'
 
 /**
  * Header, mobile drawer and footer of the redesigned site (styles in
  * src/styles/fl.css, scoped under .fl). Rendered by <FlPage>.
  */
 
-const FEATURES = [
-  { to: '/#features', icon: PanelsTopLeft, title: 'כל הכלים', text: 'הצעת מחיר, הורדות, תמלול, זמן עבודה ועוד' },
-  { to: '/sync', icon: AudioLines, title: 'סנכרון אוטומטי', text: 'מצלמות ומיקרופונים מסונכרנים לפי הסאונד' },
-  { to: '/collab', icon: PenLine, title: 'סבבי תיקונים ומסירה', text: 'הלקוח מעיר בדפדפן ומקבל את הסרטון הסופי' },
-  { to: '/music', icon: Music2, title: 'עריכת מוזיקה', text: 'מפרקים שיר לשירה, תופים, בס ושאר הכלים' },
-  { to: '/glossary', icon: BookOpen, title: 'חבילות מונחים לתמלול', text: 'מילים מקצועיות שהתמלול מכיר מראש' },
-]
+/** Every tool leads to its own page, or to its place on the home page. */
+const FEATURES = TOOLS.map((t) => ({ to: t.to && t.key !== 'transcribe' ? t.to.path : `/#tool-${t.key}`, key: t.key, icon: t.icon, title: t.label }))
 const ACCOUNT = [
   { to: '/account', label: 'החשבון שלי' },
   { to: '/revisions', label: 'סבבי תיקונים' },
@@ -112,16 +97,11 @@ export function SiteHeader({ chrome, hideDownload = false }: { chrome: 'full' | 
           {chrome === 'full' && (
             <>
               <nav className="mainnav" aria-label="ראשי">
-                <Dropdown label="תכונות" menuClass="menu">
-                  {FEATURES.map(({ to, icon: Icon, title, text }) => (
-                    <Link key={to} to={to}>
-                      <span className="mi">
-                        <Icon className="ic" aria-hidden />
-                      </span>
-                      <span>
-                        <b>{title}</b>
-                        <small>{text}</small>
-                      </span>
+                <Dropdown label="הכלים" menuClass="menu tools">
+                  {FEATURES.map(({ to, key, icon: Icon, title }) => (
+                    <Link key={key} to={to}>
+                      <Icon size={17} />
+                      {title}
                     </Link>
                   ))}
                 </Dropdown>
@@ -134,12 +114,7 @@ export function SiteHeader({ chrome, hideDownload = false }: { chrome: 'full' | 
                   className="acct-dd"
                   buttonClass="acct"
                   menuClass="menu end"
-                  label={
-                    <>
-                      <User className="ic" aria-hidden />
-                      החשבון שלי
-                    </>
-                  }
+                  label="החשבון שלי"
                 >
                   {ACCOUNT.map((a) => (
                     <Link key={a.to} to={a.to}>
@@ -149,7 +124,6 @@ export function SiteHeader({ chrome, hideDownload = false }: { chrome: 'full' | 
                 </Dropdown>
                 {!hideDownload && (
                   <button type="button" className="btn btn-p btn-sm" onClick={() => requestDownload()}>
-                    <Download className="ic" aria-hidden />
                     הורדה חינם
                   </button>
                 )}
@@ -176,9 +150,9 @@ export function SiteHeader({ chrome, hideDownload = false }: { chrome: 'full' | 
             <Link to="/buy">מחירים</Link>
             <Link to="/faq">שאלות נפוצות</Link>
             <Link to="/contact">צור קשר</Link>
-            <h6>תכונות</h6>
+            <h6>הכלים</h6>
             {FEATURES.map((f) => (
-              <Link key={f.to} to={f.to}>
+              <Link key={f.key} to={f.to}>
                 {f.title}
               </Link>
             ))}
@@ -197,7 +171,6 @@ export function SiteHeader({ chrome, hideDownload = false }: { chrome: 'full' | 
                   requestDownload()
                 }}
               >
-                <Download className="ic" aria-hidden />
                 הורדה חינם
               </button>
             )}

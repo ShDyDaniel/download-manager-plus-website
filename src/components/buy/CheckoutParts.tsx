@@ -3,7 +3,6 @@ import {
   CircleCheck,
   CircleX,
   CreditCard,
-  Crown,
   Laptop,
   Lock,
   Mail,
@@ -331,9 +330,6 @@ export function TermsDialog({
     >
       <div className="dialog">
         <div className="dlg-h">
-          <span className="crown">
-            <Crown className="ic" aria-hidden />
-          </span>
           <h2 id={titleId}>תנאי המנוי · סיכום העסקה</h2>
           <button type="button" className="dlg-x" aria-label="סגירה" onClick={onClose}>
             <X className="ic" aria-hidden />

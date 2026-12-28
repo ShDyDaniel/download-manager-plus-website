@@ -94,14 +94,14 @@ export function VoiceNotePlayer({
       </button>
       <div
         onClick={seek}
-        className="relative h-1.5 flex-1 cursor-pointer rounded-full bg-primary/15"
+        className="relative h-1.5 flex-1 cursor-pointer rounded-md bg-primary/15"
       >
         <div
-          className="absolute inset-y-0 left-0 rounded-full bg-primary"
+          className="absolute inset-y-0 left-0 rounded-md bg-primary"
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">
+      <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
         {fmtTime(current)} / {fmtTime(duration)}
       </span>
     </div>

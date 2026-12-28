@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
 import {
   Navigate,
@@ -107,6 +107,11 @@ function isChromelessRoute(pathname: string): boolean {
 
 function App() {
   const location = useLocation()
+  // The admin panel keeps the colours it had (index.css).
+  const look = location.pathname.startsWith('/admin') ? 'admin' : ''
+  useLayoutEffect(() => {
+    document.documentElement.dataset.look = look
+  }, [look])
   // Drive framer-motion's reduced-motion from the accessibility menu's
   // "stop animations" toggle (CSS alone can't stop JS animations).
   const [reduceMotion, setReduceMotion] = useState(readStopMotion)

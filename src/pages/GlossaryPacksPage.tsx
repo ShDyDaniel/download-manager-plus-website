@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowLeft, BookOpen, CircleCheckBig, Layers, Plus, X } from 'lucide-react'
-import { FlPage } from '../components/site/FlPage'
+import { useEffect, useRef, useState } from 'react'
+import { Closing } from '../components/site/Closing'
 import { useDownload } from '../components/site/DownloadGate'
-import { IC, LandingCta } from '../components/landings/LandingBits'
+import { FlPage } from '../components/site/FlPage'
+import { Part } from '../components/site/ToolPage'
+import { Live } from '../components/live/Live'
+import dict from '../assets/screens/dict.webp'
 import '../styles/pages/glossary.css'
 
 /**
@@ -22,14 +24,15 @@ interface Pack {
   terms: string[]
 }
 
-/** How many terms a card shows before "הצגת כל המונחים". */
-const PREVIEW = 10
+/** How many terms a list shows before "כל הרשימה". */
+const PREVIEW = 14
 
 export function GlossaryPacksPage() {
   const { requestDownload } = useDownload()
   const [packs, setPacks] = useState<Pack[] | null>(null)
   // One full list open at a time.
   const [open, setOpen] = useState<string | null>(null)
+  const said = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     fetch('/api/revisions?action=glossary-packs')
@@ -38,201 +41,101 @@ export function GlossaryPacksPage() {
       .catch(() => setPacks([]))
   }, [])
 
-  // The app-panel sketch shows a real pack (the first one) once the list is in.
-  const sample = packs?.[0]
-  const sampleName = sample?.name ?? 'יהדות'
-  const sampleCount = sample?.terms.length ?? 318
-
   return (
-    <FlPage name="glossary" title="חבילות מונחים לתמלול">
-      <div className="wrap">
-        <div className="phero">
-          <span className="pill">
-            חלק מהתמלול המתקדם, בתוכנית <b>Pro</b> ומעלה
-          </span>
-          <span className="eyebrow">תמלול חכם</span>
-          <h1 className="display">חבילות מונחים לתמלול</h1>
-          <p className="lead">
-            מנוע תמלול גנרי לא מכיר את המונחים של התחום שלכם, ולכן הוא מנחש אותם לפי הצליל, ושם נופלות רוב
-            השגיאות. חבילה היא רשימה מתוחזקת של שמות ומונחים; הפעלה אחת בתוכנה, וכל התמלולים הבאים מכירים
-            אותם.
+    <FlPage name="glossary tool-page" title="חבילות מונחים לתמלול">
+      <div className="open">
+        <Live tool="transcribe" clear={said} />
+        <div className="said" ref={said}>
+          <h1>חבילות מונחים לתמלול</h1>
+          <p className="say">
+            תמלול רגיל לא מכיר את המילים של התחום שלכם, ומנחש אותן לפי הצליל. חבילה היא רשימה של שמות ומונחים:
+            מוסיפים אותה פעם אחת, וכל התמלולים הבאים כותבים אותם נכון.
+          </p>
+          <p className="fine">
+            חלק מהתמלול המתקדם, בתוכנית <bdi dir="ltr">Pro</bdi> ומעלה
           </p>
         </div>
       </div>
 
       <div className="wrap">
-        {packs === null && (
-          <div className="loading" role="status" aria-label="טוען את הקטלוג">
-            <span className="spin" />
-          </div>
-        )}
-
-        {packs?.length === 0 && <p className="empty muted center">הקטלוג אינו זמין כרגע. נסו לרענן בעוד רגע.</p>}
-
-        {packs && packs.length > 0 && (
-          <>
-            <div className="grid g2 packs">
-              {packs.map((p) => {
-                const phrases = p.terms.filter((t) => t.trim().split(/\s+/).length > 1).length
-                const isOpen = open === p.id
-                const more = p.terms.length - PREVIEW
-                const listId = `gl-terms-${p.id}`
-                return (
-                  <article className={`card pack${isOpen ? ' open' : ''}`} key={p.id}>
-                    <div className="ph">
-                      <span className="tile">
-                        <Layers {...IC} />
-                      </span>
-                      <div className="nm">
-                        <h2 className="h3">{p.name}</h2>
-                        <p>{p.description}</p>
-                      </div>
-                      {/* פותח את התוכנה ומפעיל את הקטגוריה. הקישור נושא מזהה
-                          בלבד — המונחים נמשכים מהשרת, כך שאי-אפשר להזריק
-                          מילים למילון דרך URL. */}
-                      <a className="btn btn-p btn-sm add" href={`dmplus://glossary?pack=${encodeURIComponent(p.id)}`}>
-                        <Plus {...IC} />
-                        הוספה לתוכנה
-                      </a>
-                    </div>
-                    <div className="stats">
-                      <span className="chip mu">
-                        <bdi dir="ltr" className="num">
-                          {p.terms.length}
-                        </bdi>{' '}
-                        מונחים
-                      </span>
-                      <span className="chip mu">
-                        <bdi dir="ltr" className="num">
-                          {phrases}
-                        </bdi>{' '}
-                        צירופים
-                      </span>
-                    </div>
-                    {!isOpen && (
-                      <div className="prev">
-                        {p.terms.slice(0, PREVIEW).map((t, i) => (
-                          <span className="term" key={i}>
-                            {t}
-                          </span>
-                        ))}
-                        {more > 0 && (
-                          <span className="more">
-                            ועוד{' '}
-                            <bdi dir="ltr" className="num">
-                              {more}
-                            </bdi>
-                          </span>
-                        )}
-                      </div>
-                    )}
-                    {more > 0 && (
-                      <div className="toggle">
-                        <button
-                          type="button"
-                          className="tg"
-                          aria-expanded={isOpen}
-                          aria-controls={listId}
-                          onClick={() => setOpen(isOpen ? null : p.id)}
-                        >
-                          {isOpen ? 'הסתרת הרשימה' : 'הצגת כל המונחים'}
-                          <ArrowDown {...IC} />
-                        </button>
-                        {isOpen && (
-                          <ul className="all" id={listId} aria-label={`כל המונחים בחבילה ${p.name}`}>
-                            {p.terms.map((t, i) => (
-                              <li className="term" key={i}>
-                                {t}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    )}
-                  </article>
-                )
-              })}
+        <section className="packs">
+          <h2>הרשימות</h2>
+          {packs === null && (
+            <div className="loading" role="status" aria-label="טוען את הרשימות">
+              <span className="spin" />
             </div>
-            <p className="hint small muted center">
-              הכפתור ״הוספה לתוכנה״ פותח את פריימליין במחשב ומוסיף את החבילה. עוד אין לכם את התוכנה?{' '}
+          )}
+          {packs?.length === 0 && <p className="muted">הרשימות אינן זמינות כרגע. נסו לרענן בעוד רגע.</p>}
+          {packs?.map((p) => {
+            const isOpen = open === p.id
+            const more = p.terms.length - PREVIEW
+            const listId = `gl-terms-${p.id}`
+            return (
+              <article className="pack" key={p.id}>
+                <div>
+                  <h3>{p.name}</h3>
+                  <p>{p.description}</p>
+                  {/* פותח את התוכנה ומפעיל את הקטגוריה. הקישור נושא מזהה
+                      בלבד — המונחים נמשכים מהשרת, כך שאי-אפשר להזריק
+                      מילים למילון דרך URL. */}
+                  <a className="btn btn-s" href={`dmplus://glossary?pack=${encodeURIComponent(p.id)}`}>
+                    הוספה לתוכנה
+                  </a>
+                </div>
+                <div>
+                  <ul className={isOpen ? 'terms all' : 'terms'} id={listId} aria-label={`המונחים ברשימה ${p.name}`}>
+                    {(isOpen ? p.terms : p.terms.slice(0, PREVIEW)).map((t, i) => (
+                      <li key={i}>{t}</li>
+                    ))}
+                  </ul>
+                  {more > 0 ? (
+                    <button
+                      type="button"
+                      className="link"
+                      aria-expanded={isOpen}
+                      aria-controls={listId}
+                      onClick={() => setOpen(isOpen ? null : p.id)}
+                    >
+                      {isOpen ? 'הסתרת הרשימה' : `כל הרשימה, ${p.terms.length} מונחים`}
+                    </button>
+                  ) : (
+                    <p className="count">{p.terms.length === 1 ? 'מונח אחד' : `${p.terms.length} מונחים`}</p>
+                  )}
+                </div>
+              </article>
+            )
+          })}
+          {packs && packs.length > 0 && (
+            <p className="aside">
+              ״הוספה לתוכנה״ פותח את פריימליין במחשב ומוסיף את הרשימה. עוד אין לכם את התוכנה?{' '}
               <button type="button" className="link" onClick={() => requestDownload()}>
                 להורדה
               </button>
             </p>
-          </>
-        )}
-      </div>
+          )}
+        </section>
 
-      <div className="wrap sec">
-        <div className="card how">
-          <div className="howtxt">
-            <h2 className="h3">איך מפעילים</h2>
-            <p className="muted small alias">בתוכנה, חבילת מונחים נקראת ״קטגוריה״.</p>
-            <ol className="steps">
-              <li>פותחים בתוכנה את הטאב ״תמלול חכם״.</li>
-              <li>לוחצים כאן על ״הוספה לתוכנה״, או, בתוך התוכנה, על ״מתקדם״ ואז על הכפתור ״קטגוריה״.</li>
-              <li>הקטגוריה מופיעה כתגית אחת במילון האישי, בלי למלא אותו במאות מונחים.</li>
-            </ol>
-            <p className="fineok">
-              <CircleCheckBig {...IC} />
-              <span>
-                הקטגוריות מתעדכנות מהשרת. כשמונח נוסף או מתוקן ברשימה, הוא מגיע אליכם אוטומטית, בלי להוסיף את
-                הקטגוריה מחדש.
-              </span>
-            </p>
-          </div>
-
-          {/* The app's "מילון אישי" panel, as it looks after a pack is added from the site. */}
-          <div className="mini dict" aria-hidden="true">
-            <div className="dh">
-              <span className="dt">
-                <BookOpen {...IC} />
-              </span>
+        <section>
+          <h2>איך מפעילים</h2>
+          <ol className="how">
+            <li>
               <div>
-                <b>מילון אישי</b>
-                <small>שמות ומונחים שחוזרים אצלכם. המערכת תעדיף את הכתיב הזה במקום לנחש לפי הצליל.</small>
+                <h3>במילון האישי</h3>
+                <p>
+                  לוחצים כאן על ״הוספה לתוכנה״, או פותחים בטאב ״תמלול חכם״ את ההגדרות ומשם את המילון האישי. הרשימות
+                  מחכות שם, לצד המילים שהוספתם בעצמכם.
+                </p>
+                <p>הרשימות מתעדכנות מהשרת. מונח שנוסף או תוקן מגיע אליכם לבד.</p>
               </div>
-              <em>2 מונחים</em>
-            </div>
-            <div className="din">
-              <span className="inp">שם או מונח, ואז Enter</span>
-              <span className="kb">
-                <Layers {...IC} />
-                קטגוריה
-              </span>
-              <span className="ad">הוספה</span>
-            </div>
-            <div className="added">
-              <div className="dtags">
-                <span className="ptag">
-                  <X {...IC} />
-                  <Layers {...IC} />
-                  קטגוריה: {sampleName}{' '}
-                  <i>
-                    (<bdi dir="ltr">{sampleCount}</bdi>)
-                  </i>
-                </span>
-              </div>
-              <div className="dok">הקטגוריה "{sampleName}" נוספה למילון.</div>
-            </div>
-            <div className="dterms">
-              <span>פריימליין</span>
-              <span>דה וינצ׳י</span>
-            </div>
-          </div>
-        </div>
+              <Part src={dict} alt="המילון האישי בתוכנה, עם שלוש מילים שנוספו ורשימה מוכנה מסומנת" part={[340, 120, 520, 560]} />
+            </li>
+          </ol>
+        </section>
       </div>
 
-      <LandingCta
-        title="חבילות המונחים מחכות בתוכנה"
-        text="הן חלק מהתמלול המתקדם של פריימליין, שכלול בתוכנית Pro ומעלה."
-        primary={
-          <button type="button" className="btn btn-p btn-lg" onClick={() => requestDownload()}>
-            להורדת התוכנה
-            <ArrowLeft {...IC} />
-          </button>
-        }
-      />
+      <Closing tool="transcribe" title="שהתמלול יכיר גם את המילים שלכם" />
     </FlPage>
   )
 }
+
+export default GlossaryPacksPage

@@ -136,7 +136,7 @@ export default function DrivePickerPage() {
   }
 
   return (
-    <FlPage name="drive-picker" chrome="min" title="בחירת סרטון מ-Google Drive">
+    <FlPage name="drive-picker" chrome="min" live="deliveries" title="בחירת סרטון מ-Google Drive">
       <div className="dp">{box}</div>
     </FlPage>
   )

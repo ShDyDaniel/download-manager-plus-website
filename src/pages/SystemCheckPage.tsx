@@ -36,7 +36,7 @@ export default function SystemCheckPage() {
   }
 
   return (
-    <FlPage name="system-check" chrome="min" title="בדיקת מערכת לתמיכה">
+    <FlPage name="system-check" chrome="min" live="downloads" title="בדיקת מערכת לתמיכה">
       <SupportLanding
         badge={<LifeBuoy className="ic" aria-hidden />}
         title="בדיקת מערכת לתמיכה"

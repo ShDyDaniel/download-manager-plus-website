@@ -23,8 +23,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Rubik', 'Heebo', 'system-ui', 'sans-serif'],
-        display: ['Rubik', 'Heebo', 'system-ui', 'sans-serif'],
+        sans: ['var(--font)'],
+        display: ['var(--font)'],
       },
       colors: {
         border: 'hsl(var(--app-border))',

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertCircle, Check, Copy, Loader2, LogOut, RotateCw, X } from 'lucide-react'
+import { AlertCircle, Check, Copy, Loader2, RotateCw, X } from 'lucide-react'
 import { FlPage } from '../components/site/FlPage'
 import '../styles/pages/partner.css'
 
@@ -152,9 +152,9 @@ async function api<T>(action: string, body: unknown): Promise<T> {
   return (await r.json()) as T
 }
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({ dash, children }: { /** the dashboard itself, and not one box */ dash?: boolean; children: ReactNode }) {
   return (
-    <FlPage name="partner" chrome="min" title="שותפים">
+    <FlPage name="partner" chrome="min" live={dash ? undefined : 'timetrack'} title="שותפים">
       {children}
     </FlPage>
   )
@@ -172,7 +172,6 @@ function ErrorNote({ message }: { message: string }) {
 function Head({ title, intro }: { title: string; intro?: string }) {
   return (
     <div className="pp-head">
-      <span className="eyebrow">שותפים</span>
       <h1 className="pp-h">{title}</h1>
       {intro && <p className="pp-intro">{intro}</p>}
     </div>
@@ -417,11 +416,10 @@ export default function PartnerPage() {
   const statCols = ['', '', 'g2', 'g3', 'g4'][cards.length]
 
   return (
-    <Shell>
+    <Shell dash>
       <div className="wrap pp-dash">
         <div className="pp-top">
           <div>
-            <span className="eyebrow">דשבורד שותף</span>
             <h1 className="pp-name">{stats.name}</h1>
             {stats.since && (
               <p className="pp-since">
@@ -437,7 +435,6 @@ export default function PartnerPage() {
             )}
           </div>
           <button type="button" className="btn btn-g btn-sm" onClick={logout}>
-            <LogOut className="ic" aria-hidden />
             התנתקות
           </button>
         </div>

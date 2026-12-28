@@ -33,7 +33,6 @@ export default function AccessibilityPage() {
     <FlPage name="accessibility" title="הצהרת נגישות">
       <div className="narrow ldoc">
         <header className="phero dhead">
-          <span className="eyebrow">נגישות</span>
           <h1 className="display">הצהרת נגישות</h1>
           <p className="meta">{updated && <>הצהרת הנגישות עודכנה לאחרונה {updated}.</>}</p>
         </header>

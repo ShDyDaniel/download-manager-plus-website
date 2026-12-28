@@ -131,12 +131,12 @@ export function CancelSubscriptionModal({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) close()
       }}
     >
-      <div className="card-elevated relative w-full max-w-md rounded-2xl border-border p-6 md:p-7">
+      <div className="card-elevated relative w-full max-w-md border-transparent p-6 md:p-7">
         <button
           onClick={close}
           className="absolute left-3 top-3 rounded-md p-1 text-fg-muted hover:text-fg"

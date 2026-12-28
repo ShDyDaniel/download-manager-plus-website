@@ -42,7 +42,7 @@ export default function DeviceCheckPage() {
   }
 
   return (
-    <FlPage name="device-check" chrome="min" title="אימות לתמיכה">
+    <FlPage name="device-check" chrome="min" live="downloads" title="אימות לתמיכה">
       <SupportLanding
         badge={<MonitorSmartphone className="ic" aria-hidden />}
         title="אימות לתמיכה"

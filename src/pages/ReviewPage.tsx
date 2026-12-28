@@ -688,7 +688,7 @@ function RoundPickerScreen({
     return (
       <CenterCard>
         <div className="text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-400">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
             <AlertTriangle className="h-7 w-7" />
           </div>
           <h1 className="text-lg font-medium text-white">אין סבבים זמינים</h1>
@@ -705,13 +705,13 @@ function RoundPickerScreen({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 backdrop-blur-sm"
+        className="rounded-xl border border-border bg-bg-elevated p-6"
       >
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white/5 text-white/70">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-white/5 text-white/70">
             <FolderClosed className="h-6 w-6" strokeWidth={1.8} />
           </div>
-          <div className="mb-1 text-[11px] font-medium uppercase tracking-[0.16em] text-white/40">
+          <div className="mb-1 text-xs font-medium text-white/40">
             — פרויקט
           </div>
           <h1 className="text-lg font-medium text-white">{group.title}</h1>
@@ -726,11 +726,11 @@ function RoundPickerScreen({
               <button
                 type="button"
                 onClick={() => onPick(round.id)}
-                className="group flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-right transition-all hover:border-white/20 hover:bg-white/[0.05]"
+                className="group flex w-full items-center gap-3 rounded-lg border border-border bg-bg-elevated px-4 py-3 text-right transition-all hover:border-white/20 hover:bg-white/[0.05]"
               >
                 <span
                   title={`סבב ${round.roundNumber}`}
-                  className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-white/10 px-2 py-1 text-[11px] font-mono font-semibold text-white"
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-white/10 px-2 py-1 text-xs tabular-nums font-semibold text-white"
                 >
                   <Hash className="h-3 w-3" />
                   {round.roundNumber}
@@ -746,7 +746,7 @@ function RoundPickerScreen({
                   <div className="truncate text-sm text-white">
                     סבב תיקונים מס' {round.roundNumber}
                   </div>
-                  <div className="mt-0.5 flex items-center gap-2 text-[10px] text-white/40">
+                  <div className="mt-0.5 flex items-center gap-2 text-xs text-white/40">
                     {round.notesCount > 0 && (
                       <span className="inline-flex items-center gap-1">
                         <MessageSquare className="h-2.5 w-2.5" />
@@ -761,7 +761,7 @@ function RoundPickerScreen({
                 {round.locked && (
                   <span
                     title="הסבב סגור לתיקונים חדשים"
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-400"
+                    className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-400"
                   >
                     <Lock className="h-2.5 w-2.5" />
                     נעול
@@ -983,13 +983,13 @@ function OwnerSignInPrompt({
     <div className="flex items-center justify-center px-4 py-12 sm:py-20">
       <form
         onSubmit={submit}
-        className="w-full max-w-md space-y-5 rounded-2xl border border-primary/20 bg-primary/[0.04] p-7"
+        className="w-full max-w-md space-y-5 rounded-xl border border-primary/20 bg-primary/[0.04] p-7"
       >
         <div className="text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-primary">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/15 text-primary">
             <Lock className="h-5 w-5" />
           </div>
-          <div className="mb-1 text-[10px] font-medium uppercase tracking-[0.16em] text-primary">
+          <div className="mb-1 text-xs font-medium text-primary">
             זוהיתם כעורך הסבב
           </div>
           <h1 className="text-lg font-medium text-fg">
@@ -1001,7 +1001,7 @@ function OwnerSignInPrompt({
           </p>
         </div>
         <div className="space-y-1.5">
-          <label className="text-[11px] text-fg-muted" htmlFor="owner-pwd">
+          <label className="text-xs text-fg-muted" htmlFor="owner-pwd">
             סיסמה
           </label>
           <input
@@ -1011,10 +1011,10 @@ function OwnerSignInPrompt({
             onChange={(e) => setPassword(e.target.value)}
             autoFocus
             autoComplete="current-password"
-            className="block w-full rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
+            className="block w-full rounded-lg border border-border bg-bg-elevated px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
           <p
-            className="text-[11px] text-fg-muted/70"
+            className="text-xs text-fg-muted/70"
             dir="ltr"
           >
             {email}
@@ -1036,13 +1036,13 @@ function OwnerSignInPrompt({
           <button
             type="button"
             onClick={onSkip}
-            className="text-center text-[11px] text-fg-muted transition-colors hover:text-fg"
+            className="text-center text-xs text-fg-muted transition-colors hover:text-fg"
           >
             דלגו והמשיכו כצופה רגיל
           </button>
         </div>
         <p
-          className="truncate text-center text-[10px] text-fg-muted/60"
+          className="truncate text-center text-xs text-fg-muted/60"
           title={projectTitle}
         >
           {projectTitle}
@@ -1073,7 +1073,7 @@ function OnboardingScreen({
       >
         {/* Header */}
         <div>
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-2.5 py-1 text-[10px] font-mono font-semibold text-primary">
+          <div className="mb-2 inline-flex items-center gap-1.5 rounded-md bg-primary/15 px-2.5 py-1 text-xs tabular-nums font-semibold text-primary">
             <Hash className="h-3 w-3" />
             סבב {roundNumber}
           </div>
@@ -1089,7 +1089,7 @@ function OnboardingScreen({
         </div>
 
         {/* Steps card */}
-        <div className="space-y-3 rounded-2xl border border-white/5 bg-white/[0.02] p-5">
+        <div className="space-y-3 rounded-xl border border-border bg-bg-elevated p-5">
           <h2 className="mb-1 text-sm font-medium text-fg">
             איך זה עובד
           </h2>
@@ -1137,19 +1137,19 @@ function OnboardingScreen({
                     color vocabulary in the onboarding and meet a
                     different one in the actual UI. Resolved=yellow,
                     question=sky, not-possible=red. */}
-                <span className="mt-1 inline-flex items-center gap-0.5 rounded bg-yellow-500/15 px-1 py-0 text-[10px] font-medium text-yellow-400">
+                <span className="mt-1 inline-flex items-center gap-0.5 rounded bg-yellow-500/15 px-1 py-0 text-xs font-medium text-yellow-400">
                   <CheckCircle2 className="h-2.5 w-2.5" />
                   טופל
                 </span>{': '}
                 התיקון נכנס לסרטון.
                 <br />
-                <span className="mt-1 inline-flex items-center gap-0.5 rounded bg-sky-500/15 px-1 py-0 text-[10px] font-medium text-sky-400">
+                <span className="mt-1 inline-flex items-center gap-0.5 rounded bg-sky-500/15 px-1 py-0 text-xs font-medium text-sky-400">
                   <MessageSquare className="h-2.5 w-2.5" />
                   שאלה
                 </span>{': '}
                 העורך לא בטוח מה התכוונתם, ויראה לכם שאלה ליד.
                 <br />
-                <span className="mt-1 inline-flex items-center gap-0.5 rounded bg-red-500/15 px-1 py-0 text-[10px] font-medium text-red-400">
+                <span className="mt-1 inline-flex items-center gap-0.5 rounded bg-red-500/15 px-1 py-0 text-xs font-medium text-red-400">
                   <AlertTriangle className="h-2.5 w-2.5" />
                   לא אפשרי
                 </span>{': '}
@@ -1164,7 +1164,7 @@ function OnboardingScreen({
             they can't add notes, otherwise they'll think the page is
             broken. */}
         {locked && (
-          <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200">
+          <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200">
             <Lock className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               הסבב הזה <strong className="font-semibold">סגור לתיקונים</strong>.
@@ -1178,7 +1178,7 @@ function OnboardingScreen({
         <button
           type="button"
           onClick={onContinue}
-          className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-bg shadow-md shadow-primary/20 transition-all hover:bg-primary/90 sm:w-auto"
+          className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-bg transition-all hover:bg-primary/90 sm:w-auto"
         >
           הבנתי, בואו נתחיל
           <ArrowUpLeft className="h-4 w-4" />
@@ -1198,13 +1198,13 @@ function Step({
   body: React.ReactNode
 }) {
   return (
-    <div className="flex gap-3 rounded-lg border border-white/5 bg-white/[0.015] p-3">
-      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-semibold text-primary">
+    <div className="flex gap-3 rounded-lg border border-border bg-bg-elevated p-3">
+      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
         {number}
       </div>
       <div className="min-w-0 flex-1">
         <div className="text-xs font-semibold text-fg">{title}</div>
-        <div className="mt-0.5 text-[11px] leading-relaxed text-fg-muted">
+        <div className="mt-0.5 text-xs leading-relaxed text-fg-muted">
           {body}
         </div>
       </div>
@@ -1271,7 +1271,7 @@ function ReviewHeader({
   }
 
   return (
-    <header className="border-b border-white/5 bg-white/[0.015]">
+    <header className="border-b border-border bg-bg-elevated">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         {/* Brand — links to the marketing site so a curious viewer
             can find the tool. Opens in a new tab so it doesn't
@@ -1294,7 +1294,7 @@ function ReviewHeader({
             <span className="text-sm font-semibold text-fg group-hover:text-primary transition-colors">
               פריימליין
             </span>
-            <span className="text-[10px] uppercase tracking-[0.18em] text-fg-muted">
+            <span className="text-xs text-fg-muted">
               סבב תיקונים
             </span>
           </div>
@@ -1307,11 +1307,11 @@ function ReviewHeader({
         {viewerEmail && (
           <div className="flex items-center gap-1.5">
             <div
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/5 bg-white/[0.02] px-2.5 py-1 text-[11px] text-fg-muted"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-bg-elevated px-2.5 py-1 text-xs text-fg-muted"
               title={viewerEmail}
             >
               <Mail className="h-3 w-3 shrink-0" />
-              <span dir="ltr" className="hidden font-mono sm:inline">
+              <span dir="ltr" className="hidden tabular-nums sm:inline">
                 {viewerEmail}
               </span>
             </div>
@@ -1321,7 +1321,7 @@ function ReviewHeader({
                 onClick={logout}
                 title="התנתקות · איפוס המייל והסיסמה השמורים"
                 aria-label="התנתקות"
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-white/5 bg-white/[0.02] px-2.5 text-[11px] text-fg-muted transition-colors hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-bg-elevated px-2.5 text-xs text-fg-muted transition-colors hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
               >
                 <LogOut className="h-3 w-3" />
                 <span className="hidden sm:inline">התנתק</span>
@@ -1336,13 +1336,13 @@ function ReviewHeader({
 
 function ReviewFooter() {
   return (
-    <footer className="border-t border-white/5 bg-white/[0.01]">
+    <footer className="border-t border-border bg-bg-elevated">
       <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
         <a
           href="/"
           target="_blank"
           rel="noopener noreferrer"
-          className="group inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-fg-muted transition-colors hover:text-fg"
+          className="group inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted transition-colors hover:text-fg"
         >
           <span>מופעל על ידי</span>
           <img
@@ -1386,8 +1386,8 @@ function LoadingState() {
 
 function NotFoundState({ message }: { message: string }) {
   return (
-    <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-8 text-center">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-destructive/15 text-destructive">
+    <div className="rounded-xl border border-border bg-bg-elevated p-8 text-center">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-destructive/15 text-destructive">
         <AlertTriangle className="h-6 w-6" />
       </div>
       <h1 className="mb-2 text-lg font-medium text-fg">לא הצלחנו לטעון את הסרטון</h1>
@@ -1404,8 +1404,8 @@ function NotFoundState({ message }: { message: string }) {
  *  sent it). */
 function OwnerInactiveState() {
   return (
-    <div className="rounded-2xl border border-primary/30 bg-primary/[0.08] p-8 text-center">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-primary">
+    <div className="rounded-xl border border-primary/30 bg-primary/[0.08] p-8 text-center">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/15 text-primary">
         <AlertTriangle className="h-6 w-6" />
       </div>
       <h1 className="mb-3 text-lg font-medium text-fg">
@@ -1465,9 +1465,9 @@ function PasswordGate({
   return (
     <form
       onSubmit={submit}
-      className="space-y-4 rounded-2xl border border-white/5 bg-white/[0.02] p-8"
+      className="space-y-4 rounded-xl border border-border bg-bg-elevated p-8"
     >
-      <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+      <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <Lock className="h-5 w-5" />
       </div>
       <div className="text-center">
@@ -1480,7 +1480,7 @@ function PasswordGate({
         onChange={(e) => setPwd(e.target.value)}
         autoFocus
         placeholder="סיסמה"
-        className="block w-full rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
+        className="block w-full rounded-lg border border-border bg-bg-elevated px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
       />
       {error && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
@@ -1525,9 +1525,9 @@ function EmailGate({
   return (
     <form
       onSubmit={submit}
-      className="space-y-4 rounded-2xl border border-white/5 bg-white/[0.02] p-8"
+      className="space-y-4 rounded-xl border border-border bg-bg-elevated p-8"
     >
-      <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+      <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <Mail className="h-5 w-5" />
       </div>
       <div className="text-center">
@@ -1544,7 +1544,7 @@ function EmailGate({
         autoFocus
         placeholder="your@email.com"
         dir="ltr"
-        className="block w-full rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
+        className="block w-full rounded-lg border border-border bg-bg-elevated px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
       />
       {error && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
@@ -2175,7 +2175,7 @@ function ReviewWorkspace({
       <div className="mb-4 flex items-center gap-2.5 sm:mb-5">
         <span
           title={`סבב מספר ${project.roundNumber}`}
-          className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-primary/15 px-2 py-1 text-xs font-mono font-semibold text-primary"
+          className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-primary/15 px-2 py-1 text-xs tabular-nums font-semibold text-primary"
         >
           <Hash className="h-3 w-3" />
           {project.roundNumber}
@@ -2192,7 +2192,7 @@ function ReviewWorkspace({
           <button
             type="button"
             onClick={onBackToPicker}
-            className="ms-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] px-2 py-1 text-[11px] text-white/70 transition-colors hover:bg-white/[0.07] hover:text-white"
+            className="ms-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-bg-elevated px-2 py-1 text-xs text-white/70 transition-colors hover:bg-white/[0.07] hover:text-white"
             title="חזרה לבחירת סבב בפרויקט"
           >
             <FileVideo className="h-3 w-3" />
@@ -2237,7 +2237,7 @@ function ReviewWorkspace({
             }`}
           >
             {videoError && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/85 px-6 text-center backdrop-blur-sm">
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/85 px-6 text-center">
                 <div className="flex h-11 w-11 items-center justify-center rounded-full bg-destructive/15 text-destructive">
                   <AlertTriangle className="h-5 w-5" />
                 </div>
@@ -2264,7 +2264,7 @@ function ReviewWorkspace({
                     רענון הדף
                   </button>
                 </div>
-                <p className="text-[11px] text-fg-muted">
+                <p className="text-xs text-fg-muted">
                   אם זה חוזר — צלמו מסך ושלחו לעורך שממנו קיבלתם את הקישור.
                 </p>
               </div>
@@ -2372,7 +2372,7 @@ function ReviewWorkspace({
                   href={project.driveViewUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-bg-elevated px-2.5 py-1.5 text-xs text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white"
                 >
                   <FolderClosed className="h-3 w-3" />
                   פתח את הקובץ ב-Google Drive
@@ -2388,7 +2388,7 @@ function ReviewWorkspace({
               working on the changes) rather than a bug. */}
           {project.locked || finalized ? (
             finalized ? (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs leading-relaxed text-emerald-200">
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs leading-relaxed text-emerald-200">
                 <Check className="h-4 w-4 shrink-0" />
                 <span>
                   <strong className="font-semibold">סיימת את הסבב 🎉</strong>{' '}
@@ -2399,7 +2399,7 @@ function ReviewWorkspace({
                 </span>
               </div>
             ) : (
-              <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200">
+              <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200">
                 <Lock className="h-4 w-4 shrink-0" />
                 <span>
                   <strong className="font-semibold">
@@ -2423,7 +2423,7 @@ function ReviewWorkspace({
                 <button
                   type="button"
                   onClick={openNoteWithCurrentTime}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-bg shadow-md shadow-primary/20 transition-all hover:bg-primary/90"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-bg transition-all hover:bg-primary/90"
                 >
                   <Plus className="h-4 w-4" strokeWidth={2.5} />
                   תיקון חדש
@@ -2432,7 +2432,7 @@ function ReviewWorkspace({
                   type="button"
                   onClick={openNoteWithScreenshot}
                   title="צלם פריים והוסף תיקון"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm font-medium text-fg transition-colors hover:bg-white/[0.06]"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm font-medium text-fg transition-colors hover:bg-white/[0.06]"
                 >
                   <Camera className="h-4 w-4" />
                   צלם + תיקון
@@ -2441,18 +2441,18 @@ function ReviewWorkspace({
                   type="button"
                   onClick={openGeneralNote}
                   title="הערה לא קשורה לזמן ספציפי בסרטון"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm font-medium text-fg transition-colors hover:bg-white/[0.06]"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm font-medium text-fg transition-colors hover:bg-white/[0.06]"
                 >
                   <MessageSquare className="h-4 w-4" />
                   הערה כללית
                 </button>
-                <p className="ml-auto text-[11px] text-fg-muted/80">
+                <p className="ml-auto text-xs text-fg-muted/80">
                   לחיצה על שעון בהערה קופצת לאותה נקודה בסרטון
                 </p>
               </div>
               {/* Done — finalize the round + notify the editor. */}
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
-                <span className="text-[11px] leading-relaxed text-fg-muted/80">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-bg-elevated px-4 py-3">
+                <span className="text-xs leading-relaxed text-fg-muted/80">
                   סיימתם לסמן את כל התיקונים? סגרו את הסבב והעורך יקבל הודעה
                   שאפשר להתחיל לתקן.
                 </span>
@@ -2462,7 +2462,7 @@ function ReviewWorkspace({
                     setFinalizeError(null)
                     setConfirmFinalize(true)
                   }}
-                  className="inline-flex shrink-0 min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/20"
+                  className="inline-flex shrink-0 min-h-[40px] items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/20"
                 >
                   <Check className="h-4 w-4" strokeWidth={2.5} />
                   אין עוד תיקונים
@@ -2480,7 +2480,7 @@ function ReviewWorkspace({
           >
             <div
               dir="rtl"
-              className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 text-center shadow-2xl"
+              className="w-full max-w-sm rounded-xl border border-border bg-card p-5 text-center shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-300">
@@ -2500,7 +2500,7 @@ function ReviewWorkspace({
                   type="button"
                   onClick={() => setConfirmFinalize(false)}
                   disabled={finalizing}
-                  className="flex-1 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-medium text-fg transition-colors hover:bg-white/[0.06] disabled:opacity-50"
+                  className="flex-1 rounded-lg border border-border bg-bg-elevated px-4 py-2.5 text-sm font-medium text-fg transition-colors hover:bg-white/[0.06] disabled:opacity-50"
                 >
                   ביטול
                 </button>
@@ -2508,7 +2508,7 @@ function ReviewWorkspace({
                   type="button"
                   onClick={finalizeRound}
                   disabled={finalizing}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-bg transition-colors hover:bg-emerald-500/90 disabled:opacity-60"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-bg transition-colors hover:bg-emerald-500/90 disabled:opacity-60"
                 >
                   {finalizing ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -2523,11 +2523,11 @@ function ReviewWorkspace({
         )}
 
         {/* Notes sidebar */}
-        <aside className="rounded-2xl border border-white/5 bg-white/[0.02] p-4">
-          <div className="mb-1 flex items-center gap-2 border-b border-white/5 pb-3">
+        <aside className="rounded-xl border border-border bg-bg-elevated p-4">
+          <div className="mb-1 flex items-center gap-2 border-b border-border pb-3">
             <MessageSquare className="h-4 w-4 text-fg-muted" />
             <h2 className="text-sm font-medium text-fg">תיקונים</h2>
-            <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-fg-muted">
+            <span className="rounded-md bg-white/5 px-2 py-0.5 text-xs text-fg-muted">
               {notes.length}
             </span>
             {/* Manual refresh of JUST the notes list (not a page
@@ -2541,7 +2541,7 @@ function ReviewWorkspace({
               onClick={() => void refreshNotes({ showSpinner: true })}
               disabled={notesLoading}
               title="תיקונים שמשתמשים אחרים הוסיפו נטענים בלחיצה כאן (או ברענון הדף)"
-              className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-fg-muted transition-colors hover:bg-white/[0.08] hover:text-fg disabled:opacity-50"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-border bg-bg-elevated px-2.5 py-1 text-xs text-fg-muted transition-colors hover:bg-white/[0.08] hover:text-fg disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3 w-3 ${notesLoading ? 'animate-spin' : ''}`}
@@ -2551,7 +2551,7 @@ function ReviewWorkspace({
           </div>
           {/* One-line hint so it's obvious WHY the button exists —
               new notes from others aren't pushed automatically. */}
-          <p className="mb-3 text-[10px] leading-relaxed text-fg-faint">
+          <p className="mb-3 text-xs leading-relaxed text-fg-faint">
             תיקונים חדשים של אחרים לא מתעדכנים לבד. לחצו "טען תיקונים חדשים".
           </p>
           {notesLoading ? (
@@ -2569,13 +2569,13 @@ function ReviewWorkspace({
             // uses the [scrollbar-*] properties on the element itself.
             <ul
               className="max-h-[calc(72vh-3rem)] space-y-2 overflow-y-auto pr-1
-                         [scrollbar-color:rgba(255,255,255,0.12)_transparent]
-                         [scrollbar-width:thin]
-                         [&::-webkit-scrollbar]:w-1.5
-                         [&::-webkit-scrollbar-track]:bg-transparent
-                         [&::-webkit-scrollbar-thumb]:rounded-full
-                         [&::-webkit-scrollbar-thumb]:bg-white/10
-                         [&::-webkit-scrollbar-thumb:hover]:bg-white/25"
+  [scrollbar-color:rgba(255,255,255,0.12)_transparent]
+ [scrollbar-width:thin]
+ [&::-webkit-scrollbar]:w-1.5
+ [&::-webkit-scrollbar-track]:bg-transparent
+ [&::-webkit-scrollbar-thumb]:rounded-full
+ [&::-webkit-scrollbar-thumb]:bg-white/10
+ [&::-webkit-scrollbar-thumb:hover]:bg-white/25"
             >
               {[...notes]
                 // Sort general notes first (they apply to the cut
@@ -2722,7 +2722,7 @@ function DownloadButton({ url, filename }: { url: string; filename: string }) {
       type="button"
       onClick={download}
       disabled={state === 'downloading'}
-      className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white disabled:cursor-wait disabled:opacity-60"
+      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-bg-elevated px-2.5 py-1.5 text-xs text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white disabled:cursor-wait disabled:opacity-60"
     >
       {state === 'downloading' ? (
         <Loader2 className="h-3 w-3 animate-spin" />
@@ -2765,10 +2765,10 @@ function Watermark({ email }: { email: string }) {
       className="pointer-events-none absolute inset-0 select-none"
       style={{ mixBlendMode: 'overlay' }}
     >
-      <div className="absolute top-4 right-4 text-white/40 text-[10px] tracking-wider font-mono">
+      <div className="absolute top-4 right-4 text-white/40 text-xs tabular-nums">
         <SafeEmail email={email} />
       </div>
-      <div className="absolute bottom-4 left-4 text-white/40 text-[10px] tracking-wider font-mono">
+      <div className="absolute bottom-4 left-4 text-white/40 text-xs tabular-nums">
         PREVIEW · NOT FOR DISTRIBUTION
       </div>
       <motion.div
@@ -2792,9 +2792,9 @@ function Watermark({ email }: { email: string }) {
 
 function EmptyNotesState() {
   return (
-    <div className="rounded-lg border border-dashed border-white/10 bg-white/[0.01] px-3 py-8 text-center">
+    <div className="rounded-lg border border-dashed border-border bg-bg-elevated px-3 py-8 text-center">
       <MessageSquare className="mx-auto mb-2 h-5 w-5 text-fg-muted/60" />
-      <p className="text-[11px] leading-relaxed text-fg-muted">
+      <p className="text-xs leading-relaxed text-fg-muted">
         עדיין אין תיקונים. עצרו את הסרטון ולחצו על
         <strong className="font-semibold text-fg/80"> "תיקון חדש" </strong>
         והזמן ייכנס אוטומטית.
@@ -2935,7 +2935,7 @@ function NoteItem({
       ? 'border-sky-500/20 bg-sky-500/[0.04] hover:bg-sky-500/[0.06]'
       : isNotPossible
         ? 'border-red-500/30 bg-red-500/[0.06] hover:bg-red-500/[0.08]'
-        : 'border-white/5 bg-white/[0.02] hover:bg-white/[0.04]'
+        : 'border-border bg-bg-elevated hover:bg-white/[0.04]'
 
   return (
     <li
@@ -2949,7 +2949,7 @@ function NoteItem({
             type="button"
             onClick={() => onExpandImage(screenshotUrl)}
             title="הגדלת התמונה"
-            className="group/thumb relative shrink-0 overflow-hidden rounded-md border border-white/10 transition-transform hover:scale-[1.03]"
+            className="group/thumb relative shrink-0 overflow-hidden rounded-md border border-border transition-transform hover:scale-[1.03]"
           >
             <img
               src={screenshotUrl}
@@ -2970,7 +2970,7 @@ function NoteItem({
         ) : (
           <div
             aria-hidden
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border border-dashed border-white/10 bg-white/[0.02] text-fg-muted/50"
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border border-dashed border-border bg-bg-elevated text-fg-muted/50"
           >
             <MessageSquare className="h-4 w-4" />
           </div>
@@ -3001,7 +3001,7 @@ function NoteItem({
                 // seek to.
                 <span
                   title="הערה כללית, לא מקושרת לזמן ספציפי בסרטון"
-                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold text-fg-muted/80"
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-semibold text-fg-muted/80"
                 >
                   <MessageSquare className="h-2.5 w-2.5" />
                   כללי
@@ -3048,7 +3048,7 @@ function NoteItem({
                   {resolved && (
                     <span
                       title="העורך סימן את התיקון כטופל"
-                      className="inline-flex items-center gap-1 rounded-full border border-yellow-500/40 bg-yellow-500/15 px-1.5 py-0.5 text-[9px] font-medium text-yellow-400 whitespace-nowrap"
+                      className="inline-flex items-center gap-1 rounded-md border border-yellow-500/40 bg-yellow-500/15 px-1.5 py-0.5 text-xs font-medium text-yellow-400 whitespace-nowrap"
                     >
                       <CheckCircle2 className="h-2.5 w-2.5" />
                       טופל
@@ -3057,7 +3057,7 @@ function NoteItem({
                   {isQuestion && (
                     <span
                       title="העורך מבקש הבהרה · ראו את הטקסט בתוך התיקון"
-                      className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-medium text-sky-400 whitespace-nowrap"
+                      className="inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-xs font-medium text-sky-400 whitespace-nowrap"
                     >
                       <MessageSquare className="h-2.5 w-2.5" />
                       שאלה
@@ -3066,7 +3066,7 @@ function NoteItem({
                   {isNotPossible && (
                     <span
                       title="העורך הסביר למה לא ניתן לבצע · ראו את הטקסט בתוך התיקון"
-                      className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/15 px-1.5 py-0.5 text-[9px] font-medium text-red-400 whitespace-nowrap"
+                      className="inline-flex items-center gap-1 rounded-md border border-red-500/40 bg-red-500/15 px-1.5 py-0.5 text-xs font-medium text-red-400 whitespace-nowrap"
                     >
                       <AlertTriangle className="h-2.5 w-2.5" />
                       לא אפשרי
@@ -3082,7 +3082,7 @@ function NoteItem({
             <div className="flex min-w-0 items-center justify-end gap-1">
               <span
                 dir="ltr"
-                className="min-w-0 truncate text-[10px] text-fg-muted/80"
+                className="min-w-0 truncate text-xs text-fg-muted/80"
                 title={note.viewerEmail}
               >
                 {note.viewerEmail}
@@ -3142,7 +3142,7 @@ function NoteItem({
                     setEditText(note.text || '')
                   }}
                   disabled={savingEdit}
-                  className="rounded px-2 py-0.5 text-[10px] text-fg-muted hover:bg-white/5 disabled:opacity-50"
+                  className="rounded px-2 py-0.5 text-xs text-fg-muted hover:bg-white/5 disabled:opacity-50"
                 >
                   ביטול
                 </button>
@@ -3155,7 +3155,7 @@ function NoteItem({
                     setSavingEdit(false)
                     if (ok) setEditing(false)
                   }}
-                  className="inline-flex items-center gap-1 rounded bg-primary/20 px-2 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/30 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded bg-primary/20 px-2 py-0.5 text-xs font-semibold text-primary hover:bg-primary/30 disabled:opacity-40"
                 >
                   {savingEdit ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
                   שמירה
@@ -3191,22 +3191,22 @@ function NoteItem({
                 <button
                   type="button"
                   onClick={() => setShowHistory((v) => !v)}
-                  className="inline-flex items-center gap-1 text-[9px] text-fg-muted/70 transition-colors hover:text-fg-muted"
+                  className="inline-flex items-center gap-1 text-xs text-fg-muted/70 transition-colors hover:text-fg-muted"
                 >
                   <History className="h-2.5 w-2.5" />
                   נערך · {note.history!.length === 1 ? 'גרסה קודמת אחת' : `${note.history!.length} גרסאות קודמות`}
                   {showHistory ? ' (הסתר)' : ' (הצג)'}
                 </button>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[9px] text-fg-muted/60">
+                <span className="inline-flex items-center gap-1 text-xs text-fg-muted/60">
                   <History className="h-2.5 w-2.5" />
                   נערך
                 </span>
               )}
               {showHistory && hasHistory && (
-                <ol className="mt-1 space-y-1 border-r-2 border-white/10 pr-2">
+                <ol className="mt-1 space-y-1 border-r-2 border-border pr-2">
                   {note.history!.map((h, i) => (
-                    <li key={i} className="text-[10px] leading-relaxed text-fg-muted/80">
+                    <li key={i} className="text-xs leading-relaxed text-fg-muted/80">
                       <span className="whitespace-pre-wrap break-words">{h.text ? renderNoteText(h.text) : '(ריק)'}</span>
                       <span className="mr-1 text-fg-muted/50" dir="ltr">
                         {new Date(h.at).toLocaleString('he-IL', {
@@ -3236,7 +3236,7 @@ function NoteItem({
                   : 'border-red-500/60 bg-red-500/[0.04] text-red-100/90')
               }
             >
-              <div className="mb-0.5 text-[9px] font-semibold uppercase tracking-wide opacity-70">
+              <div className="mb-0.5 text-xs font-semibold opacity-70">
                 {isQuestion ? 'שאלה מהעורך' : 'תגובת העורך'}
               </div>
               <div className="whitespace-pre-wrap break-words">
@@ -3249,8 +3249,8 @@ function NoteItem({
               editor speaking, separate from the status-tied response
               above and from the client's own note text. */}
           {note.editorNote && (
-            <div className="mt-2 rounded-md border-r-2 border-primary/60 bg-primary/[0.05] px-2 py-1.5 text-[11px] leading-relaxed text-primary/90">
-              <div className="mb-0.5 flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wide opacity-70">
+            <div className="mt-2 rounded-md border-r-2 border-primary/60 bg-primary/[0.05] px-2 py-1.5 text-xs leading-relaxed text-primary/90">
+              <div className="mb-0.5 flex items-center gap-1 text-xs font-semibold opacity-70">
                 <StickyNote className="h-2.5 w-2.5" />
                 הערת העורך
               </div>
@@ -3267,7 +3267,7 @@ function NoteItem({
               onClick={(e) => e.stopPropagation()}
               className="mt-2 flex items-center justify-between gap-2 rounded border border-destructive/30 bg-destructive/10 px-2 py-1.5"
             >
-              <span className="text-[10px] text-destructive">
+              <span className="text-xs text-destructive">
                 למחוק את התיקון?
               </span>
               <div className="flex items-center gap-1">
@@ -3277,14 +3277,14 @@ function NoteItem({
                     setConfirming(false)
                     onDelete()
                   }}
-                  className="rounded bg-destructive/20 px-1.5 py-0.5 text-[10px] font-semibold text-destructive hover:bg-destructive/30"
+                  className="rounded bg-destructive/20 px-1.5 py-0.5 text-xs font-semibold text-destructive hover:bg-destructive/30"
                 >
                   כן, מחק
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirming(false)}
-                  className="rounded px-1.5 py-0.5 text-[10px] text-fg-muted hover:bg-white/5"
+                  className="rounded px-1.5 py-0.5 text-xs text-fg-muted hover:bg-white/5"
                 >
                   ביטול
                 </button>
@@ -3316,7 +3316,7 @@ function ImageLightbox({ url, onClose }: { url: string; onClose: () => void }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/85 p-4"
       onClick={onClose}
     >
       <button
@@ -3334,7 +3334,7 @@ function ImageLightbox({ url, onClose }: { url: string; onClose: () => void }) {
         transition={{ duration: 0.18 }}
         src={url}
         alt="צילום פריים מוגדל"
-        className="max-h-[88vh] max-w-[92vw] rounded-lg border border-white/10 shadow-2xl"
+        className="max-h-[88vh] max-w-[92vw] rounded-lg border border-border shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       />
     </motion.div>
@@ -3403,7 +3403,7 @@ function NoteComposer({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4 py-6 overflow-y-auto"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 px-4 py-6 overflow-y-auto"
       onClick={onClose}
     >
       <motion.div
@@ -3414,18 +3414,18 @@ function NoteComposer({
         className={`w-full ${widthClass} overflow-hidden rounded-2xl border border-white/10 bg-bg shadow-2xl my-auto`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-white/5 px-5 py-3">
+        <div className="flex items-center justify-between border-b border-border px-5 py-3">
           <div>
             <h3 className="text-sm font-medium text-fg">
               {isGeneral ? 'הערה כללית' : 'תיקון חדש'}
             </h3>
-            <p className="mt-0.5 text-[11px] text-fg-muted">
+            <p className="mt-0.5 text-xs text-fg-muted">
               {isGeneral ? (
                 <>הערה לסבב כולו, לא לרגע ספציפי בסרטון</>
               ) : (
                 <>
                   בנקודה{' '}
-                  <span dir="ltr" className="font-mono">
+                  <span dir="ltr" className="tabular-nums">
                     {minutes}:{seconds}
                   </span>
                   {screenshotDataUrl && (
@@ -3454,7 +3454,7 @@ function NoteComposer({
             />
           )}
           <div>
-            <label className="mb-1.5 block text-[11px] text-fg-muted">
+            <label className="mb-1.5 block text-xs text-fg-muted">
               מה צריך לתקן?
             </label>
             <HighlightTextarea
@@ -3477,7 +3477,7 @@ function NoteComposer({
             </p>
           )}
         </div>
-        <div className="flex items-center justify-end gap-2 border-t border-white/5 px-5 py-3">
+        <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
           <button
             type="button"
             onClick={onClose}
@@ -3663,19 +3663,19 @@ function AudioRecorder({
     return (
       <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2">
         <span className="relative flex h-2.5 w-2.5 shrink-0">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive opacity-75" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-destructive" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-md bg-destructive opacity-75" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-md bg-destructive" />
         </span>
-        <span className="font-mono text-xs text-destructive">
+        <span className="tabular-nums text-xs text-destructive">
           {mm}:{ss}
         </span>
-        <span className="text-[10px] text-destructive/70">
+        <span className="text-xs text-destructive/70">
           · נשארו {remaining} שנ׳
         </span>
         <button
           type="button"
           onClick={stop}
-          className="ms-auto inline-flex items-center gap-1 rounded-md bg-destructive/90 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-destructive"
+          className="ms-auto inline-flex items-center gap-1 rounded-md bg-destructive/90 px-2.5 py-1 text-xs font-semibold text-white hover:bg-destructive"
         >
           <Square className="h-3 w-3" />
           עצור
@@ -3691,14 +3691,14 @@ function AudioRecorder({
         type="button"
         onClick={() => void start()}
         disabled={disabled}
-        className="inline-flex w-full min-h-[40px] items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:border-primary/30 hover:bg-primary/[0.04] hover:text-fg disabled:opacity-50"
+        className="inline-flex w-full min-h-[40px] items-center justify-center gap-2 rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:border-primary/30 hover:bg-primary/[0.04] hover:text-fg disabled:opacity-50"
       >
         <Mic className="h-4 w-4" />
         הקלט הסבר קולי
-        <span className="text-[10px] text-fg-muted/70">· עד 90 שניות</span>
+        <span className="text-xs text-fg-muted/70">· עד 90 שניות</span>
       </button>
       {errMsg && (
-        <p className="px-1 text-[11px] text-destructive">{errMsg}</p>
+        <p className="px-1 text-xs text-destructive">{errMsg}</p>
       )}
     </div>
   )
@@ -3773,7 +3773,7 @@ function OwnerStatusMenu({
         ? 'border-sky-500/40 bg-sky-500/10 text-sky-400 hover:bg-sky-500/15'
         : status === 'not-possible'
           ? 'border-red-500/40 bg-red-500/15 text-red-400 hover:bg-red-500/20'
-          : 'border-white/10 bg-white/[0.02] text-fg-muted hover:border-white/20 hover:text-fg'
+          : 'border-border bg-bg-elevated text-fg-muted hover:border-white/20 hover:text-fg'
   const label =
     status === 'resolved'
       ? 'טופל'
@@ -3845,7 +3845,7 @@ function OwnerStatusMenu({
             {/* Editor note — status-agnostic, so it sits below the
                 four status choices behind a thin divider. Label
                 reflects whether a note already exists. */}
-            <div className="my-0.5 border-t border-white/5" />
+            <div className="my-0.5 border-t border-border" />
             <OwnerMenuItem
               label={currentNote ? 'עריכת הערת עורך' : 'הוספת הערת עורך'}
               icon={StickyNote}
@@ -3950,7 +3950,7 @@ function OwnerResponseModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 px-4 py-6"
       onClick={onCancel}
     >
       <motion.div
@@ -3958,10 +3958,10 @@ function OwnerResponseModal({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ duration: 0.18 }}
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-bg shadow-2xl"
+        className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-bg shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-white/5 px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0 flex-1">
             <div
               className={
@@ -3997,13 +3997,13 @@ function OwnerResponseModal({
                 ? 'לדוגמה: באיזה גוון בדיוק להחליף את הצבע?'
                 : 'לדוגמה: הפריים המבוקש לא קיים בחומר הגולמי.'
             }
-            className="block w-full rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
+            className="block w-full rounded-lg border border-border bg-bg-elevated px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
-          <p className="text-[11px] leading-relaxed text-fg-muted">
+          <p className="text-xs leading-relaxed text-fg-muted">
             הטקסט הזה יוצג ללקוח מתחת לתיקון.
           </p>
         </div>
-        <div className="flex items-center justify-end gap-2 border-t border-white/5 bg-white/[0.015] px-5 py-3">
+        <div className="flex items-center justify-end gap-2 border-t border-border bg-bg-elevated px-5 py-3">
           <button
             type="button"
             onClick={onCancel}
@@ -4056,7 +4056,7 @@ function OwnerNoteModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 px-4 py-6"
       onClick={onCancel}
     >
       <motion.div
@@ -4064,12 +4064,12 @@ function OwnerNoteModal({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ duration: 0.18 }}
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-bg shadow-2xl"
+        className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-bg shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-white/5 px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0 flex-1">
-            <div className="text-[10px] font-medium uppercase tracking-[0.16em] text-primary">
+            <div className="text-xs font-medium text-primary">
               הערת העורך
             </div>
             <div className="mt-1 text-sm font-medium text-fg">
@@ -4092,14 +4092,14 @@ function OwnerNoteModal({
             autoFocus
             rows={4}
             placeholder="לדוגמה: הוספתי כאן כותרת תחתונה, תעדכנו אם צריך לשנות."
-            className="block w-full rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
+            className="block w-full rounded-lg border border-border bg-bg-elevated px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
-          <p className="text-[11px] leading-relaxed text-fg-muted">
+          <p className="text-xs leading-relaxed text-fg-muted">
             ההערה תוצג ללקוח מתחת לתיקון, ללא קשר לסטטוס. השארת השדה ריק
             תסיר את ההערה.
           </p>
         </div>
-        <div className="flex items-center justify-end gap-2 border-t border-white/5 bg-white/[0.015] px-5 py-3">
+        <div className="flex items-center justify-end gap-2 border-t border-border bg-bg-elevated px-5 py-3">
           <button
             type="button"
             onClick={onCancel}

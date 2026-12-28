@@ -157,7 +157,7 @@ export default function TrialActivatePage() {
   )
 
   return (
-    <FlPage name="trial" chrome="min" title="שבוע ניסיון">
+    <FlPage name="trial" chrome="min" live="downloads" title="שבוע ניסיון">
       <div className="tr-wrap">
         {state.kind === 'loading' && (
           <div className="card tr-card" role="status" aria-live="polite">

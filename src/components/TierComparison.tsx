@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Check, Download } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { Seg } from './site/Seg'
 import { useDownload } from './site/DownloadGate'
 import { formatPrice } from '@/lib/pricing'
@@ -78,7 +78,7 @@ function gb(v: number | null): ReactNode {
 
 /** One-line positioning per tier. */
 const TAGLINE: Record<Tier, string> = {
-  free: 'להתחיל לעבוד — בלי לשלם',
+  free: 'להתחיל לעבוד, בלי לשלם',
   basic: 'עבודת לקוחות בקנה מידה קטן',
   pro: 'ערכת העריכה המלאה',
   ultra: 'העוצמה המלאה, בלי גבולות',
@@ -98,9 +98,9 @@ function highlights(tier: Tier, c: TierConfig): ReactNode[] {
     case 'free':
       return [
         'ניהול הורדות (עד 2 פרויקטים)',
-        'הורדת קבצים מלאה — יוטיוב / דרייב',
+        'הורדת קבצים מלאה, מיוטיוב ומדרייב',
         'המרת קבצים',
-        `תמלול חכם — ${fmtMinutes(c.transcriptionMonthlySec)}`,
+        `תמלול חכם, ${fmtMinutes(c.transcriptionMonthlySec)}`,
         'הצעת מחיר אחת בחודש',
         fmtSeats(TIER_DEVICE_SEATS.free),
       ]
@@ -108,23 +108,23 @@ function highlights(tier: Tier, c: TierConfig): ReactNode[] {
       return [
         'הצעות מחיר ללא הגבלה',
         'כיווץ וידאו',
-        <>סבבי תיקונים + מסירה ללקוח — {gb(c.storageGb)}</>,
+        <>סבבי תיקונים ומסירה ללקוח, {gb(c.storageGb)}</>,
         `${fmtCount(c.maxRevisionProjects, 'פרויקטים')} במקביל`,
-        `תמלול חכם — ${fmtMinutes(c.transcriptionMonthlySec)}`,
+        `תמלול חכם, ${fmtMinutes(c.transcriptionMonthlySec)}`,
         'מעקב זמן עבודה',
         fmtSeats(TIER_DEVICE_SEATS.basic),
       ]
     case 'pro':
       return [
         'סנכרון אוטומטי',
-        'תמלול ללא הגבלה + מתקדם (דוברים, מדויק, מילון)',
+        'תמלול ללא הגבלה, כולל המתקדם: דוברים, מדויק ומילון',
         <>{gb(c.storageGb)} אחסון</>,
         `${fmtCount(c.maxRevisionProjects, 'פרויקטים')} במקביל`,
         fmtSeats(TIER_DEVICE_SEATS.pro),
       ]
     case 'ultra':
       return [
-        <>{gb(c.storageGb)} אחסון — הגדול ביותר</>,
+        <>{gb(c.storageGb)} אחסון, הגדול ביותר</>,
         `${fmtCount(c.maxRevisionProjects, 'פרויקטים')} במקביל`,
         fmtSeats(TIER_DEVICE_SEATS.ultra),
         'עדיפות בתמיכה',
@@ -468,7 +468,7 @@ export default function TierComparison({
                 </div>
 
                 <p className="cum">
-                  {prev ? `כולל את כל מה שב-${TIER_LABEL[prev]}, ובנוסף:` : ''}
+                  {prev ? `כולל את כל מה שב-${TIER_LABEL[prev]}, ובנוסף:` : 'כולל:'}
                 </p>
 
                 <ul className="checks">
@@ -483,10 +483,9 @@ export default function TierComparison({
                   ) : tier === 'free' ? (
                     <button
                       type="button"
-                      className="btn btn-g btn-block"
+                      className="btn btn-s btn-block"
                       onClick={() => requestDownload()}
                     >
-                      <Download className="ic" aria-hidden />
                       הורדה חינם
                     </button>
                   ) : (

@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
+import { Gate } from './Gate'
 import { SiteFooter, SiteHeader } from './SiteChrome'
+import type { ToolKey } from './tools'
 
 /**
  * Frame of every redesigned page: the `.fl` root (tokens + components from
@@ -18,6 +20,7 @@ export function FlPage({
   chrome = 'full',
   title,
   hideDownload = false,
+  live,
   children,
 }: {
   name: string
@@ -26,6 +29,8 @@ export function FlPage({
   title?: string
   /** No "הורדה חינם" button in the header (the signed-in workspaces). */
   hideDownload?: boolean
+  /** The page is one box: it stands in the middle, over slow lines of this tool. */
+  live?: ToolKey
   children: React.ReactNode
 }) {
   const location = useLocation()
@@ -50,7 +55,7 @@ export function FlPage({
       </a>
       <SiteHeader chrome={chrome} hideDownload={hideDownload} />
       <main id="main">
-        <div className={`page pg-${name}`}>{children}</div>
+        <div className={`page pg-${name}`}>{live ? <Gate tool={live} wide>{children}</Gate> : children}</div>
       </main>
       {chrome === 'full' && <SiteFooter />}
     </div>

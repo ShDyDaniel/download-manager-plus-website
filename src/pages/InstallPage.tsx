@@ -139,7 +139,7 @@ export default function InstallPage() {
 
   if (!loggedIn) {
     return (
-      <FlPage name="install" chrome="min" title="התקנת התוכנה">
+      <FlPage name="install" chrome="min" live="downloads" title="התקנת התוכנה">
         <div className="in-wrap">
           <div className="in-state">
             <div className="card in-card in-small">
@@ -175,7 +175,7 @@ export default function InstallPage() {
 
   if (phone) {
     return (
-      <FlPage name="install" chrome="min" title="התקנת התוכנה">
+      <FlPage name="install" chrome="min" live="downloads" title="התקנת התוכנה">
         <div className="in-wrap">
           <div className="in-state">
             <PhoneCard />

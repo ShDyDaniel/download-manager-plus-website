@@ -466,7 +466,7 @@ function ConnectDriveEmptyState({
           initial={{ opacity: 0, scale: 0.92 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-          className="mb-8 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary"
+          className="mb-8 flex h-16 w-16 items-center justify-center rounded-xl bg-primary/10 text-primary"
         >
           <MessageSquare className="h-8 w-8" strokeWidth={1.8} />
         </motion.div>
@@ -475,7 +475,7 @@ function ConnectDriveEmptyState({
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.05 }}
-          className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground"
+          className="mb-3 text-xs font-medium text-muted-foreground"
         >
           — סבבי תיקונים
         </motion.div>
@@ -529,7 +529,7 @@ function ConnectDriveEmptyState({
             type="button"
             onClick={handleConnect}
             disabled={busy}
-            className="group inline-flex min-h-[48px] items-center gap-2.5 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-background shadow-lg shadow-primary/20 transition-all hover:bg-primary/90 hover:shadow-xl hover:shadow-primary/30 disabled:cursor-not-allowed disabled:bg-primary/50"
+            className="group inline-flex min-h-[48px] items-center gap-2.5 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-background transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-primary/50"
           >
             {busy ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -558,7 +558,7 @@ function ConnectDriveEmptyState({
             </p>
           )}
 
-          <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Lock className="h-3 w-3" aria-hidden />
             ההרשאה היחידה שנבקש: גישה לקבצים שהאפליקציה יוצרת.
           </p>
@@ -578,7 +578,7 @@ function TrustRow({
   body: string
 }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-white/5 bg-white/[0.02] p-4">
+    <div className="flex items-start gap-3 rounded-lg border border-white/5 bg-white/[0.02] p-4">
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <Icon className="h-4 w-4" strokeWidth={2} />
       </div>
@@ -736,7 +736,7 @@ function ConnectedWorkspace({
   let listBody: React.ReactNode
   if (error) {
     listBody = (
-      <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-center text-xs text-destructive">
+      <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 text-center text-xs text-destructive">
         <div>{error}</div>
         <button
           type="button"
@@ -756,8 +756,8 @@ function ConnectedWorkspace({
     )
   } else if (isEmpty) {
     listBody = (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-white/5 bg-white/[0.02] px-6 py-14 text-center">
-        <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+      <div className="flex flex-col items-center justify-center rounded-xl border border-white/5 bg-white/[0.02] px-6 py-14 text-center">
+        <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <MessageSquare className="h-6 w-6" strokeWidth={1.8} />
         </div>
         <h2 className="mb-2 text-base font-medium text-foreground">
@@ -855,7 +855,7 @@ function ConnectedWorkspace({
               <header className="mb-8">
                 <div className="flex items-end justify-between gap-4">
                   <div className="min-w-0">
-                    <div className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                    <div className="mb-1.5 text-xs font-medium text-muted-foreground">
                       — סבבי תיקונים
                     </div>
                     <h1
@@ -869,7 +869,7 @@ function ConnectedWorkspace({
                   <button
                     type="button"
                     onClick={() => setShowNewProject(true)}
-                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-background shadow-md shadow-primary/20 transition-all hover:bg-primary/90"
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-background transition-all hover:bg-primary/90"
                   >
                     <Plus className="h-4 w-4" strokeWidth={2.5} />
                     פרויקט חדש
@@ -1181,7 +1181,7 @@ function GroupCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.2 }}
-      className="overflow-hidden rounded-xl border border-white/5 bg-white/[0.02]"
+      className="overflow-hidden rounded-lg border border-white/5 bg-white/[0.02]"
     >
       {/* Header — clickable, toggles expanded state. Whole-row hit
           area so the editor doesn't have to aim at a tiny chevron. */}
@@ -1203,11 +1203,11 @@ function GroupCard({
               <h3 className="truncate text-sm font-medium text-foreground">
                 {group.title || 'ללא שם'}
               </h3>
-              <span className="shrink-0 text-[11px] text-muted-foreground">
+              <span className="shrink-0 text-xs text-muted-foreground">
                 · {roundCount} {roundCount === 1 ? 'סבב' : 'סבבים'}
               </span>
             </div>
-            <div className="mt-0.5 text-[11px] text-muted-foreground">
+            <div className="mt-0.5 text-xs text-muted-foreground">
               עודכן {formatRelative(group.updatedAt)}
             </div>
           </div>
@@ -1215,7 +1215,7 @@ function GroupCard({
             {anyLocked && (
               <span
                 title="לפחות סבב אחד נעול לתיקונים"
-                className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-400"
+                className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-400"
               >
                 <Lock className="h-2.5 w-2.5" />
                 נעול
@@ -1224,20 +1224,20 @@ function GroupCard({
             {group.hasPassword && (
               <span
                 title="הפרויקט מוגן בסיסמה"
-                className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent"
+                className="inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-xs text-accent"
               >
                 <Lock className="h-2.5 w-2.5" />
                 סיסמה
               </span>
             )}
             {totalNotes > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] text-primary">
+              <span className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs text-primary">
                 <MessageSquare className="h-2.5 w-2.5" />
                 {totalNotes}
               </span>
             )}
             {!expanded && (
-              <span className="hidden text-[11px] font-medium text-primary/80 sm:inline">
+              <span className="hidden text-xs font-medium text-primary/80 sm:inline">
                 לפתיחת הפרויקט לחצו כאן
               </span>
             )}
@@ -1259,7 +1259,7 @@ function GroupCard({
         <div className="mt-2 flex items-center justify-between gap-2">
           <div
             dir="ltr"
-            className="min-w-0 flex-1 truncate rounded-md border border-white/5 bg-white/[0.02] px-2.5 py-1.5 font-mono text-[11px]"
+            className="min-w-0 flex-1 truncate rounded-md border border-white/5 bg-white/[0.02] px-2.5 py-1.5 tabular-nums text-xs"
             title={shareUrl}
           >
             {shareUrl}
@@ -1311,7 +1311,7 @@ function GroupCard({
             className="overflow-hidden"
           >
             <div className="border-t border-white/5 px-4 py-3">
-              <div className="mb-2 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              <div className="mb-2 text-xs font-medium text-muted-foreground">
                 סבבי תיקונים
               </div>
               {loadingRounds && rounds === null ? (
@@ -1319,11 +1319,11 @@ function GroupCard({
                   <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                 </div>
               ) : roundsError ? (
-                <div className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-4 text-center text-[11px] text-destructive">
+                <div className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-4 text-center text-xs text-destructive">
                   {roundsError}
                 </div>
               ) : (rounds ?? []).length === 0 ? (
-                <div className="rounded-lg border border-white/5 bg-white/[0.015] px-3 py-4 text-center text-[11px] text-muted-foreground">
+                <div className="rounded-lg border border-white/5 bg-white/[0.015] px-3 py-4 text-center text-xs text-muted-foreground">
                   אין סבבים בפרויקט. לחצו "סבב חדש" כדי להוסיף אחד.
                 </div>
               ) : (
@@ -1349,7 +1349,7 @@ function GroupCard({
               {actionError && (
                 <div
                   role="alert"
-                  className="mt-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-[11px] text-destructive"
+                  className="mt-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive"
                 >
                   {actionError}
                 </div>
@@ -1361,7 +1361,7 @@ function GroupCard({
                 <button
                   type="button"
                   onClick={onAddRound}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-white/[0.08]"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-white/[0.08]"
                 >
                   <Plus className="h-3 w-3" />
                   סבב חדש
@@ -1371,12 +1371,12 @@ function GroupCard({
                   projectDeleteMode === 'drive' ? (
                     // All Drive — let the editor opt into Drive trash.
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-destructive">למחוק את הפרויקט?</span>
+                      <span className="text-xs text-destructive">למחוק את הפרויקט?</span>
                       <button
                         type="button"
                         onClick={() => setConfirmingProjectDelete(false)}
                         disabled={busy}
-                        className="rounded-md px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground disabled:opacity-50"
+                        className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground disabled:opacity-50"
                       >
                         ביטול
                       </button>
@@ -1385,7 +1385,7 @@ function GroupCard({
                         onClick={() => void handleDeleteGroup(false)}
                         disabled={busy}
                         title="הקבצים נשארים ב-Drive שלכם"
-                        className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] text-foreground transition-colors hover:bg-white/[0.08] disabled:opacity-50"
+                        className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-foreground transition-colors hover:bg-white/[0.08] disabled:opacity-50"
                       >
                         מהמערכת בלבד
                       </button>
@@ -1394,7 +1394,7 @@ function GroupCard({
                         onClick={() => void handleDeleteGroup(true)}
                         disabled={busy}
                         title="גם הסרטונים יעברו לפח של Drive (שחזור עד 30 יום)"
-                        className="inline-flex items-center gap-1 rounded-md bg-destructive/90 px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-destructive disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-md bg-destructive/90 px-2 py-1 text-xs font-semibold text-white transition-colors hover:bg-destructive disabled:opacity-50"
                       >
                         {busy ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -1408,7 +1408,7 @@ function GroupCard({
                     // R2 or mixed — single irreversible confirm. Mixed
                     // forces Drive trash too.
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-destructive">
+                      <span className="text-xs text-destructive">
                         {projectDeleteMode === 'mixed'
                           ? 'יש סבבים גם ב-Drive וגם באחסון. הכל יימחק. לא ניתן לשחזר.'
                           : 'למחוק את הפרויקט? לא ניתן לשחזר.'}
@@ -1417,7 +1417,7 @@ function GroupCard({
                         type="button"
                         onClick={() => setConfirmingProjectDelete(false)}
                         disabled={busy}
-                        className="rounded-md px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground disabled:opacity-50"
+                        className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground disabled:opacity-50"
                       >
                         ביטול
                       </button>
@@ -1425,7 +1425,7 @@ function GroupCard({
                         type="button"
                         onClick={() => void handleDeleteGroup(projectDeleteMode === 'mixed')}
                         disabled={busy}
-                        className="inline-flex items-center gap-1 rounded-md bg-destructive/90 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-destructive disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-md bg-destructive/90 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-destructive disabled:opacity-50"
                       >
                         {busy ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -1443,7 +1443,7 @@ function GroupCard({
                       setActionError(null)
                       setConfirmingProjectDelete(true)
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                    className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                   >
                     <Trash2 className="h-3 w-3" />
                     מחיקת פרויקט
@@ -1501,7 +1501,7 @@ function RoundRow({
       >
         <span
           title={`סבב ${round.roundNumber}`}
-          className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary"
+          className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-primary/15 px-1.5 py-0.5 tabular-nums text-xs font-semibold text-primary"
         >
           <Hash className="h-2.5 w-2.5" />
           {round.roundNumber}
@@ -1513,12 +1513,12 @@ function RoundRow({
         >
           {round.videoFileName}
         </span>
-        <span className="shrink-0 text-[10px] text-muted-foreground">
+        <span className="shrink-0 text-xs text-muted-foreground">
           · <bdi dir="ltr">{formatBytes(round.videoSizeBytes)}</bdi> · {formatRelative(round.createdAt)}
         </span>
         {/* Affordance hint — fills the empty left side of the row so
             it's obvious the whole row opens the revision round. */}
-        <span className="ms-auto hidden shrink truncate ps-2 text-[11px] font-medium text-primary/70 sm:inline">
+        <span className="ms-auto hidden shrink truncate ps-2 text-xs font-medium text-primary/70 sm:inline">
           לפתיחת סבב התיקונים לחצו כאן
         </span>
       </button>
@@ -1526,7 +1526,7 @@ function RoundRow({
       {offBackend && (
         <span
           title="הסבב הזה לא אוחסן במערכת שאתם משתמשים בה כעת"
-          className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[9px] text-amber-400"
+          className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-xs text-amber-400"
         >
           {round.storage === 'drive' ? (
             <HardDrive className="h-2.5 w-2.5" />
@@ -1543,7 +1543,7 @@ function RoundRow({
               ? `סומן כמוכן על ידי ${round.clientFinalizedBy}`
               : 'הסבב מוכן לתיקונים'
           }
-          className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-medium text-emerald-400"
+          className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-400"
         >
           <Check className="h-2.5 w-2.5" />
           מוכן לתיקונים
@@ -1552,13 +1552,13 @@ function RoundRow({
       {round.locked && !round.clientFinalized && (
         <span
           title="סבב נעול"
-          className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[9px] text-amber-400"
+          className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-400"
         >
           <Lock className="h-2.5 w-2.5" />
         </span>
       )}
       {round.notesCount > 0 && (
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-xs text-primary">
           <MessageSquare className="h-2.5 w-2.5" />
           {round.notesCount}
         </span>
@@ -1573,7 +1573,7 @@ function RoundRow({
               type="button"
               onClick={() => setConfirming(false)}
               disabled={busy}
-              className="rounded px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground disabled:opacity-50"
+              className="rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground disabled:opacity-50"
             >
               ביטול
             </button>
@@ -1582,7 +1582,7 @@ function RoundRow({
               onClick={() => void del(false)}
               disabled={busy}
               title="הסרטון וכל מה שקשור אליו יימחקו ולא ניתן לשחזר"
-              className="inline-flex items-center gap-0.5 rounded bg-destructive/90 px-2 py-0.5 text-[10px] font-semibold text-white transition-colors hover:bg-destructive disabled:opacity-50"
+              className="inline-flex items-center gap-0.5 rounded bg-destructive/90 px-2 py-0.5 text-xs font-semibold text-white transition-colors hover:bg-destructive disabled:opacity-50"
             >
               {busy ? (
                 <Loader2 className="h-2.5 w-2.5 animate-spin" />
@@ -1598,7 +1598,7 @@ function RoundRow({
               type="button"
               onClick={() => setConfirming(false)}
               disabled={busy}
-              className="rounded px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground disabled:opacity-50"
+              className="rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground disabled:opacity-50"
             >
               ביטול
             </button>
@@ -1607,7 +1607,7 @@ function RoundRow({
               onClick={() => void del(false)}
               disabled={busy}
               title="הקובץ נשאר ב-Drive"
-              className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-foreground transition-colors hover:bg-white/[0.08] disabled:opacity-50"
+              className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-xs text-foreground transition-colors hover:bg-white/[0.08] disabled:opacity-50"
             >
               מהמערכת
             </button>
@@ -1616,7 +1616,7 @@ function RoundRow({
               onClick={() => void del(true)}
               disabled={busy}
               title="גם מ-Drive (לפח, שחזור 30 יום)"
-              className="inline-flex items-center gap-0.5 rounded bg-destructive/90 px-1.5 py-0.5 text-[10px] font-semibold text-white transition-colors hover:bg-destructive disabled:opacity-50"
+              className="inline-flex items-center gap-0.5 rounded bg-destructive/90 px-1.5 py-0.5 text-xs font-semibold text-white transition-colors hover:bg-destructive disabled:opacity-50"
             >
               {busy ? (
                 <Loader2 className="h-2.5 w-2.5 animate-spin" />
@@ -1687,7 +1687,7 @@ function LegacyCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.2 }}
-      className="group rounded-xl border border-white/5 bg-white/[0.02] transition-colors hover:bg-white/[0.04]"
+      className="group rounded-lg border border-white/5 bg-white/[0.02] transition-colors hover:bg-white/[0.04]"
     >
       <button
         type="button"
@@ -1700,7 +1700,7 @@ function LegacyCard({
             <div className="flex items-center gap-2">
               <span
                 title={`סבב מספר ${project.roundNumber}`}
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary"
+                className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-primary/15 px-1.5 py-0.5 tabular-nums text-xs font-semibold text-primary"
               >
                 <Hash className="h-2.5 w-2.5" />
                 {project.roundNumber}
@@ -1709,7 +1709,7 @@ function LegacyCard({
                 {project.title || 'ללא שם'}
               </h3>
             </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
               <span className="truncate" dir="ltr" title={project.videoFileName}>
                 {project.videoFileName}
               </span>
@@ -1723,7 +1723,7 @@ function LegacyCard({
             {project.locked && (
               <span
                 title="הסבב סגור לתיקונים. הלקוח לא יכול להוסיף תיקונים חדשים"
-                className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-400"
+                className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-400"
               >
                 <Lock className="h-2.5 w-2.5" />
                 נעול
@@ -1732,19 +1732,19 @@ function LegacyCard({
             {project.hasPassword && (
               <span
                 title="הסבב מוגן בסיסמה"
-                className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent"
+                className="inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-xs text-accent"
               >
                 <Lock className="h-2.5 w-2.5" />
                 סיסמה
               </span>
             )}
             {project.notesCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] text-primary">
+              <span className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs text-primary">
                 <MessageSquare className="h-2.5 w-2.5" />
                 {project.notesCount}
               </span>
             )}
-            <span className="hidden text-[11px] font-medium text-primary/80 sm:inline">
+            <span className="hidden text-xs font-medium text-primary/80 sm:inline">
               לפתיחת סבב התיקונים לחצו כאן
             </span>
             <ChevronLeft
@@ -1759,7 +1759,7 @@ function LegacyCard({
         <div className="mt-3 flex items-center justify-between gap-2">
           <div
             dir="ltr"
-            className="min-w-0 flex-1 truncate rounded-md border border-white/5 bg-white/[0.02] px-2.5 py-1.5 font-mono text-[11px]"
+            className="min-w-0 flex-1 truncate rounded-md border border-white/5 bg-white/[0.02] px-2.5 py-1.5 tabular-nums text-xs"
             title={shareUrl}
           >
             {shareUrl}
@@ -1809,7 +1809,7 @@ function LegacyCard({
             className="mt-3 overflow-hidden"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2">
-              <div className="text-[11px] leading-relaxed text-destructive">
+              <div className="text-xs leading-relaxed text-destructive">
                 <strong className="font-semibold">למחוק את הסבב?</strong>
                 <span className="ms-1 text-destructive/80">
                   הקישור יפסיק לעבוד מיד.
@@ -1820,7 +1820,7 @@ function LegacyCard({
                   type="button"
                   onClick={() => setDeleteMode('none')}
                   disabled={deleting}
-                  className="rounded-md px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground disabled:opacity-50"
+                  className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground disabled:opacity-50"
                 >
                   ביטול
                 </button>
@@ -1829,7 +1829,7 @@ function LegacyCard({
                   onClick={() => void handleDelete(false)}
                   disabled={deleting}
                   title="הקובץ עצמו נשאר ב-Drive שלכם"
-                  className="rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-foreground transition-colors hover:bg-white/[0.08] disabled:opacity-50"
+                  className="rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-white/[0.08] disabled:opacity-50"
                 >
                   מהמערכת בלבד
                 </button>
@@ -1838,7 +1838,7 @@ function LegacyCard({
                   onClick={() => void handleDelete(true)}
                   disabled={deleting}
                   title="מעביר את הקובץ לפח של Drive, לשחזור עד 30 יום"
-                  className="inline-flex items-center gap-1 rounded-md bg-destructive/90 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-destructive disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-md bg-destructive/90 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-destructive disabled:opacity-50"
                 >
                   {deleting ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -1850,7 +1850,7 @@ function LegacyCard({
               </div>
             </div>
             {error && (
-              <div role="alert" className="mt-2 text-[11px] text-destructive">
+              <div role="alert" className="mt-2 text-xs text-destructive">
                 {error}
               </div>
             )}
@@ -1913,11 +1913,11 @@ function StorageMeter({
   if (backend === 'drive' && drive) {
     return (
       <div className="mt-2">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <HardDrive className="h-3 w-3" aria-hidden />
           <span>Google Drive</span>
           <span aria-hidden>·</span>
-          <span dir="ltr" className="font-mono">
+          <span dir="ltr" className="tabular-nums">
             {drive.email}
           </span>
           {driveStorage && <StorageIndicator storage={driveStorage} />}
@@ -1946,14 +1946,14 @@ function StorageMeter({
             <button
               type="button"
               onClick={() => setConfirmingDisconnect(true)}
-              className="text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+              className="text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
               ניתוק
             </button>
           )}
         </div>
         {error && (
-          <div role="alert" className="mt-1 text-[11px] text-destructive">
+          <div role="alert" className="mt-1 text-xs text-destructive">
             {error}
           </div>
         )}
@@ -1967,7 +1967,7 @@ function StorageMeter({
     const high = pct >= 95
     const med = pct >= 80
     return (
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <Cloud className="h-3 w-3" aria-hidden />
         <span>שטח אחסון בחשבון</span>
         <span aria-hidden>·</span>
@@ -2013,7 +2013,7 @@ function UsageChip({
         limitBytes,
       )} (${pct.toFixed(0)}%)`}
     >
-      <span className="font-mono">
+      <span className="tabular-nums">
         {formatStorageSize(usedBytes)} / {formatStorageSize(limitBytes)}
       </span>
       <span className="relative h-1 w-16 overflow-hidden rounded-full bg-white/10">
@@ -2031,7 +2031,7 @@ function StorageIndicator({ storage }: { storage: DriveStorage }) {
       <>
         <span aria-hidden>·</span>
         <span title="חשבון Google Workspace ללא הגבלת אחסון">
-          <span dir="ltr" className="font-mono">
+          <span dir="ltr" className="tabular-nums">
             {formatStorageSize(storage.usageBytes)}
           </span>{' '}
           בשימוש
@@ -2083,7 +2083,7 @@ function AppModal({
   }
   return (
     <motion.div
-      className="fixed inset-0 z-[100] overflow-y-auto bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] overflow-y-auto bg-black/60"
       onClick={closeOnBackdrop}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -2127,7 +2127,7 @@ function CreateModalHeader({
   return (
     <div className="flex items-center justify-between border-b border-white/5 px-6 py-4">
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+        <div className="truncate text-xs font-medium text-muted-foreground">
           {kicker}
         </div>
         <div className="mt-1 text-base font-medium text-foreground">{title}</div>
@@ -2179,7 +2179,7 @@ function ProgressStep({
   const p = Math.max(0, Math.min(100, Math.round(pct)))
   return (
     <div className="space-y-5 text-center">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary">
         <Loader2 className="h-7 w-7 animate-spin" strokeWidth={1.8} />
       </div>
       <div>
@@ -2192,19 +2192,19 @@ function ProgressStep({
       </div>
       {showBar && (
         <div className="space-y-1.5">
-          <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-primary/15">
+          <div className="relative h-1.5 w-full overflow-hidden rounded-md bg-primary/15">
             <motion.div
-              className="absolute inset-y-0 right-0 rounded-full bg-primary"
+              className="absolute inset-y-0 right-0 rounded-md bg-primary"
               animate={{ width: `${p}%` }}
               transition={{ duration: 0.3, ease: 'easeOut' }}
             />
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             <span dir="ltr">{p}%</span>
           </p>
         </div>
       )}
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {backend === 'drive'
           ? 'הסרטון מועלה ישירות ל-Drive שלכם. לחיצה על ✕ תבטל את ההעלאה.'
           : 'הסרטון מועלה ונשמר באחסון שלכם. לחיצה על ✕ תבטל את ההעלאה.'}
@@ -2401,7 +2401,7 @@ function NewProjectModal({
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            <p className="mt-1.5 text-[11px] text-muted-foreground">
+            <p className="mt-1.5 text-xs text-muted-foreground">
               הסיסמה תופעל על כל סבבי התיקונים של הפרויקט.
             </p>
           </div>
@@ -2455,7 +2455,7 @@ function NewProjectModal({
           <button
             type="submit"
             disabled={busy || !title.trim()}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-background shadow-md shadow-primary/20 transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-primary/40"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-background transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-primary/40"
           >
             {source.kind === 'none' ? (
               <FolderClosed className="h-4 w-4" />
@@ -2466,7 +2466,7 @@ function NewProjectModal({
           </button>
 
           {source.kind === 'none' && (
-            <p className="text-center text-[11px] text-muted-foreground">
+            <p className="text-center text-xs text-muted-foreground">
               אחרי היצירה תוכלו להוסיף סבבי תיקונים מתוך כרטיס הפרויקט.
             </p>
           )}
@@ -2596,7 +2596,7 @@ function AddRoundModal({
             backend={backend}
           />
           {source.kind !== 'none' && (
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               הסבב יישלח באותו קישור של הפרויקט. הלקוח יראה גרסה חדשה לבחירה.
             </p>
           )}
@@ -2605,7 +2605,7 @@ function AddRoundModal({
             <button
               type="submit"
               disabled={busy}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-background shadow-md shadow-primary/20 transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-primary/40"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-background transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-primary/40"
             >
               <Upload className="h-4 w-4" />
               הוספת סבב
@@ -2735,7 +2735,7 @@ function ReplaceVideoModal({
     <AppModal onClose={handleClose} size="lg">
       <div className="flex items-start justify-between gap-3 border-b border-white/5 px-5 pb-3 pt-4">
         <div className="min-w-0 flex-1">
-          <div className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+          <div className="text-xs font-medium text-muted-foreground">
             החלפת סרטון
           </div>
           <h2 className="mt-1 truncate text-base font-medium text-foreground" title={currentName}>
@@ -2759,7 +2759,7 @@ function ReplaceVideoModal({
 
       <form onSubmit={submit} className="space-y-4 p-5">
         <div className={busy ? 'hidden' : 'space-y-4'}>
-          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-200">
             {backend === 'drive'
               ? 'הסרטון הקיים יוחלף בקובץ החדש. הקישור ללקוח, התיקונים שכבר נשלחו, הסיסמה ומספר הסבב, כולם יישמרו. הקובץ הישן יעבור לפח של Drive.'
               : 'הסרטון הקיים יוחלף בקובץ החדש. הקישור ללקוח, התיקונים שכבר נשלחו, הסיסמה ומספר הסבב, כולם יישמרו.'}
@@ -2796,7 +2796,7 @@ function ReplaceVideoModal({
             <button
               type="submit"
               disabled={busy || !file}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-background shadow-md shadow-primary/20 transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-primary/40"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-background transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-primary/40"
             >
               <Upload className="h-4 w-4" />
               החלפת סרטון
@@ -2876,7 +2876,7 @@ function EditGroupModal({
     <AppModal onClose={onClose} size="md">
       <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-4">
         <div className="min-w-0 flex-1">
-          <div className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+          <div className="text-xs font-medium text-muted-foreground">
             עריכת פרויקט
           </div>
           <h2 className="mt-1 truncate text-base font-medium text-foreground" title={group.title}>
@@ -2947,7 +2947,7 @@ function EditGroupModal({
                 {showPassword ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
               </button>
             </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
               לקוחות שכבר נכנסו עם הסיסמה הקודמת יישארו בפנים עד 6 שעות.
             </p>
           </div>
@@ -3215,7 +3215,7 @@ function RoundDetailView({
       </div>
 
       {/* Project header — title + round + meta + share link strip */}
-      <div className="mb-6 rounded-2xl border border-white/5 bg-white/[0.02] p-5">
+      <div className="mb-6 rounded-xl border border-white/5 bg-white/[0.02] p-5">
         {/* On phones the lock button wraps under the title instead of
             squeezing it (flex-wrap + minimum title width). */}
         <div className="mb-3 flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
@@ -3223,7 +3223,7 @@ function RoundDetailView({
             <div className="mb-1 flex items-center gap-2">
               <span
                 title={`סבב מספר ${roundNumber}`}
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-primary/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-primary"
+                className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-primary/15 px-2 py-0.5 tabular-nums text-xs font-semibold text-primary"
               >
                 <Hash className="h-3 w-3" />
                 {roundNumber}
@@ -3236,7 +3236,7 @@ function RoundDetailView({
                 {title}
               </h1>
             </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
               <span dir="ltr" className="truncate" title={videoFileName}>
                 {videoFileName}
               </span>
@@ -3280,7 +3280,7 @@ function RoundDetailView({
           >
             <PlayCircle className="h-4 w-4" strokeWidth={2.2} />
             הפעלת הסרטון
-            <span className="hidden text-[11px] font-normal opacity-70 sm:inline">· בחלון חדש</span>
+            <span className="hidden text-xs font-normal opacity-70 sm:inline">· בחלון חדש</span>
           </a>
           <button
             type="button"
@@ -3297,7 +3297,7 @@ function RoundDetailView({
         <div className="flex items-center gap-2">
           <div
             dir="ltr"
-            className="min-w-0 flex-1 truncate rounded-md border border-white/5 bg-white/[0.015] px-3 py-2 font-mono text-[11px]"
+            className="min-w-0 flex-1 truncate rounded-md border border-white/5 bg-white/[0.015] px-3 py-2 tabular-nums text-xs"
             title={shareUrl}
           >
             {shareUrl}
@@ -3335,13 +3335,13 @@ function RoundDetailView({
           <MessageSquare className="h-4 w-4 text-muted-foreground" />
           תיקונים
           {totalCount > 0 && (
-            <span className="text-[11px] font-normal text-muted-foreground">
+            <span className="text-xs font-normal text-muted-foreground">
               ·{' '}
-              <span className="font-mono text-primary">{openCount}</span> פתוחים
+              <span className="tabular-nums text-primary">{openCount}</span> פתוחים
               {resolvedCount > 0 && (
                 <>
                   {' · '}
-                  <span className="font-mono text-success">{resolvedCount}</span>{' '}
+                  <span className="tabular-nums text-success">{resolvedCount}</span>{' '}
                   טופלו
                 </>
               )}
@@ -3353,7 +3353,7 @@ function RoundDetailView({
       {/* Body — error / loading / empty / list. The whole page
           scrolls naturally when there are many notes. */}
       {loadError ? (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-center text-xs text-destructive">
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 text-center text-xs text-destructive">
           {loadError}
           <button
             type="button"
@@ -3368,7 +3368,7 @@ function RoundDetailView({
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="טוען" />
         </div>
       ) : notes.length === 0 ? (
-        <div className="flex flex-col items-center rounded-2xl border border-dashed border-white/10 bg-white/[0.01] px-6 py-14 text-center">
+        <div className="flex flex-col items-center rounded-xl border border-dashed border-white/10 bg-white/[0.01] px-6 py-14 text-center">
           <MessageSquare className="mb-3 h-6 w-6 text-muted-foreground/60" />
           <p className="text-xs text-muted-foreground">
             עדיין אין תיקונים. כשהלקוח יוסיף תיקון בעמוד ה-review הוא יופיע
@@ -3588,7 +3588,7 @@ function NoteRow({
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
               {isGeneral ? (
                 <span
-                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground/80"
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-semibold text-muted-foreground/80"
                   title="הערה כללית, לא מקושרת לזמן ספציפי בסרטון"
                 >
                   <MessageSquare className="h-2.5 w-2.5" />
@@ -3613,12 +3613,12 @@ function NoteRow({
               )}
               <span
                 dir="ltr"
-                className="truncate text-[10px] text-muted-foreground/80"
+                className="truncate text-xs text-muted-foreground/80"
                 title={note.viewerEmail}
               >
                 {note.viewerEmail}
               </span>
-              <span dir="ltr" className="text-[10px] text-muted-foreground/60">
+              <span dir="ltr" className="text-xs text-muted-foreground/60">
                 {formatShortDateTime(note.createdAt)}
               </span>
             </div>
@@ -3688,7 +3688,7 @@ function NoteRow({
                 <button
                   type="button"
                   onClick={() => setShowHistory((v) => !v)}
-                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <History className="h-3 w-3" />
                   נערך ·{' '}
@@ -3698,7 +3698,7 @@ function NoteRow({
                   {showHistory ? ' — הסתרה' : ' — הצגה'}
                 </button>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                   <History className="h-3 w-3" />
                   נערך
                 </span>
@@ -3706,7 +3706,7 @@ function NoteRow({
               {showHistory && Array.isArray(note.history) && (
                 <ol className="mt-1.5 space-y-1.5 border-r-2 border-white/10 pr-3">
                   {note.history.map((h, i) => (
-                    <li key={i} className="text-[11px] leading-relaxed text-muted-foreground">
+                    <li key={i} className="text-xs leading-relaxed text-muted-foreground">
                       <span className="whitespace-pre-wrap break-words">
                         {h.text ? renderNoteText(h.text) : '(ריק)'}
                       </span>
@@ -3730,7 +3730,7 @@ function NoteRow({
                   : 'border-red-500/60 bg-red-500/[0.06] text-red-100/90')
               }
             >
-              <div className="mb-0.5 text-[9px] font-semibold uppercase tracking-wide opacity-70">
+              <div className="mb-0.5 text-xs font-semibold opacity-70">
                 {isQuestion ? 'השאלה שתישלח ללקוח' : 'ההסבר שיישלח ללקוח'}
               </div>
               <div className="whitespace-pre-wrap break-words">
@@ -3882,7 +3882,7 @@ function ResponseModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm"
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 px-4 py-6"
       onClick={onCancel}
     >
       <motion.div
@@ -3890,7 +3890,7 @@ function ResponseModal({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ duration: 0.18 }}
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-background shadow-2xl"
+        className="w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-background shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-white/5 px-5 py-4">
@@ -3929,7 +3929,7 @@ function ResponseModal({
             }
             className="block w-full rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             הטקסט הזה יופיע ללקוח ב-/review מתחת לתיקון.
           </p>
         </div>
@@ -3972,7 +3972,7 @@ function ImageLightbox({ url, onClose }: { url: string; onClose: () => void }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/85 p-4"
       onClick={onClose}
     >
       <button
@@ -4190,14 +4190,14 @@ function VideoSourceField({
                   }}
                   className="w-full rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-left text-sm text-foreground outline-none focus:border-primary"
                 />
-                <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                   קישור לסרטון המשותף ל"כל מי שיש לו את הקישור". המערכת תבדוק
                   את הגודל ואת המקום הפנוי ותעביר אותו לאחסון שלנו.
                 </p>
               </div>
             ) : (
               <>
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <LinkIcon className="h-7 w-7" strokeWidth={1.8} />
                 </div>
                 <h3 className="text-base font-medium text-foreground">
@@ -4266,7 +4266,7 @@ function VideoSourceField({
               type="button"
               disabled={disabled || picking}
               onClick={() => void openPicker()}
-              className="group flex w-full items-center gap-3 rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-3.5 text-right transition-colors hover:border-primary/50 hover:bg-white/[0.03] disabled:cursor-not-allowed disabled:opacity-60"
+              className="group flex w-full items-center gap-3 rounded-lg border border-dashed border-white/15 bg-white/[0.02] px-4 py-3.5 text-right transition-colors hover:border-primary/50 hover:bg-white/[0.03] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 {picking ? <Loader2 className="h-4 w-4 animate-spin" /> : <HardDrive className="h-4 w-4" />}
@@ -4275,14 +4275,14 @@ function VideoSourceField({
                 <span className="block text-sm font-medium text-foreground">
                   {picking ? 'פותח את Google Drive…' : 'בחירה מ-Google Drive'}
                 </span>
-                <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                <span className="mt-0.5 block text-xs text-muted-foreground">
                   בחרו סרטון שכבר נמצא ב-Drive שלכם, בלי להעלות מחדש.
                 </span>
               </span>
             </button>
           ) : (
             <>
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <HardDrive className="h-7 w-7" strokeWidth={1.8} />
               </div>
               <h3 className="text-base font-medium text-foreground">
@@ -4295,7 +4295,7 @@ function VideoSourceField({
                 type="button"
                 disabled={disabled || picking}
                 onClick={() => void openPicker()}
-                className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-background shadow-md shadow-primary/20 transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-background transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {picking ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -4402,7 +4402,7 @@ function UploadZone({
           <span className="block text-sm font-medium text-foreground">
             {dragOver ? dragTitle : title}
           </span>
-          <span className="mt-0.5 block text-[11px] text-muted-foreground">
+          <span className="mt-0.5 block text-xs text-muted-foreground">
             או לחצו לבחירת קובץ מהמחשב
           </span>
         </span>
@@ -4434,7 +4434,7 @@ function UploadZone({
       <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground">
         {body}
       </p>
-      <span className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-background shadow-md shadow-primary/20 transition-all group-hover:bg-primary/90">
+      <span className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-background transition-all group-hover:bg-primary/90">
         <Upload className="h-4 w-4" />
         {cta}
       </span>
@@ -4455,7 +4455,7 @@ function FileChip({
   disabled?: boolean
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.02] p-3 text-right">
+    <div className="flex items-center gap-3 rounded-lg border border-white/5 bg-white/[0.02] p-3 text-right">
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <FileVideo className="h-4 w-4" />
       </div>
@@ -4463,7 +4463,7 @@ function FileChip({
         <div className="truncate text-sm font-medium text-foreground" dir="ltr">
           {name}
         </div>
-        <div className="text-[11px] text-muted-foreground">
+        <div className="text-xs text-muted-foreground">
           <bdi dir="ltr">{sub}</bdi>
         </div>
       </div>
@@ -4471,7 +4471,7 @@ function FileChip({
         <button
           type="button"
           onClick={onChange}
-          className="shrink-0 rounded-md px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+          className="shrink-0 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
         >
           החלפה
         </button>
@@ -4513,7 +4513,7 @@ function ToggleRow({
       </div>
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium text-foreground">{title}</div>
-        <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+        <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
           {body}
         </div>
       </div>

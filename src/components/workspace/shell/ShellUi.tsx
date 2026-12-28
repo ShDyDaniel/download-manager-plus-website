@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { AlertCircle } from 'lucide-react'
+import { Gate } from '../../site/Gate'
 
 /**
  * Presentational pieces of ProWorkspaceShell's own screens (sign-in,
@@ -10,18 +12,13 @@ import { AlertCircle } from 'lucide-react'
 
 export const LOGO_MARK = '/logo-mark.svg?v=1'
 
-/** Centred column with the soft copper glow behind it. */
-export function ShellStage({
-  wide = false,
-  children,
-}: {
-  wide?: boolean
-  children: React.ReactNode
-}) {
+/** One box in the middle, over slow lines of the tool that is behind it. */
+export function ShellStage({ wide = false, children }: { wide?: boolean; children: React.ReactNode }) {
+  const tool = useLocation().pathname.startsWith('/deliveries') ? 'deliveries' : 'revisions'
   return (
-    <section className="ws-stage">
-      <div className={`ws-wrap${wide ? ' wide' : ''}`}>{children}</div>
-    </section>
+    <Gate tool={tool} wide={wide}>
+      <div className={wide ? 'ws-wide' : undefined}>{children}</div>
+    </Gate>
   )
 }
 

@@ -1,101 +1,58 @@
 /* ============================================================
- *  Espresso Editorial — design tokens
- *  ────────────────────────────────────────────────────────────
- *  Monochromatic warm palette (coffee/copper) — single color
- *  family, no competing accents. This is what separates an
- *  intentional design from a "let AI pick colors" landing page.
- *  All tokens are CSS variables so retheming is a single-file
- *  change later (e.g. light mode, or seasonal variants).
+ *  Colours and type of the pages built with Tailwind, in the
+ *  look of the app (docs/design.md in the app's repository):
+ *  greys without a hue, orange only for what is active or first,
+ *  the computer's own typeface. The pages under .fl have the
+ *  same values in src/styles/fl.css.
  * ============================================================ */
-
-/* Web font imports — Rubik is the single typeface for the whole
- * site. It carries both Hebrew and Latin glyphs from the same
- * designer in a coordinated style, so the Hebrew side never feels
- * like a fallback to the Latin side (the previous Frank Ruhl
- * Libre + Inter pairing read as "two fonts pretending to be
- * friends"). Rubik also has the weight range we need for editorial
- * emphasis (300 light → 900 black), which lets size + weight do
- * the work that italic used to do — italics on Hebrew slant the
- * glyphs in a way that looks broken to a Hebrew reader, so we
- * never use them.
- *
- * Inter is kept ONLY for the small "tabular" / monospace-ish
- * editorial labels — Inter's tabular-num support is best in class
- * and matters for prices and version numbers.
- *
- * `display=swap` lets text render in the system fallback first so
- * Largest Contentful Paint isn't blocked on font load — the cost
- * is one re-layout when the web fonts arrive, which is preferable
- * to invisible text. */
-/* Fonts are now SELF-HOSTED (see src/fonts.css, imported in main.tsx).
- * No Google Fonts request on page load → no visitor IP sent to Google
- * (privacy) and one fewer third-party request (speed). */
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  /* Surfaces — warm dark scale, NEVER pure black.
-   * Pure #000 causes OLED smear on dark scrolls and reads as flat
-   * cheap-OLED-TV. The 16-21-2A scale keeps brown warmth visible
-   * even on the deepest surfaces. */
-  --bg: #16110D;
-  --bg-elevated: #1F1814;
-  --bg-card: #2A211A;
+  color-scheme: dark;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, 'Arial Hebrew', sans-serif;
 
-  /* Foreground — cream + mocha. Body text at ~95% white-on-bg
-   * gives the warm cream tone without being washed-out. */
-  --fg: #F5EFE6;
-  --fg-secondary: #C9BFA8;
-  --fg-muted: #8B8170;
-  --fg-faint: #5C5444;
+  --bg: #1f1f22;
+  --bg-elevated: #29292c;
+  --bg-card: #323236;
 
-  /* Brand — coffee/copper progression. The 3-stop scale lets us
-   * use the same color family for default / hover / active without
-   * reaching for a different hue (which would dilute the brand). */
-  --primary: #B8794F;
-  --primary-hover: #9D6240;
-  --primary-soft: #6F4429;
-  --accent: #D4A574;
-  --accent-glow: rgba(212, 165, 116, 0.18);
+  --fg: #f4f4f5;
+  --fg-secondary: #c9c9ce;
+  --fg-muted: #a9a9b0;
+  --fg-faint: #85858d;
 
-  /* Borders + dividers — warm-tinted alpha, NOT cool-gray. Pure
-   * white-alpha borders against this brown bg look "blue" by
-   * simultaneous-contrast. The cream-base alpha keeps the line
-   * temperature consistent with the rest of the palette. */
-  --border: rgba(245, 239, 230, 0.08);
-  --border-strong: rgba(245, 239, 230, 0.16);
+  --primary: #e8a15d;
+  --primary-hover: #f0b072;
+  --primary-soft: #7a5531;
+  --accent: #e8a15d;
+  --accent-glow: rgba(232, 161, 93, 0.16);
 
-  /* Functional — sparingly used. */
-  --success: #7DAA6B;
-  --destructive: #C16B5F;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.17);
 
-  /* ── Desktop "shadcn" token layer (HSL triplets) ───────────────
-   * Mirrors the desktop app's index.css tokens so the ported /admin
-   * UI kit resolves to the SAME espresso palette. These names don't
-   * collide with the hex tokens above; they're consumed only via
-   * `hsl(var(--x))` in tailwind.config (card/muted/foreground/etc.).
-   * Keep values in sync with the desktop app. */
-  --foreground: 36 50% 93%;          /* #F5EFE6 cream */
-  --background: 28 24% 6%;           /* #16110D */
-  --card: 26 19% 10%;                /* #1F1814 elevated */
-  --card-foreground: 36 50% 93%;
-  --popover: 25 22% 13%;             /* #2A211A */
-  --popover-foreground: 36 50% 93%;
-  --primary-foreground: 28 24% 6%;   /* dark on copper, AA contrast */
-  --secondary: 25 22% 13%;           /* #2A211A chip / pill bg */
-  --secondary-foreground: 36 50% 93%;
-  --muted: 26 19% 10%;
-  --muted-foreground: 33 11% 49%;    /* #8B8170 mocha */
-  --accent-foreground: 28 24% 6%;
-  --destructive-foreground: 36 50% 93%;
-  --success-foreground: 28 24% 6%;
-  --input: 26 19% 10%;
-  --ring: 32 51% 64%;                /* caramel focus ring */
+  --success: #7fbf8f;
+  --destructive: #e0685e;
 
-  /* Spacing rhythm — 4pt scale. Don't invent in-between values
-   * in components; pick a step on the scale. */
+  /* HSL triplets, used through hsl(var(--x)) in tailwind.config. */
+  --foreground: 240 6% 96%;
+  --background: 240 5% 13%;
+  --card: 240 4% 17%;
+  --card-foreground: 240 6% 96%;
+  --popover: 240 4% 20.5%;
+  --popover-foreground: 240 6% 96%;
+  --primary-foreground: 36 53% 7.5%;
+  --secondary: 240 4% 22%;
+  --secondary-foreground: 240 6% 96%;
+  --muted: 240 4% 17%;
+  --muted-foreground: 240 4% 68%;
+  --accent-foreground: 36 53% 7.5%;
+  --destructive-foreground: 240 6% 96%;
+  --success-foreground: 240 5% 10%;
+  --input: 240 4% 10%;
+  --ring: 29 75% 64%;
+
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -107,17 +64,55 @@
   --space-24: 96px;
   --space-32: 128px;
 
-  /* Radius — restrained. Pill (full) is reserved for chips/badges
-   * ONLY. The big-rounded-everything look is an AI-default tell.
-   * Real editorial design uses small consistent radii. */
   --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 16px;
+  --radius: 9px;
+  --radius-lg: 12px;
   --radius-pill: 9999px;
 
-  /* Shadow — warm-tinted so it matches the brown palette. A cool
-   * gray shadow on warm UI reads as "stuck on" rather than
-   * "emerging from" the surface. */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 24px 48px rgba(0, 0, 0, 0.45);
+  --shadow-glow: none;
+}
+
+/* The admin panel keeps the colours it had (App.tsx puts data-look on <html> there). */
+html[data-look='admin'] {
+  --font: 'Rubik', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: normal;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --bg: #16110D;
+  --bg-elevated: #1F1814;
+  --bg-card: #2A211A;
+  --fg: #F5EFE6;
+  --fg-secondary: #C9BFA8;
+  --fg-muted: #8B8170;
+  --fg-faint: #5C5444;
+  --primary: #B8794F;
+  --primary-hover: #9D6240;
+  --primary-soft: #6F4429;
+  --accent: #D4A574;
+  --accent-glow: rgba(212, 165, 116, 0.18);
+  --border: rgba(245, 239, 230, 0.08);
+  --border-strong: rgba(245, 239, 230, 0.16);
+  --success: #7DAA6B;
+  --destructive: #C16B5F;
+  --foreground: 36 50% 93%;
+  --background: 28 24% 6%;
+  --card: 26 19% 10%;
+  --card-foreground: 36 50% 93%;
+  --popover: 25 22% 13%;
+  --popover-foreground: 36 50% 93%;
+  --primary-foreground: 28 24% 6%;
+  --secondary: 25 22% 13%;
+  --secondary-foreground: 36 50% 93%;
+  --muted: 26 19% 10%;
+  --muted-foreground: 33 11% 49%;
+  --accent-foreground: 28 24% 6%;
+  --destructive-foreground: 36 50% 93%;
+  --success-foreground: 28 24% 6%;
+  --input: 26 19% 10%;
+  --ring: 32 51% 64%;
   --shadow-sm: 0 1px 2px rgba(13, 8, 4, 0.4);
   --shadow: 0 8px 24px rgba(13, 8, 4, 0.45), 0 2px 4px rgba(13, 8, 4, 0.3);
   --shadow-lg: 0 24px 48px rgba(13, 8, 4, 0.55), 0 8px 16px rgba(13, 8, 4, 0.4);
@@ -130,10 +125,7 @@ body,
   height: 100%;
   background-color: var(--bg);
   color: var(--fg);
-  /* Body default — Rubik for everything, with system stack as
-   * fallback. Single typeface across Hebrew and Latin keeps the
-   * page visually coherent; no font swap mid-paragraph. */
-  font-family: 'Rubik', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font);
   font-weight: 400;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -142,22 +134,6 @@ body,
 
 body {
   background-color: var(--bg);
-  /* Ambient atmosphere — a SINGLE warm radial gradient instead of
-   * the usual two competing blobs. Subtle, off-center, and barely
-   * visible on top of the deep espresso. Adds depth without
-   * shouting "look I have a gradient". */
-  background-image:
-    radial-gradient(
-      ellipse 80% 60% at 70% 20%,
-      rgba(184, 121, 79, 0.08) 0%,
-      transparent 60%
-    ),
-    radial-gradient(
-      ellipse 60% 40% at 20% 80%,
-      rgba(212, 165, 116, 0.05) 0%,
-      transparent 60%
-    );
-  background-attachment: fixed;
   /* dvh (dynamic viewport height) tracks the mobile toolbar so the body
    * is never taller than the visible viewport — kills the phantom scroll
    * space below the footer on iOS Safari that 100vh caused. */
@@ -168,23 +144,17 @@ html {
   scroll-behavior: smooth;
 }
 
-/* Selection — warm copper highlight instead of the default blue,
- * keeping the palette pure even during text selection. */
+/* Selected text. */
 ::selection {
   background-color: var(--primary);
-  color: var(--bg);
+  color: hsl(var(--primary-foreground));
 }
 
-/* Headings — Rubik in a medium-light weight (500) for the base.
- * The display sizes ride on Rubik's tight letterforms; we tighten
- * letter-spacing further to compensate for optical "loosening" at
- * very large sizes. Line-height stays at 1.05 for headlines so
- * lines stack without unnecessary air. */
 h1, h2, h3, .display {
-  font-family: 'Rubik', system-ui, -apple-system, sans-serif;
-  font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: -0.025em;
+  font-family: var(--font);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
 /* Editorial accent — used on one word or short phrase inside a
@@ -206,24 +176,13 @@ h1, h2, h3, .display {
   font-feature-settings: 'tnum';
 }
 
-/* Editorial label — small uppercase Inter text used above
- * headings ("ESTABLISHED 2024 —", "FOR EDITORS —"). Inter holds
- * tighter at small uppercase sizes than Rubik. The em-dash is a
- * deliberate magazine convention. */
+/* A small word above or beside something. */
 .label {
-  font-family: 'Inter', 'Rubik', sans-serif;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-size: 13px;
   color: var(--fg-muted);
 }
 
-/* Card primitive — used across components. Flat, with a single
- * border. Glassmorphism (backdrop-filter: blur) is deliberately
- * absent — it's overused in AI-default landings and tanks scroll
- * perf on long pages. The warm-tint border + ambient bg gradient
- * does the elevation work without the cost. */
+/* Cards: flat. */
 .card {
   background-color: var(--bg-elevated);
   border: 1px solid var(--border);
@@ -237,42 +196,35 @@ h1, h2, h3, .display {
   box-shadow: var(--shadow);
 }
 
-/* Primary CTA — copper background, dark text. The combination
- * meets WCAG AA contrast (#16110D on #B8794F ≈ 5.4:1). Hover
- * deepens to bourbon — staying inside the brown family. */
+/* The first button of a page. */
 .btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   background-color: var(--primary);
-  color: var(--bg);
+  color: hsl(var(--primary-foreground));
   border-radius: var(--radius);
   padding: 14px 24px;
   font-weight: 600;
   font-size: 15px;
   letter-spacing: -0.005em;
-  transition: background-color 180ms cubic-bezier(0.4, 0, 0.2, 1),
-              transform 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 180ms;
   cursor: pointer;
 }
 .btn-primary:hover {
   background-color: var(--primary-hover);
-  transform: translateY(-1px);
-}
-.btn-primary:active {
-  transform: translateY(0);
 }
 
-/* Secondary CTA — outlined, cream text. */
+/* The second one. */
 .btn-secondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background-color: transparent;
+  background-color: #3c3c41;
   color: var(--fg);
-  border: 1px solid var(--border-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius);
   padding: 13px 23px;
   font-weight: 500;
@@ -282,12 +234,38 @@ h1, h2, h3, .display {
   cursor: pointer;
 }
 .btn-secondary:hover {
+  background-color: #47474d;
+}
+
+html[data-look='admin'] body {
+  background-image:
+    radial-gradient(ellipse 80% 60% at 70% 20%, rgba(184, 121, 79, 0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 20% 80%, rgba(212, 165, 116, 0.05) 0%, transparent 60%);
+  background-attachment: fixed;
+}
+html[data-look='admin'] :is(h1, h2, h3, .display) {
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+html[data-look='admin'] .label {
+  font-family: 'Inter', 'Rubik', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+html[data-look='admin'] .btn-secondary {
+  background-color: transparent;
+  border-color: var(--border-strong);
+}
+html[data-look='admin'] .btn-secondary:hover {
   background-color: var(--bg-elevated);
   border-color: var(--fg-muted);
 }
 
-/* Focus rings — visible, warm-tinted, never removed. The
- * default 2px copper outline keeps keyboard nav obvious. */
+/* Focus rings — visible, never removed. The
+ * 2px outline keeps keyboard nav obvious. */
 *:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

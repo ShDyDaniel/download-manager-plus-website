@@ -1,0 +1,29 @@
+/* The flip clock (components/live/Flip.tsx), as in the app. --fh is the height of a card. */
+.flipclock { position: relative; display: flex; align-items: flex-end; gap: calc(var(--fh) * 0.075); width: max-content; }
+.flip-unit { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.flip-name { font-size: 16px; line-height: 20px; color: #b4b4bb; }
+.flip { position: relative; display: block; width: calc(var(--fh) * 1.18); height: var(--fh); perspective: calc(var(--fh) * 4.4); filter: drop-shadow(0 calc(var(--fh) * 0.045) calc(var(--fh) * 0.07) rgb(0 0 0 / 0.5)); }
+.flip-wide { width: calc(var(--fh) * 1.62); }
+.leaf { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; backface-visibility: hidden; }
+.leaf > span { position: absolute; left: 0; right: 0; height: var(--fh); line-height: var(--fh); text-align: center; font-size: calc(var(--fh) * 0.79); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: #f3f3f5; transition: color 0.4s; }
+.leaf-top { top: 0; border-radius: calc(var(--fh) * 0.085) calc(var(--fh) * 0.085) 0 0; background: linear-gradient(#3c3c41, #303034); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12); transform-origin: 50% 100%; }
+.leaf-top > span { top: 0; }
+.leaf-low { bottom: 0; border-radius: 0 0 calc(var(--fh) * 0.085) calc(var(--fh) * 0.085); background: linear-gradient(#29292c, #323236); transform-origin: 50% 0; }
+.leaf-low > span { bottom: 0; }
+.flip-pin { position: absolute; inset: calc(50% - var(--fh) * 0.0065) 0; height: calc(var(--fh) * 0.013); background: #151517; }
+.flip-pin::before, .flip-pin::after { content: ""; position: absolute; top: calc(var(--fh) * -0.05); width: calc(var(--fh) * 0.028); height: calc(var(--fh) * 0.113); border-radius: 2px; background: linear-gradient(#111113, #26262a, #111113); }
+.flip-pin::before { left: 0; }
+.flip-pin::after { right: 0; }
+.leaf-falls { animation: leaf-falls 460ms cubic-bezier(0.55, 0, 0.9, 0.6) both; }
+.leaf-lands { animation: leaf-lands 460ms cubic-bezier(0.2, 0.5, 0.35, 1) both; }
+/* Darker as it stands edge on, like a leaf that turns away from the lamp. */
+.leaf-falls::after, .leaf-lands::after { content: ""; position: absolute; inset: 0; background: #000; animation: inherit; }
+.leaf-falls::after { animation-name: leaf-dark; }
+.leaf-lands::after { animation-name: leaf-light; }
+@keyframes leaf-falls { from { transform: rotateX(0); } 50%, to { transform: rotateX(-90deg); } }
+@keyframes leaf-lands { from, 50% { transform: rotateX(90deg); } to { transform: rotateX(0); } }
+@keyframes leaf-dark { from { opacity: 0; } 50%, to { opacity: 0.6; } }
+@keyframes leaf-light { from, 50% { opacity: 0.5; } to { opacity: 0; } }
+/* Beside the clock and not a part of it: the hours and the minutes stand in the middle. */
+.flip-seconds { --fh: var(--fs); position: absolute; left: 100%; bottom: 0; margin-left: calc(var(--fs) * 0.17); }
+@media (prefers-reduced-motion: reduce) { .leaf-falls, .leaf-lands { animation-duration: 1ms !important; } }

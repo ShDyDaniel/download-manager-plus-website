@@ -1560,9 +1560,8 @@ export function BuyPage() {
     <FlPage name="buy" title="מחירים">
       <div className="wrap">
         <header className="phero">
-          <span className="eyebrow">מחירים</span>
-          <h1 className="display">בחירת התוכנית שמתאימה לך</h1>
-          <p className="lead">בחרו את המסלול שמתאים לכם — כל מסלול פותח עוד.</p>
+          <h1 className="display">המחירים</h1>
+          <p className="lead">כל מסלול כולל את כל מה שבזה שלפניו.</p>
         </header>
 
         {paymeReturn && (

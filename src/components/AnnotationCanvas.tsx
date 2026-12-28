@@ -335,7 +335,7 @@ export function AnnotationCanvas({
   return (
     <div className="space-y-2">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-white/5 bg-white/[0.02] p-1.5">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-bg-elevated p-1.5">
         <ToolButton
           label="עט חופשי"
           active={tool === 'pen'}
@@ -418,7 +418,7 @@ export function AnnotationCanvas({
           title="איפוס תצוגה"
           aria-label="איפוס תצוגה"
           disabled={zoom === 1 && pan.x === 0 && pan.y === 0}
-          className="min-w-[3rem] rounded-md px-1 text-center text-[11px] font-mono tabular-nums text-fg-muted transition-colors hover:bg-white/5 hover:text-fg disabled:opacity-40"
+          className="min-w-[3rem] rounded-md px-1 text-center text-xs tabular-nums text-fg-muted transition-colors hover:bg-white/5 hover:text-fg disabled:opacity-40"
         >
           {Math.round(zoom * 100)}%
         </button>
@@ -438,7 +438,7 @@ export function AnnotationCanvas({
           gesture on mobile. */}
       <div
         ref={viewportRef}
-        className="relative flex max-h-[46vh] items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-black/40 p-1"
+        className="relative flex max-h-[46vh] items-center justify-center overflow-hidden rounded-lg border border-border bg-black/40 p-1"
       >
         <canvas
           ref={canvasRef}
@@ -461,7 +461,7 @@ export function AnnotationCanvas({
       </div>
 
       {/* Hint line — strokes count + a zoom nudge when at 1×. */}
-      <div className="flex items-center justify-between px-0.5 text-[10px] text-fg-muted">
+      <div className="flex items-center justify-between px-0.5 text-xs text-fg-muted">
         <span>{strokes.length > 0 ? `${strokes.length} סימונים` : ' '}</span>
         <span>{zoom <= 1 ? 'גלגלת/צביטה לזום — כדי לסמן פרטים קטנים' : 'כלי היד להזזה'}</span>
       </div>

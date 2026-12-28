@@ -65,7 +65,7 @@ export function AuthActionPage() {
   const apiKey = params.get('apiKey')
 
   return (
-    <FlPage name="auth-action" chrome="min" title="איפוס סיסמה">
+    <FlPage name="auth-action" chrome="min" live="downloads" title="איפוס סיסמה">
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}

@@ -3,16 +3,11 @@ export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
-      /* Font families — Rubik is the single typeface for both
-       * Hebrew and Latin. `font-display` and `font-sans` both
-       * resolve to Rubik; the distinction lives in weight (500
-       * for display, 400 for body) rather than face. Inter stays
-       * available for the small uppercase editorial labels where
-       * its tabular figures and narrow proportions help. */
+      /* One typeface: the computer's own; Rubik only in the admin panel (index.css). */
       fontFamily: {
-        sans: ['Rubik', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
-        display: ['Rubik', 'system-ui', '-apple-system', 'sans-serif'],
-        label: ['Inter', 'Rubik', 'sans-serif'],
+        sans: ['var(--font)'],
+        display: ['var(--font)'],
+        label: ['var(--font)'],
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
       },
       /* Color tokens mapped to the CSS variables in index.css.

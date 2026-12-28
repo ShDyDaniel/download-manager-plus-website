@@ -1,7 +1,6 @@
 import '../styles/pages/faq.css'
 import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { MessageCircle } from 'lucide-react'
 import { FlPage } from '../components/site/FlPage'
 import { FAQ_ITEMS } from '../components/FAQ'
 
@@ -61,58 +60,52 @@ export default function FaqPage() {
   const groups = groupsWithAll()
   return (
     <FlPage name="faq" title="שאלות נפוצות">
-      <div className="narrow">
+      <div className="wrap">
         <header className="phero">
-          <span className="eyebrow">שאלות נפוצות</span>
-          <h1 className="display">עוד משהו שתרצו לדעת?</h1>
+          <h1 className="display">שאלות נפוצות</h1>
+        </header>
+        <div className="faq">
           <nav className="jump" aria-label="נושאים">
             {groups.map((g) => (
               <a key={g.id} href={`#${g.id}`}>
                 {g.title}
-                <span className="num">{g.items.length}</span>
               </a>
             ))}
           </nav>
-        </header>
-
-        {groups.map((g) => (
-          <section key={g.id} className="grp" id={g.id} aria-labelledby={`${g.id}-h`}>
-            <h2 className="gh" id={`${g.id}-h`}>
-              {g.title}
-            </h2>
-            <div className="acc">
-              {g.items.map((i) => (
-                // Native accordion; the shared name keeps one answer open
-                // at a time. All closed on arrival.
-                <details key={FAQ_ITEMS[i].q} name="faq">
-                  <summary>{FAQ_ITEMS[i].q}</summary>
-                  <div className="body">
-                    <p>{answer(FAQ_ITEMS[i].a)}</p>
-                  </div>
-                </details>
-              ))}
-            </div>
-          </section>
-        ))}
-
-        <div className="card ask">
-          <span className="ai">
-            <MessageCircle className="ic" aria-hidden />
-          </span>
-          <div className="tx">
-            <h2 className="h3">לא מצאתם תשובה?</h2>
-            <p className="muted">
-              כתבו לנו בטופס יצירת הקשר או במייל{' '}
-              <bdi>
-                <a className="link" href="mailto:help.frameline@gmail.com">
-                  help.frameline@gmail.com
-                </a>
-              </bdi>
-            </p>
+          <div>
+            {groups.map((g) => (
+              <section key={g.id} className="grp" id={g.id} aria-labelledby={`${g.id}-h`}>
+                <h2 id={`${g.id}-h`}>{g.title}</h2>
+                <div className="acc">
+                  {g.items.map((i) => (
+                    // Native accordion; the shared name keeps one answer open
+                    // at a time. All closed on arrival.
+                    <details key={FAQ_ITEMS[i].q} name="faq">
+                      <summary>{FAQ_ITEMS[i].q}</summary>
+                      <div className="body">
+                        <p>{answer(FAQ_ITEMS[i].a)}</p>
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              </section>
+            ))}
+            <section className="grp">
+              <h2>לא מצאתם תשובה?</h2>
+              <p>
+                כתבו לנו ב
+                <Link className="link" to="/contact">
+                  טופס יצירת הקשר
+                </Link>{' '}
+                או במייל{' '}
+                <bdi>
+                  <a className="link" href="mailto:help.frameline@gmail.com">
+                    help.frameline@gmail.com
+                  </a>
+                </bdi>
+              </p>
+            </section>
           </div>
-          <Link className="btn btn-p" to="/contact">
-            צור קשר
-          </Link>
         </div>
       </div>
     </FlPage>

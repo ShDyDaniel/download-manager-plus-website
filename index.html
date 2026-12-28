@@ -10,7 +10,7 @@
          off-white / system-dark. Without this the URL bar reads
          as a foreign panel hovering on top of the site. Value
          matches CSS --bg in src/index.css. -->
-    <meta name="theme-color" content="#16110D" />
+    <meta name="theme-color" content="#1f1f22" />
     <!-- Disable iOS Safari's data detectors. Without this, the
          viewer-email watermark on /review (which animates every
          frame) repeatedly triggers iOS's "compose mail" sheet
@@ -119,15 +119,9 @@
     <!-- Fonts are self-hosted (src/fonts.css). No Google Fonts request. -->
   </head>
   <!--
-    body bg matches CSS --bg (espresso #16110D). The previous value
-    #0b0b14 was a dark-blue-black leftover from an earlier template
-    and was visible on iOS in the rubber-band overscroll area — the
-    page looked like it had a second "blue" layer beneath the
-    espresso content, which read as broken/unprofessional. Inline
-    style keeps the right color visible even before the React app
-    + main stylesheet boot.
+    The body has the page's own colour before the app and its stylesheet are here.
   -->
-  <body style="background-color: #16110D; color: #F5EFE6" class="antialiased">
+  <body style="background-color: #1f1f22; color: #f4f4f5" class="antialiased">
     <div id="root"></div>
     <!--
       The PayPal Smart Buttons SDK used to be loaded here with a

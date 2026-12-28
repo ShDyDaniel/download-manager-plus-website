@@ -124,7 +124,7 @@ export function DeliveriesWorkspace() {
                 the left. Same layout + sizing as the revisions tab. */}
             <header className="mb-8 flex items-end justify-between gap-4">
               <div className="min-w-0">
-                <div className="mb-1.5 text-[0.6875rem] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                <div className="mb-1.5 text-[0.6875rem] font-medium text-muted-foreground">
                   — מסירה ללקוח
                 </div>
                 <h1
@@ -141,7 +141,7 @@ export function DeliveriesWorkspace() {
               <button
                 type="button"
                 onClick={() => setComposerOpen(true)}
-                className="inline-flex min-h-[2.5rem] shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-background shadow-md shadow-primary/20 transition-all hover:bg-primary/90"
+                className="inline-flex min-h-[2.5rem] shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-background transition-all hover:bg-primary/90"
               >
                 <Plus className="h-4 w-4" strokeWidth={2.5} />
                 שליחת סרטון
@@ -157,8 +157,8 @@ export function DeliveriesWorkspace() {
                 />
               </div>
             ) : deliveries.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-white/5 bg-white/[0.02] px-6 py-14 text-center">
-                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <div className="flex flex-col items-center justify-center rounded-xl border border-white/5 bg-white/[0.02] px-6 py-14 text-center">
+                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Send className="h-6 w-6" strokeWidth={1.8} />
                 </div>
                 <h2 className="mb-2 text-base font-medium text-foreground">
@@ -177,7 +177,7 @@ export function DeliveriesWorkspace() {
                   return (
                     <div
                       key={d.id}
-                      className="rounded-xl border border-border bg-card p-4"
+                      className="rounded-lg border border-border bg-card p-4"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0">
@@ -286,7 +286,7 @@ function DriveNoAccessPanel() {
         dir="rtl"
         className="flex min-h-[50vh] flex-col items-center justify-center px-6 py-16 text-center"
       >
-        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Cloud className="h-7 w-7" strokeWidth={1.7} />
         </div>
         <h1 className="font-display text-2xl font-semibold text-foreground">
@@ -299,7 +299,7 @@ function DriveNoAccessPanel() {
         </p>
         <a
           href="mailto:help.frameline@gmail.com?subject=פתיחת%20טאב%20מסירה%20ללקוח"
-          className="mt-6 inline-flex min-h-[2.5rem] items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-background shadow-md shadow-primary/20 transition-all hover:bg-primary/90"
+          className="mt-6 inline-flex min-h-[2.5rem] items-center gap-2 rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-background transition-all hover:bg-primary/90"
         >
           <Mail className="h-4 w-4" />
           פנייה לתמיכה

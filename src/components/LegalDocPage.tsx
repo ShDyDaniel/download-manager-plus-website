@@ -67,7 +67,6 @@ export function LegalDocPage({
     <FlPage name={kind} title={pageTitle}>
       <div className="narrow ldoc" id={`${prefix}-top`}>
         <header className="phero dhead">
-          <span className="eyebrow">מסמך משפטי</span>
           <h1 className="display">{heading}</h1>
           <p className="meta">
             {meta.map((m, i) => (

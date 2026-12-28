@@ -300,7 +300,7 @@ export function DeliveryComposerModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           dir="rtl"
-          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4"
           onClick={close}
         >
           <motion.div
@@ -311,7 +311,7 @@ export function DeliveryComposerModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby="dlv-composer-title"
-            className="flex max-h-[90vh] w-[min(33.75rem,94vw)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-background shadow-2xl"
+            className="flex max-h-[90vh] w-[min(33.75rem,94vw)] flex-col overflow-hidden rounded-xl border border-white/10 bg-background shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-white/5 p-4">
               <h2
@@ -374,7 +374,7 @@ export function DeliveryComposerModal({
                       {mode === 'upload' ? (
                         <MultiDropZone onAdd={addFiles} disabled={busy} />
                       ) : (
-                        <div className="rounded-2xl border border-white/10 bg-white/[0.02] px-5 py-5">
+                        <div className="rounded-xl border border-white/10 bg-white/[0.02] px-5 py-5">
                           <label
                             htmlFor="dlv-drive-link"
                             className="mb-2 block text-xs font-medium text-foreground"
@@ -602,7 +602,7 @@ export function DeliveryComposerModal({
                     staged.length === 0 ||
                     staged.some((s) => s.kind === 'file' && s.probing)
                   }
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-sm font-semibold text-background transition-opacity hover:bg-primary/90 disabled:opacity-40"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-semibold text-background transition-opacity hover:bg-primary/90 disabled:opacity-40"
                 >
                   <Upload className="h-4 w-4" />
                   יצירת קישור לשליחה
@@ -634,7 +634,7 @@ function DeliveryProgressView({
   const pct = Math.max(0, Math.min(100, Math.round(frac * 100)))
   return (
     <div className="space-y-5 py-6 text-center">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary">
         <Loader2 className="h-7 w-7 animate-spin" strokeWidth={1.8} />
       </div>
       <div>
@@ -648,12 +648,12 @@ function DeliveryProgressView({
         )}
       </div>
       <div className="space-y-1.5">
-        <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-primary/15">
+        <div className="relative h-1.5 w-full overflow-hidden rounded-md bg-primary/15">
           {importing ? (
-            <div className="absolute inset-y-0 right-0 w-1/3 animate-pulse rounded-full bg-primary/60" />
+            <div className="absolute inset-y-0 right-0 w-1/3 animate-pulse rounded-md bg-primary/60" />
           ) : (
             <motion.div
-              className="absolute inset-y-0 right-0 rounded-full bg-primary"
+              className="absolute inset-y-0 right-0 rounded-md bg-primary"
               animate={{ width: `${pct}%` }}
               transition={{ duration: 0.3, ease: 'easeOut' }}
             />
@@ -688,7 +688,7 @@ function DeliverySuccessView({
 }) {
   return (
     <div className="space-y-5 py-2 text-center">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-success/15 text-success">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-success/15 text-success">
         <CheckCircle2 className="h-7 w-7" strokeWidth={1.8} />
       </div>
       <div>
