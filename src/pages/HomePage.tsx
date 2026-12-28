@@ -4,6 +4,7 @@ import { FlPage } from '../components/site/FlPage'
 import { useDownload } from '../components/site/DownloadGate'
 import { TOOLS, type ToolKey } from '../components/site/tools'
 import { Scenes } from '../components/home/Scenes'
+import { Underline } from '../components/home/Underline'
 import { Live } from '../components/live/Live'
 import { quiet } from '../components/live/quiet'
 import { tierPrice, type Tier } from '../lib/tiers'
@@ -71,9 +72,13 @@ export function HomePage() {
           <Live tool={TOOLS[turn].key} />
           <div className="title">
             <h1>
-              כל מה שמסביב לעריכה,
+              כל מה שמסביב לעריכה
               <br />
-              בתוכנה אחת
+              בתוכנה{' '}
+              <span className="one">
+                אחת
+                <Underline />
+              </span>
             </h1>
             <div>
               <button type="button" className="btn btn-p btn-lg" onClick={() => requestDownload()}>
