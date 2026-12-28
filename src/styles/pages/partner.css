@@ -20,7 +20,7 @@
 .fl .pg-partner .pp-terms p:last-child{margin:0}
 .fl .pg-partner .pp-terms b{color:var(--tx);font-weight:600}
 .fl .pg-partner .pp-accept{display:grid;gap:1rem;margin-top:0.25rem}
-.fl .pg-partner .pp-dash{max-width:65rem;padding-top:clamp(1.5rem,4vw,2.75rem)}
+.fl .pg-partner .pp-dash{padding-top:clamp(1.5rem,4vw,2.75rem)}
 .fl .pg-partner .pp-top{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin-bottom:1.375rem}
 .fl .pg-partner .pp-name{font-weight:700;font-size:clamp(1.875rem,4.2vw,3rem);line-height:1.14;letter-spacing:-.012em;margin:0 0 0.25rem}
 .fl .pg-partner .pp-since{margin:0;color:var(--mu);font-size:0.9062rem}
