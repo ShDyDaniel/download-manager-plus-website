@@ -114,7 +114,7 @@ function Last() {
   }
   const [basic, pro, ultra] = [month('basic'), month('pro'), month('ultra')]
   return (
-    <div className="wrap last">
+    <div className="wrap ending">
       <p>
         עובדת לצד <bdi dir="ltr">DaVinci Resolve</bdi> ו־<bdi dir="ltr">Premiere Pro</bdi>, על <bdi dir="ltr">Mac</bdi> ועל{' '}
         <bdi dir="ltr">Windows</bdi>, בעברית. התמלול, הסנכרון והמוזיקה רצים על המחשב שלכם, ולענן עולה רק מה שאתם שולחים ללקוח.

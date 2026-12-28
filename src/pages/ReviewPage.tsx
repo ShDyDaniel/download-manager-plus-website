@@ -8,16 +8,12 @@ import { VoiceNotePlayer } from '../components/VoiceNotePlayer'
 import {
   Loader2,
   Lock,
-  LogOut,
-  Mail,
   AlertTriangle,
   Plus,
   MessageSquare,
   Send,
   X,
   Camera,
-  ArrowUpLeft,
-  Hash,
   Trash2,
   Check,
   CheckCircle2,
@@ -25,7 +21,6 @@ import {
   Square,
   ChevronLeft,
   FolderClosed,
-  FileVideo,
   Download as DownloadIcon,
   RefreshCw,
   StickyNote,
@@ -688,9 +683,6 @@ function RoundPickerScreen({
     return (
       <CenterCard>
         <div className="text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
-            <AlertTriangle className="h-7 w-7" />
-          </div>
           <h1 className="text-lg font-medium text-white">אין סבבים זמינים</h1>
           <p className="mt-2 text-sm text-white/60">
             כרגע אין סבבי תיקונים פעילים בפרויקט הזה. צרו קשר עם העורך.
@@ -705,36 +697,19 @@ function RoundPickerScreen({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="rounded-xl border border-border bg-bg-elevated p-6"
+        className="rounded-xl bg-bg-elevated p-6"
       >
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-white/5 text-white/70">
-            <FolderClosed className="h-6 w-6" strokeWidth={1.8} />
-          </div>
-          <div className="mb-1 text-xs font-medium text-white/40">
-            — פרויקט
-          </div>
-          <h1 className="text-lg font-medium text-white">{group.title}</h1>
-          <p className="mt-2 text-xs text-white/60">
-            בחרו את סבב התיקונים שתרצו לפתוח.
-          </p>
-        </div>
+        <h1 className="text-2xl text-fg">{group.title}</h1>
+        <p className="mb-5 mt-1 text-sm text-fg-muted">איזה סבב לפתוח?</p>
 
-        <ul className="space-y-2">
+        <ul className="divide-y divide-border">
           {sorted.map((round) => (
             <li key={round.id}>
               <button
                 type="button"
                 onClick={() => onPick(round.id)}
-                className="group flex w-full items-center gap-3 rounded-lg border border-border bg-bg-elevated px-4 py-3 text-right transition-all hover:border-white/20 hover:bg-white/[0.05]"
+                className="group flex w-full items-center gap-3 py-3.5 text-right"
               >
-                <span
-                  title={`סבב ${round.roundNumber}`}
-                  className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-white/10 px-2 py-1 text-xs tabular-nums font-semibold text-white"
-                >
-                  <Hash className="h-3 w-3" />
-                  {round.roundNumber}
-                </span>
                 <div className="min-w-0 flex-1">
                   {/* Generic label rather than the upload's filename
                       — file names from the editor's desktop (e.g.
@@ -743,13 +718,12 @@ function RoundPickerScreen({
                       vary across rounds for the same project which
                       makes the picker look noisy. The round number
                       is the only thing the client uses to pick. */}
-                  <div className="truncate text-sm text-white">
-                    סבב תיקונים מס' {round.roundNumber}
+                  <div className="truncate text-base text-fg group-hover:text-primary">
+                    סבב {round.roundNumber}
                   </div>
-                  <div className="mt-0.5 flex items-center gap-2 text-xs text-white/40">
+                  <div className="mt-0.5 flex items-center gap-2 text-sm text-fg-muted">
                     {round.notesCount > 0 && (
-                      <span className="inline-flex items-center gap-1">
-                        <MessageSquare className="h-2.5 w-2.5" />
+                      <span>
                         {round.notesCount} תיקונים
                       </span>
                     )}
@@ -761,9 +735,8 @@ function RoundPickerScreen({
                 {round.locked && (
                   <span
                     title="הסבב סגור לתיקונים חדשים"
-                    className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-400"
+                    className="text-sm text-fg-muted"
                   >
-                    <Lock className="h-2.5 w-2.5" />
                     נעול
                   </span>
                 )}
@@ -1011,7 +984,7 @@ function OwnerSignInPrompt({
             onChange={(e) => setPassword(e.target.value)}
             autoFocus
             autoComplete="current-password"
-            className="block w-full rounded-lg border border-border bg-bg-elevated px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
+            className="block w-full rounded-lg border border-border-strong bg-[#19191b] px-3 py-2.5 text-base text-fg placeholder:text-fg-faint focus:border-primary focus:outline-none"
           />
           <p
             className="text-xs text-fg-muted/70"
@@ -1064,150 +1037,46 @@ function OnboardingScreen({
   onContinue: () => void
 }) {
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6 sm:py-14">
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="space-y-6"
+    <div className="mx-auto max-w-xl px-5 py-10 sm:py-16">
+      <h1 className="text-3xl text-fg sm:text-4xl">{projectTitle}</h1>
+      <p className="mt-2 text-lg text-fg-secondary">סבב תיקונים {roundNumber}. ככה מעירים על הסרטון:</p>
+
+      <div className="mt-8 space-y-5 text-base text-fg-secondary">
+        <p>
+          <strong className="font-semibold text-fg">עוצרים</strong> את הסרטון ברגע שיש בו משהו לתקן.
+        </p>
+        <p>
+          <strong className="font-semibold text-fg">כותבים</strong> ב״תיקון חדש״, או מציירים על הפריים ב״צלם + תיקון״. הזמן
+          בסרטון נשמר לבד.
+        </p>
+        <p>
+          <strong className="font-semibold text-fg">קופצים</strong> לכל תיקון בלחיצה על השעה שלו.
+        </p>
+        {/* The colours here are the ones of the notes themselves (NoteItem). */}
+        <p>
+          העורך רואה הכול מיד. ליד כל תיקון יופיע מה קרה איתו: <span className="font-semibold text-success">טופל</span>,{' '}
+          <span className="font-semibold text-sky-400">שאלה</span> שהוא צריך עליה תשובה, או{' '}
+          <span className="font-semibold text-red-400">לא אפשרי</span>, עם הסבר.
+        </p>
+      </div>
+
+      {/* The viewer arriving on a locked round needs to understand BEFORE
+          going in why they can't add notes, otherwise they'll think the
+          page is broken. */}
+      {locked && (
+        <p className="mt-6 rounded-lg bg-bg-elevated px-4 py-3 text-sm text-fg-secondary">
+          הסבב הזה <strong className="font-semibold text-fg">סגור לתיקונים</strong>. אפשר לראות את הסרטון ואת התיקונים
+          הקודמים, אבל לא להוסיף חדשים.
+        </p>
+      )}
+
+      <button
+        type="button"
+        onClick={onContinue}
+        className="mt-9 inline-flex min-h-[48px] w-full items-center justify-center rounded-lg bg-primary px-8 text-base font-semibold text-bg transition-colors hover:bg-primary-hover sm:w-auto"
       >
-        {/* Header */}
-        <div>
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-md bg-primary/15 px-2.5 py-1 text-xs tabular-nums font-semibold text-primary">
-            <Hash className="h-3 w-3" />
-            סבב {roundNumber}
-          </div>
-          <h1 className="text-2xl font-medium tracking-tight text-fg sm:text-3xl">
-            ברוכים הבאים לסבב התיקונים
-          </h1>
-          <p
-            className="mt-1 truncate text-sm text-fg-muted"
-            title={projectTitle}
-          >
-            {projectTitle}
-          </p>
-        </div>
-
-        {/* Steps card */}
-        <div className="space-y-3 rounded-xl border border-border bg-bg-elevated p-5">
-          <h2 className="mb-1 text-sm font-medium text-fg">
-            איך זה עובד
-          </h2>
-          <Step
-            number="1"
-            title="צפו בסרטון"
-            body="הסרטון יתנגן בעמוד. עוצרים אותו בכל רגע שיש משהו לתקן."
-          />
-          <Step
-            number="2"
-            title="הוסיפו תיקון"
-            body={
-              <>
-                שני כפתורים מתחת לסרטון:
-                <br />
-                <strong className="font-semibold text-fg/90">
-                  • תיקון חדש
-                </strong>{': '}
-                סתם להכניס הערה בטקסט.
-                <br />
-                <strong className="font-semibold text-fg/90">
-                  • צלם + תיקון
-                </strong>{': '}
-                צילום של הקטע מהסרטון + אופציה לסמן על ידי ציור את התיקון.
-                <br />
-                בשני המקרים, הזמן בסרטון נשמר אוטומטית.
-              </>
-            }
-          />
-          <Step
-            number="3"
-            title="כל תיקון מקושר לרגע בסרטון"
-            body="לחיצה על השעון של כל תיקון תקפיץ אותך לאותו רגע בדיוק. ככה אפשר לעבור על כל ההערות בסדר נכון."
-          />
-          <Step
-            number="4"
-            title="העורך רואה הכל בזמן אמת"
-            body={
-              <>
-                התיקונים שלכם מופיעים אצל העורך באופן אוטומטי. כשהטיפול
-                בתיקון מסויים יסתיים תראו ליד התיקון אחת משלוש תוויות:
-                <br />
-                {/* Colors here MUST match the NoteItem badges in the
-                    workspace below — otherwise viewers learn one
-                    color vocabulary in the onboarding and meet a
-                    different one in the actual UI. Resolved=yellow,
-                    question=sky, not-possible=red. */}
-                <span className="mt-1 inline-flex items-center gap-0.5 rounded bg-yellow-500/15 px-1 py-0 text-xs font-medium text-yellow-400">
-                  <CheckCircle2 className="h-2.5 w-2.5" />
-                  טופל
-                </span>{': '}
-                התיקון נכנס לסרטון.
-                <br />
-                <span className="mt-1 inline-flex items-center gap-0.5 rounded bg-sky-500/15 px-1 py-0 text-xs font-medium text-sky-400">
-                  <MessageSquare className="h-2.5 w-2.5" />
-                  שאלה
-                </span>{': '}
-                העורך לא בטוח מה התכוונתם, ויראה לכם שאלה ליד.
-                <br />
-                <span className="mt-1 inline-flex items-center gap-0.5 rounded bg-red-500/15 px-1 py-0 text-xs font-medium text-red-400">
-                  <AlertTriangle className="h-2.5 w-2.5" />
-                  לא אפשרי
-                </span>{': '}
-                אי אפשר לבצע את התיקון, והעורך יסביר למה ליד.
-              </>
-            }
-          />
-        </div>
-
-        {/* Locked notice — only when relevant. The viewer arriving
-            on a locked round needs to understand BEFORE going in why
-            they can't add notes, otherwise they'll think the page is
-            broken. */}
-        {locked && (
-          <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200">
-            <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              הסבב הזה <strong className="font-semibold">סגור לתיקונים</strong>.
-              אתם תוכלו לראות את הסרטון ואת התיקונים הקודמים, אבל לא להוסיף
-              חדשים.
-            </span>
-          </div>
-        )}
-
-        {/* Continue CTA */}
-        <button
-          type="button"
-          onClick={onContinue}
-          className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-bg transition-all hover:bg-primary/90 sm:w-auto"
-        >
-          הבנתי, בואו נתחיל
-          <ArrowUpLeft className="h-4 w-4" />
-        </button>
-      </motion.div>
-    </div>
-  )
-}
-
-function Step({
-  number,
-  title,
-  body,
-}: {
-  number: string
-  title: string
-  body: React.ReactNode
-}) {
-  return (
-    <div className="flex gap-3 rounded-lg border border-border bg-bg-elevated p-3">
-      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
-        {number}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="text-xs font-semibold text-fg">{title}</div>
-        <div className="mt-0.5 text-xs leading-relaxed text-fg-muted">
-          {body}
-        </div>
-      </div>
+        לסרטון
+      </button>
     </div>
   )
 }
@@ -1271,7 +1140,7 @@ function ReviewHeader({
   }
 
   return (
-    <header className="border-b border-border bg-bg-elevated">
+    <header className="border-b border-border">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         {/* Brand — links to the marketing site so a curious viewer
             can find the tool. Opens in a new tab so it doesn't
@@ -1283,21 +1152,8 @@ function ReviewHeader({
           className="group flex items-center gap-2.5 transition-opacity"
           aria-label="פריימליין · דף הבית"
         >
-          <img
-            src="/icon-32.png?v=3"
-            srcSet="/icon-small.png?v=3 2x"
-            alt=""
-            aria-hidden
-            className="h-8 w-8 rounded-lg ring-1 ring-white/5"
-          />
-          <div className="flex flex-col leading-tight">
-            <span className="text-sm font-semibold text-fg group-hover:text-primary transition-colors">
-              פריימליין
-            </span>
-            <span className="text-xs text-fg-muted">
-              סבב תיקונים
-            </span>
-          </div>
+          <img src="/logo-mark.svg?v=1" alt="" aria-hidden className="h-7 w-7" />
+          <span className="text-base font-semibold text-fg">פריימליין</span>
         </a>
 
         {/* Viewer email pill + logout button. The pill collapses to
@@ -1305,26 +1161,19 @@ function ReviewHeader({
             stays the same size on every breakpoint because the
             tap target shouldn't change. */}
         {viewerEmail && (
-          <div className="flex items-center gap-1.5">
-            <div
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-bg-elevated px-2.5 py-1 text-xs text-fg-muted"
-              title={viewerEmail}
-            >
-              <Mail className="h-3 w-3 shrink-0" />
-              <span dir="ltr" className="hidden tabular-nums sm:inline">
-                {viewerEmail}
-              </span>
-            </div>
+          <div className="flex min-w-0 items-center gap-4 text-sm text-fg-muted">
+            <bdi dir="ltr" className="hidden truncate sm:block" title={viewerEmail}>
+              {viewerEmail}
+            </bdi>
             {token && (
               <button
                 type="button"
                 onClick={logout}
                 title="התנתקות · איפוס המייל והסיסמה השמורים"
                 aria-label="התנתקות"
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-bg-elevated px-2.5 text-xs text-fg-muted transition-colors hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                className="shrink-0 py-2 transition-colors hover:text-fg"
               >
-                <LogOut className="h-3 w-3" />
-                <span className="hidden sm:inline">התנתק</span>
+                התנתקות
               </button>
             )}
           </div>
@@ -1336,29 +1185,13 @@ function ReviewHeader({
 
 function ReviewFooter() {
   return (
-    <footer className="border-t border-border bg-bg-elevated">
-      <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
-        <a
-          href="/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted transition-colors hover:text-fg"
-        >
-          <span>מופעל על ידי</span>
-          <img
-            src="/icon-16.png?v=3"
-            srcSet="/icon-32.png?v=3 2x"
-            alt=""
-            aria-hidden
-            className="h-4 w-4 rounded ring-1 ring-white/5"
-          />
-          <span className="font-semibold text-fg/85 group-hover:text-primary transition-colors">
-            פריימליין
-          </span>
-          <span className="text-fg-muted/50">—</span>
-          <span>תוכנה לעורכי וידאו ויוצרי תוכן</span>
-          <ArrowUpLeft className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
+    <footer className="border-t border-border">
+      <div className="mx-auto max-w-7xl px-4 py-5 text-sm text-fg-muted sm:px-6">
+        נשלח דרך{' '}
+        <a href="/" target="_blank" rel="noopener noreferrer" className="text-fg-secondary underline underline-offset-4 hover:text-fg">
+          פריימליין
         </a>
+        , תוכנה לעורכי וידאו
       </div>
     </footer>
   )
@@ -1386,10 +1219,7 @@ function LoadingState() {
 
 function NotFoundState({ message }: { message: string }) {
   return (
-    <div className="rounded-xl border border-border bg-bg-elevated p-8 text-center">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-destructive/15 text-destructive">
-        <AlertTriangle className="h-6 w-6" />
-      </div>
+    <div className="rounded-xl bg-bg-elevated p-7">
       <h1 className="mb-2 text-lg font-medium text-fg">לא הצלחנו לטעון את הסרטון</h1>
       <p className="text-sm leading-relaxed text-fg-muted">{message}</p>
     </div>
@@ -1404,14 +1234,11 @@ function NotFoundState({ message }: { message: string }) {
  *  sent it). */
 function OwnerInactiveState() {
   return (
-    <div className="rounded-xl border border-primary/30 bg-primary/[0.08] p-8 text-center">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/15 text-primary">
-        <AlertTriangle className="h-6 w-6" />
-      </div>
+    <div className="rounded-xl bg-bg-elevated p-7">
       <h1 className="mb-3 text-lg font-medium text-fg">
         הקישור אינו זמין כרגע
       </h1>
-      <p className="mx-auto max-w-md text-sm leading-relaxed text-fg-muted">
+      <p className="text-sm leading-relaxed text-fg-secondary">
         הקישור אינו זמין עקב בעיה במנוי. פנו למי ששלח/ה לכם את הקישור
         כדי שיסדיר את המנוי, והקישור יחזור להיות זמין.
       </p>
@@ -1465,13 +1292,10 @@ function PasswordGate({
   return (
     <form
       onSubmit={submit}
-      className="space-y-4 rounded-xl border border-border bg-bg-elevated p-8"
+      className="space-y-4 rounded-xl bg-bg-elevated p-7"
     >
-      <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
-        <Lock className="h-5 w-5" />
-      </div>
-      <div className="text-center">
-        <h1 className="text-lg font-medium text-fg">סבב מוגן בסיסמה</h1>
+      <div>
+        <h1 className="text-xl font-medium text-fg">סבב מוגן בסיסמה</h1>
         <p className="mt-1 text-xs text-fg-muted">{title}</p>
       </div>
       <input
@@ -1480,7 +1304,7 @@ function PasswordGate({
         onChange={(e) => setPwd(e.target.value)}
         autoFocus
         placeholder="סיסמה"
-        className="block w-full rounded-lg border border-border bg-bg-elevated px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
+        className="block w-full rounded-lg border border-border-strong bg-[#19191b] px-3 py-2.5 text-base text-fg placeholder:text-fg-faint focus:border-primary focus:outline-none"
       />
       {error && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
@@ -1525,14 +1349,11 @@ function EmailGate({
   return (
     <form
       onSubmit={submit}
-      className="space-y-4 rounded-xl border border-border bg-bg-elevated p-8"
+      className="space-y-4 rounded-xl bg-bg-elevated p-7"
     >
-      <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
-        <Mail className="h-5 w-5" />
-      </div>
-      <div className="text-center">
-        <h1 className="text-lg font-medium text-fg">{title}</h1>
-        <p className="mt-1 text-xs leading-relaxed text-fg-muted">
+      <div>
+        <h1 className="text-xl font-medium text-fg">{title}</h1>
+        <p className="mt-1 text-sm leading-relaxed text-fg-secondary">
           הזינו את כתובת המייל שלכם כדי לצפות בסרטון.
           המייל יוצג כסימן מים על הוידאו ויצורף לכל תיקון שתוסיפו.
         </p>
@@ -1544,7 +1365,7 @@ function EmailGate({
         autoFocus
         placeholder="your@email.com"
         dir="ltr"
-        className="block w-full rounded-lg border border-border bg-bg-elevated px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
+        className="block w-full rounded-lg border border-border-strong bg-[#19191b] px-3 py-2.5 text-base text-fg placeholder:text-fg-faint focus:border-primary focus:outline-none"
       />
       {error && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
@@ -2173,16 +1994,8 @@ function ReviewWorkspace({
           tells the client whether they're looking at the latest
           version of the cut). */}
       <div className="mb-4 flex items-center gap-2.5 sm:mb-5">
-        <span
-          title={`סבב מספר ${project.roundNumber}`}
-          className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-primary/15 px-2 py-1 text-xs tabular-nums font-semibold text-primary"
-        >
-          <Hash className="h-3 w-3" />
-          {project.roundNumber}
-        </span>
-        <h1 className="truncate text-lg font-medium text-fg sm:text-xl">
-          {project.title}
-        </h1>
+        <h1 className="truncate text-xl font-medium text-fg sm:text-2xl">{project.title}</h1>
+        <span className="shrink-0 text-base text-fg-muted">סבב {project.roundNumber}</span>
         {onBackToPicker && (
           // Push the picker link to the LTR end of the row in RTL,
           // far away from the title so it reads as secondary
@@ -2192,16 +2005,15 @@ function ReviewWorkspace({
           <button
             type="button"
             onClick={onBackToPicker}
-            className="ms-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-bg-elevated px-2 py-1 text-xs text-white/70 transition-colors hover:bg-white/[0.07] hover:text-white"
+            className="ms-auto shrink-0 py-1 text-sm text-primary hover:text-primary-hover"
             title="חזרה לבחירת סבב בפרויקט"
           >
-            <FileVideo className="h-3 w-3" />
             סבב אחר
           </button>
         )}
       </div>
 
-      <div className="grid gap-4 sm:gap-5 md:grid-cols-[1fr_340px]">
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* Player column */}
         <div className="space-y-3">
           {/* Player surface — black bg + centered video. We do NOT
@@ -2225,10 +2037,10 @@ function ReviewWorkspace({
                   }
                 : undefined
             }
-            className={`relative overflow-hidden border border-white/5 bg-black ${
+            className={`relative overflow-hidden bg-black ${
               fsActive
                 ? 'flex h-full w-full items-center justify-center rounded-none'
-                : `rounded-2xl ${boxReserved ? 'mx-auto' : ''}`
+                : `rounded-lg ${boxReserved ? 'mx-auto' : ''}`
             } ${
               // A failed source can leave the video box with no height at all,
               // so give the surface something to be — otherwise the message
@@ -2388,10 +2200,10 @@ function ReviewWorkspace({
               working on the changes) rather than a bug. */}
           {project.locked || finalized ? (
             finalized ? (
-              <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs leading-relaxed text-emerald-200">
+              <div className="flex items-center gap-2 rounded-lg bg-success/10 px-4 py-3 text-sm leading-relaxed text-fg-secondary">
                 <Check className="h-4 w-4 shrink-0" />
                 <span>
-                  <strong className="font-semibold">סיימת את הסבב 🎉</strong>{' '}
+                  <strong className="font-semibold text-success">סיימתם את הסבב.</strong>{' '}
                   הסבב נסגר לתיקונים על ידי{' '}
                   <bdi dir="ltr">{viewerEmail}</bdi>, ושלחנו לצוות הודעה שהוא
                   מוכן לתיקונים. עדיין אפשר לצפות בסרטון ובתיקונים הקודמים, אבל
@@ -2399,7 +2211,7 @@ function ReviewWorkspace({
                 </span>
               </div>
             ) : (
-              <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200">
+              <div className="flex items-center gap-2 rounded-lg bg-bg-elevated px-4 py-3 text-sm leading-relaxed text-fg-secondary">
                 <Lock className="h-4 w-4 shrink-0" />
                 <span>
                   <strong className="font-semibold">
@@ -2432,7 +2244,7 @@ function ReviewWorkspace({
                   type="button"
                   onClick={openNoteWithScreenshot}
                   title="צלם פריים והוסף תיקון"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm font-medium text-fg transition-colors hover:bg-white/[0.06]"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#3c3c41] px-4 py-2 text-sm font-medium text-fg transition-colors hover:bg-[#47474d]"
                 >
                   <Camera className="h-4 w-4" />
                   צלם + תיקון
@@ -2441,20 +2253,16 @@ function ReviewWorkspace({
                   type="button"
                   onClick={openGeneralNote}
                   title="הערה לא קשורה לזמן ספציפי בסרטון"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm font-medium text-fg transition-colors hover:bg-white/[0.06]"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#3c3c41] px-4 py-2 text-sm font-medium text-fg transition-colors hover:bg-[#47474d]"
                 >
                   <MessageSquare className="h-4 w-4" />
                   הערה כללית
                 </button>
-                <p className="ml-auto text-xs text-fg-muted/80">
-                  לחיצה על שעון בהערה קופצת לאותה נקודה בסרטון
-                </p>
-              </div>
+                              </div>
               {/* Done — finalize the round + notify the editor. */}
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-bg-elevated px-4 py-3">
-                <span className="text-xs leading-relaxed text-fg-muted/80">
-                  סיימתם לסמן את כל התיקונים? סגרו את הסבב והעורך יקבל הודעה
-                  שאפשר להתחיל לתקן.
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                <span className="text-sm leading-relaxed text-fg-secondary">
+                  סיימתם? העורך יקבל הודעה שאפשר להתחיל לתקן.
                 </span>
                 <button
                   type="button"
@@ -2462,7 +2270,7 @@ function ReviewWorkspace({
                     setFinalizeError(null)
                     setConfirmFinalize(true)
                   }}
-                  className="inline-flex shrink-0 min-h-[40px] items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/20"
+                  className="inline-flex shrink-0 min-h-[40px] items-center gap-1.5 rounded-lg bg-[#3c3c41] px-4 py-2 text-sm font-medium text-fg transition-colors hover:bg-[#47474d]"
                 >
                   <Check className="h-4 w-4" strokeWidth={2.5} />
                   אין עוד תיקונים
@@ -2480,12 +2288,9 @@ function ReviewWorkspace({
           >
             <div
               dir="rtl"
-              className="w-full max-w-sm rounded-xl border border-border bg-card p-5 text-center shadow-2xl"
+              className="w-full max-w-sm rounded-xl border border-border bg-bg-card p-6 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-300">
-                <Check className="h-5 w-5" strokeWidth={2.5} />
-              </div>
               <h3 className="text-lg font-bold text-fg">אין עוד תיקונים?</h3>
               <p className="mt-2 text-sm leading-relaxed text-fg-muted">
                 אחרי האישור הסבב ייסגר ולא תהיה אפשרות יותר{' '}
@@ -2508,7 +2313,7 @@ function ReviewWorkspace({
                   type="button"
                   onClick={finalizeRound}
                   disabled={finalizing}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-bg transition-colors hover:bg-emerald-500/90 disabled:opacity-60"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-bg transition-colors hover:bg-primary-hover disabled:opacity-60"
                 >
                   {finalizing ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -2523,13 +2328,9 @@ function ReviewWorkspace({
         )}
 
         {/* Notes sidebar */}
-        <aside className="rounded-xl border border-border bg-bg-elevated p-4">
-          <div className="mb-1 flex items-center gap-2 border-b border-border pb-3">
-            <MessageSquare className="h-4 w-4 text-fg-muted" />
-            <h2 className="text-sm font-medium text-fg">תיקונים</h2>
-            <span className="rounded-md bg-white/5 px-2 py-0.5 text-xs text-fg-muted">
-              {notes.length}
-            </span>
+        <aside>
+          <div className="flex items-baseline gap-2 border-b border-border pb-3">
+            <h2 className="text-lg font-medium text-fg">{notes.length === 1 ? 'תיקון אחד' : `${notes.length} תיקונים`}</h2>
             {/* Manual refresh of JUST the notes list (not a page
                 reload). The review page has no live listener — viewers
                 are anonymous and rounds can be password-gated — so
@@ -2541,19 +2342,12 @@ function ReviewWorkspace({
               onClick={() => void refreshNotes({ showSpinner: true })}
               disabled={notesLoading}
               title="תיקונים שמשתמשים אחרים הוסיפו נטענים בלחיצה כאן (או ברענון הדף)"
-              className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-border bg-bg-elevated px-2.5 py-1 text-xs text-fg-muted transition-colors hover:bg-white/[0.08] hover:text-fg disabled:opacity-50"
+              className="ms-auto inline-flex items-center gap-1.5 py-1 text-sm text-primary hover:text-primary-hover disabled:opacity-50"
             >
-              <RefreshCw
-                className={`h-3 w-3 ${notesLoading ? 'animate-spin' : ''}`}
-              />
-              טען תיקונים חדשים
+              {notesLoading && <Loader2 className="h-3 w-3 animate-spin" />}
+              טעינת תיקונים של אחרים
             </button>
           </div>
-          {/* One-line hint so it's obvious WHY the button exists —
-              new notes from others aren't pushed automatically. */}
-          <p className="mb-3 text-xs leading-relaxed text-fg-faint">
-            תיקונים חדשים של אחרים לא מתעדכנים לבד. לחצו "טען תיקונים חדשים".
-          </p>
           {notesLoading ? (
             <div className="flex items-center justify-center py-10">
               <Loader2 className="h-4 w-4 animate-spin text-fg-muted" />
@@ -2568,7 +2362,7 @@ function ReviewWorkspace({
             // need a Tailwind plugin or a global stylesheet. Firefox
             // uses the [scrollbar-*] properties on the element itself.
             <ul
-              className="max-h-[calc(72vh-3rem)] space-y-2 overflow-y-auto pr-1
+              className="max-h-[calc(72vh-1rem)] divide-y divide-border overflow-y-auto pe-2
   [scrollbar-color:rgba(255,255,255,0.12)_transparent]
  [scrollbar-width:thin]
  [&::-webkit-scrollbar]:w-1.5
@@ -2792,9 +2586,8 @@ function Watermark({ email }: { email: string }) {
 
 function EmptyNotesState() {
   return (
-    <div className="rounded-lg border border-dashed border-border bg-bg-elevated px-3 py-8 text-center">
-      <MessageSquare className="mx-auto mb-2 h-5 w-5 text-fg-muted/60" />
-      <p className="text-xs leading-relaxed text-fg-muted">
+    <div className="py-5">
+      <p className="text-sm leading-relaxed text-fg-secondary">
         עדיין אין תיקונים. עצרו את הסרטון ולחצו על
         <strong className="font-semibold text-fg/80"> "תיקון חדש" </strong>
         והזמן ייכנס אוטומטית.
@@ -2924,26 +2717,11 @@ function NoteItem({
     roundId,
   ])
 
-  // Border + bg color per status — picked so the four states are
-  // distinguishable at a glance when scrolling a long list. Per
-  // user feedback: resolved is now yellow (more celebratory than
-  // the previous quiet green), not-possible is red (the previous
-  // amber felt too mild for "we can't do this").
-  const containerClass = resolved
-    ? 'border-yellow-500/30 bg-yellow-500/[0.07] hover:bg-yellow-500/[0.09]'
-    : isQuestion
-      ? 'border-sky-500/20 bg-sky-500/[0.04] hover:bg-sky-500/[0.06]'
-      : isNotPossible
-        ? 'border-red-500/30 bg-red-500/[0.06] hover:bg-red-500/[0.08]'
-        : 'border-border bg-bg-elevated hover:bg-white/[0.04]'
-
   return (
     <li
-      className={
-        'group rounded-lg border p-2.5 transition-colors ' + containerClass
-      }
+      className="group py-3.5"
     >
-      <div className="flex gap-2.5">
+      <div className="flex flex-row-reverse gap-3">
         {screenshotUrl ? (
           <button
             type="button"
@@ -2955,26 +2733,12 @@ function NoteItem({
               src={screenshotUrl}
               alt=""
               className={
-                'h-14 w-14 object-cover ' + (resolved ? 'opacity-60' : '')
+                'h-16 w-24 object-cover ' + (resolved ? 'opacity-60' : '')
               }
             />
             <div className="pointer-events-none absolute inset-0 bg-black/0 transition-colors group-hover/thumb:bg-black/20" />
           </button>
-        ) : audioUrl ? (
-          <div
-            aria-hidden
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border border-primary/20 bg-primary/5 text-primary/70"
-          >
-            <Mic className="h-5 w-5" />
-          </div>
-        ) : (
-          <div
-            aria-hidden
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border border-dashed border-border bg-bg-elevated text-fg-muted/50"
-          >
-            <MessageSquare className="h-4 w-4" />
-          </div>
-        )}
+        ) : null}
         <div
           className={
             'min-w-0 flex-1 ' + (isGeneral ? '' : 'cursor-pointer')
@@ -3001,10 +2765,9 @@ function NoteItem({
                 // seek to.
                 <span
                   title="הערה כללית, לא מקושרת לזמן ספציפי בסרטון"
-                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-semibold text-fg-muted/80"
+                  className="text-sm text-fg-muted"
                 >
-                  <MessageSquare className="h-2.5 w-2.5" />
-                  כללי
+                  על כל הסרטון
                 </span>
               ) : (
                 <button
@@ -3012,14 +2775,7 @@ function NoteItem({
                   onClick={() => onSeek(note.timeSeconds as number)}
                   title="קפיצה לזמן בסרטון"
                   className={
-                    'font-mono rounded px-1.5 py-0.5 text-[11px] font-semibold transition-colors ' +
-                    (resolved
-                      ? 'text-yellow-400 hover:bg-yellow-500/10'
-                      : isQuestion
-                        ? 'text-sky-400 hover:bg-sky-500/10'
-                        : isNotPossible
-                          ? 'text-red-400 hover:bg-red-500/10'
-                          : 'text-primary hover:bg-primary/10')
+                    'tabular-nums text-sm font-semibold text-primary hover:text-primary-hover'
                   }
                 >
                   {mm}:{ss}
@@ -3048,27 +2804,24 @@ function NoteItem({
                   {resolved && (
                     <span
                       title="העורך סימן את התיקון כטופל"
-                      className="inline-flex items-center gap-1 rounded-md border border-yellow-500/40 bg-yellow-500/15 px-1.5 py-0.5 text-xs font-medium text-yellow-400 whitespace-nowrap"
+                      className="whitespace-nowrap text-sm font-semibold text-success"
                     >
-                      <CheckCircle2 className="h-2.5 w-2.5" />
                       טופל
                     </span>
                   )}
                   {isQuestion && (
                     <span
                       title="העורך מבקש הבהרה · ראו את הטקסט בתוך התיקון"
-                      className="inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-xs font-medium text-sky-400 whitespace-nowrap"
+                      className="whitespace-nowrap text-sm font-semibold text-sky-400"
                     >
-                      <MessageSquare className="h-2.5 w-2.5" />
                       שאלה
                     </span>
                   )}
                   {isNotPossible && (
                     <span
                       title="העורך הסביר למה לא ניתן לבצע · ראו את הטקסט בתוך התיקון"
-                      className="inline-flex items-center gap-1 rounded-md border border-red-500/40 bg-red-500/15 px-1.5 py-0.5 text-xs font-medium text-red-400 whitespace-nowrap"
+                      className="whitespace-nowrap text-sm font-semibold text-red-400"
                     >
-                      <AlertTriangle className="h-2.5 w-2.5" />
                       לא אפשרי
                     </span>
                   )}
@@ -3082,7 +2835,7 @@ function NoteItem({
             <div className="flex min-w-0 items-center justify-end gap-1">
               <span
                 dir="ltr"
-                className="min-w-0 truncate text-xs text-fg-muted/80"
+                className="min-w-0 truncate text-xs text-fg-faint"
                 title={note.viewerEmail}
               >
                 {note.viewerEmail}
@@ -3169,7 +2922,7 @@ function NoteItem({
                 // click/drag to highlight the text doesn't jump the video.
                 onClick={(e) => e.stopPropagation()}
                 className={
-                  'cursor-text select-text whitespace-pre-wrap break-words text-xs leading-relaxed ' +
+                  'cursor-text select-text whitespace-pre-wrap break-words text-sm leading-relaxed ' +
                   // No strikethrough on resolved notes — the viewer still
                   // needs to read the original request. Status shows via the
                   // badge + card tint, not by crossing out the text.
@@ -3204,7 +2957,7 @@ function NoteItem({
                 </span>
               )}
               {showHistory && hasHistory && (
-                <ol className="mt-1 space-y-1 border-r-2 border-border pr-2">
+                <ol className="mt-1 space-y-1">
                   {note.history!.map((h, i) => (
                     <li key={i} className="text-xs leading-relaxed text-fg-muted/80">
                       <span className="whitespace-pre-wrap break-words">{h.text ? renderNoteText(h.text) : '(ריק)'}</span>
@@ -3230,13 +2983,10 @@ function NoteItem({
           {note.editorResponse && (isQuestion || isNotPossible) && (
             <div
               className={
-                'mt-2 rounded-md border-r-2 px-2 py-1.5 text-[11px] leading-relaxed ' +
-                (isQuestion
-                  ? 'border-sky-500/60 bg-sky-500/[0.04] text-sky-100/90'
-                  : 'border-red-500/60 bg-red-500/[0.04] text-red-100/90')
+                'mt-2 rounded-md bg-bg-elevated px-3 py-2 text-sm leading-relaxed text-fg-secondary'
               }
             >
-              <div className="mb-0.5 text-xs font-semibold opacity-70">
+              <div className="mb-0.5 text-xs text-fg-muted">
                 {isQuestion ? 'שאלה מהעורך' : 'תגובת העורך'}
               </div>
               <div className="whitespace-pre-wrap break-words">
@@ -3249,9 +2999,8 @@ function NoteItem({
               editor speaking, separate from the status-tied response
               above and from the client's own note text. */}
           {note.editorNote && (
-            <div className="mt-2 rounded-md border-r-2 border-primary/60 bg-primary/[0.05] px-2 py-1.5 text-xs leading-relaxed text-primary/90">
-              <div className="mb-0.5 flex items-center gap-1 text-xs font-semibold opacity-70">
-                <StickyNote className="h-2.5 w-2.5" />
+            <div className="mt-2 rounded-md bg-bg-elevated px-3 py-2 text-sm leading-relaxed text-fg-secondary">
+              <div className="mb-0.5 text-xs text-fg-muted">
                 הערת העורך
               </div>
               <div className="whitespace-pre-wrap break-words">
@@ -3768,7 +3517,7 @@ function OwnerStatusMenu({
 
   const pillClass =
     status === 'resolved'
-      ? 'border-yellow-500/40 bg-yellow-500/15 text-yellow-400 hover:bg-yellow-500/20'
+      ? 'border-success/40 bg-success/15 text-success hover:bg-yellow-500/20'
       : status === 'question'
         ? 'border-sky-500/40 bg-sky-500/10 text-sky-400 hover:bg-sky-500/15'
         : status === 'not-possible'
@@ -3903,7 +3652,7 @@ function OwnerMenuItem({
 }) {
   const toneClass =
     tone === 'yellow'
-      ? 'text-yellow-400'
+      ? 'text-success'
       : tone === 'sky'
         ? 'text-sky-400'
         : tone === 'red'
@@ -3997,7 +3746,7 @@ function OwnerResponseModal({
                 ? 'לדוגמה: באיזה גוון בדיוק להחליף את הצבע?'
                 : 'לדוגמה: הפריים המבוקש לא קיים בחומר הגולמי.'
             }
-            className="block w-full rounded-lg border border-border bg-bg-elevated px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
+            className="block w-full rounded-lg border border-border-strong bg-[#19191b] px-3 py-2.5 text-base text-fg placeholder:text-fg-faint focus:border-primary focus:outline-none"
           />
           <p className="text-xs leading-relaxed text-fg-muted">
             הטקסט הזה יוצג ללקוח מתחת לתיקון.
@@ -4092,7 +3841,7 @@ function OwnerNoteModal({
             autoFocus
             rows={4}
             placeholder="לדוגמה: הוספתי כאן כותרת תחתונה, תעדכנו אם צריך לשנות."
-            className="block w-full rounded-lg border border-border bg-bg-elevated px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted/60 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
+            className="block w-full rounded-lg border border-border-strong bg-[#19191b] px-3 py-2.5 text-base text-fg placeholder:text-fg-faint focus:border-primary focus:outline-none"
           />
           <p className="text-xs leading-relaxed text-fg-muted">
             ההערה תוצג ללקוח מתחת לתיקון, ללא קשר לסטטוס. השארת השדה ריק

@@ -1,66 +1,59 @@
-import { ToolPage } from '../components/site/ToolPage'
-import screen from '../assets/screens/revisions.webp'
+import { Handed, Marked } from '../components/home/Scenes'
+import { Ending } from '../components/site/Ending'
+import { FlPage } from '../components/site/FlPage'
+import { Opening } from '../components/site/Opening'
+import { Part } from '../components/site/Part'
 import list from '../assets/screens/rlist.webp'
-import client from '../assets/screens/client.webp'
 import handing from '../assets/screens/dnew.webp'
-import handed from '../assets/screens/dlist.webp'
+import '../styles/pages/tool.css'
 
-/** /collab: revision rounds and client delivery. Layout: components/site/ToolPage.tsx. */
+/** /collab: revision rounds, and the delivery that ends them. */
 export function CollabLandingPage() {
   return (
-    <ToolPage
-      name="collab"
-      tool="revisions"
-      title="סבבי תיקונים ומסירה ללקוח"
-      say="הלקוח צופה בקישור ומעיר על הסרטון עצמו, על השנייה המדויקת. כשהכול מאושר, הוא מקבל את הגרסה הסופית בקישור נקי."
-      plan={
-        <>
-          כלול בתוכנית <bdi dir="ltr">Basic</bdi> ומעלה
-        </>
-      }
-      screen={{ src: screen, alt: 'המסך של סבבי התיקונים בפריימליין: רשימת ההערות של הלקוח לצד הסרטון' }}
-      how="מסבב ראשון למסירה סופית"
-      steps={[
-        {
-          title: 'שולחים קישור',
-          text: 'יוצרים פרויקט, מעלים את הסרטון ושולחים ללקוח קישור צפייה פרטי. רואים מי מחכה לכם ומה נמצא אצל הלקוח.',
-          shot: { src: list, alt: 'כל הפרויקטים, לפי מי שמחכה לתשובה', part: [310, 20, 890, 690] },
-        },
-        {
-          title: 'הלקוח מעיר',
-          text: 'הוא פותח את הקישור בדפדפן, גם בטלפון, בלי להתקין ובלי להירשם. עוצר על הרגע המדויק וכותב, מצייר על הפריים או מקליט הערה קולית.',
-          shot: { src: client, alt: 'הדף שהלקוח רואה: הסרטון, וההערות שלו לפי זמן' },
-        },
-        {
-          title: 'מעלים סבב חדש',
-          text: 'עוברים על ההערות לפי הזמן, מתקנים ומעלים סבב. הוא עולה באותו קישור, והסבבים הישנים ננעלים, כך שתמיד ברור מה הגרסה האחרונה.',
-          shot: { src: screen, alt: 'רשימת ההערות של הלקוח, עם מה שכבר טופל', part: [560, 60, 640, 590] },
-        },
-        {
-          title: 'מוסרים',
-          text: 'הגרסה הסופית נשלחת בקישור משלה, עם תוקף שאתם בוחרים וסיסמה אם רוצים. הלקוח צופה ומוריד את הקובץ המלא.',
-          shot: { src: handing, alt: 'מסירה חדשה: שם, תוקף וסיסמה', part: [120, 210, 940, 420] },
-        },
-        {
-          title: 'יודעים מה נסגר ומתי',
-          text: 'כל המסירות במקום אחד, עם הזמן שנשאר לכל קישור. כשהוא נגמר הקישור נסגר והמקום מתפנה.',
-          shot: { src: handed, alt: 'כל המסירות והזמן שנשאר להן', part: [0, 92, 1200, 350] },
-        },
-      ]}
-      close="הלקוח הבא יאהב את זה"
-    >
-      <section>
-        <h2>טוב לדעת</h2>
-        <ul className="facts">
-          <li>סימן מים עם המייל של הצופה על כל פריים. פועל כברירת מחדל, ואפשר לכבות אותו בכל פרויקט</li>
-          <li>הסרטון מתחיל לנגן תוך כדי טעינה, גם כשהקובץ כבד</li>
-          <li>
-            קישור המסירה פתוח <bdi dir="ltr">3</bdi>, <bdi dir="ltr">7</bdi> או <bdi dir="ltr">14</bdi> ימים
-          </li>
-          <li>הקבצים נשמרים בענן של פריימליין, ונספרים באחסון של התוכנית שלכם</li>
-        </ul>
+    <FlPage name="collab tool-page" title="סבבי תיקונים ומסירה ללקוח">
+      <Opening
+        tool="revisions"
+        title={
+          <>
+            סבבי תיקונים
+            <br />
+            ומסירה ללקוח
+          </>
+        }
+        say="ההערות של הלקוח על הסרטון עצמו, ולא בעשרים הודעות בוואטסאפ."
+        note="שבעה ימי ניסיון, בלי כרטיס אשראי"
+      />
+      <Marked />
+      <section className="aslant">
+        <Part src={list} alt="כל הפרויקטים: מה מחכה לכם ומה נמצא אצל הלקוח" part={[310, 104, 890, 600]} />
+        <div>
+          <h2>יודעים מי מחכה למי</h2>
+          <p>
+            פרויקטים שהלקוח סיים לעבור עליהם עולים למעלה. כל סבב חדש עולה לאותו קישור, והסבבים הישנים ננעלים, כך שתמיד ברור
+            מה הגרסה האחרונה.
+          </p>
+        </div>
       </section>
-    </ToolPage>
+      <Handed />
+      <section className="aslant over">
+        <Part src={handing} alt="מסירה חדשה: סרטון, שם, כמה זמן הקישור פעיל וסיסמה" part={[120, 210, 940, 420]} />
+        <div>
+          <h2>נסגר כשאתם מחליטים</h2>
+          <p>
+            הקישור פעיל שלושה ימים, שבוע או שבועיים, ואז נסגר והמקום מתפנה. אפשר להוסיף סיסמה, ואפשר למסור גם קובץ שכבר
+            יושב ב־<bdi dir="ltr">Google Drive</bdi>.
+          </p>
+        </div>
+      </section>
+      <div className="wrap talk">
+        <p>
+          על כל פריים רץ סימן מים עם המייל של מי שצופה. הוא פועל כברירת מחדל, ואפשר לכבות אותו בכל פרויקט. הסרטון מתחיל לנגן
+          לפני שכולו ירד, גם כשהקובץ כבד.
+        </p>
+        <p>הקבצים נשמרים בענן של פריימליין, ונספרים באחסון של המסלול שלכם.</p>
+      </div>
+      <Ending tier="basic">סבבי התיקונים והמסירה כלולים</Ending>
+    </FlPage>
   )
 }
 

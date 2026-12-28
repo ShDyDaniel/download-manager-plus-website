@@ -449,25 +449,9 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 .fl .live>.coming{animation:liveIn 1s ease-out}
 .fl .live>.going{animation:liveIn 1s ease-in reverse forwards}
 @keyframes liveIn{from{opacity:0}}
-.fl .open .said{margin:auto;width:min(100% - 2rem,40rem);text-align:center;padding:1rem 0}
-.fl .open h1{font-size:clamp(2rem,4.4vw,3.25rem);line-height:1.12;letter-spacing:-.015em;margin:0;text-wrap:balance}
-.fl .open .actions{justify-content:center}
-.fl .open .fine,.fl .closing .fine{margin:1rem 0 0;font-size:0.875rem;color:var(--mu)}
-.fl .page:has(>.closing){padding-bottom:0}
-.fl .closing{position:relative;isolation:isolate;display:grid;place-items:center;height:34rem;margin-top:clamp(4rem,9vw,7.5rem);text-align:center}
-.fl .closing h2{margin:0 0 1.5rem;font-size:clamp(1.75rem,3.4vw,2.5rem);line-height:1.15}
-.fl:has(.closing) .site-f{margin-top:0}
-/* one thing in a row: its name, and what there is to say about it */
-.fl .lines{margin:0}
-.fl .lines>div{display:grid;grid-template-columns:minmax(0,20rem) minmax(0,1fr);gap:0.5rem clamp(2rem,4vw,4rem);padding:1.25rem 0;border-top:0.0625rem solid var(--ln)}
-.fl .lines dt{font-size:1.1875rem;font-weight:600;line-height:1.45}
-.fl .lines dd{margin:0;font-size:1.0625rem;line-height:1.65;color:var(--tx2);max-width:40rem;text-wrap:pretty}
 /* a part of a real screen of the app */
 .fl .part{position:relative;overflow:hidden;border-radius:0.625rem;background:var(--bg);box-shadow:0 0 0 0.0625rem #3f3f45}
 .fl .part img{position:absolute;max-width:none}
-@media (max-width:620px){.fl .closing{height:28rem}
-.fl .lines>div{grid-template-columns:minmax(0,1fr)}
-}
 /* a page that is one box (components/site/Gate.tsx) */
 .fl .gate{position:relative;isolation:isolate;display:grid;place-items:center;min-height:min(46rem,calc(100svh - 4rem));padding:3rem 1rem}
 .fl .gate>div:not(.live){width:min(100%,25rem)}
@@ -479,3 +463,22 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 .fl .gate .note{margin:0}
 .fl .page:has(>.gate){padding-bottom:0}
 .fl[data-chrome=min]>main:has(.gate) .gate{min-height:calc(100svh - 4.0625rem)}
+/* ── the opening of a page: the picture above, the title in its lower third ── */
+.fl .open{position:relative;isolation:isolate;display:flex;align-items:flex-end;height:calc(100svh - 4rem);min-height:34rem;padding:0 var(--edge) calc(var(--bar,0rem) + clamp(2rem,6vh,4rem))}
+.fl .open .live{bottom:0;-webkit-mask-image:linear-gradient(#000 34%,rgba(0,0,0,.1) 68%,transparent 84%);mask-image:linear-gradient(#000 34%,rgba(0,0,0,.1) 68%,transparent 84%)}
+.fl .title{display:flex;justify-content:space-between;align-items:flex-end;gap:2rem;width:100%}
+.fl .open h1{margin:0;font-size:clamp(2.25rem,5.6vw,4.75rem);line-height:1.04;letter-spacing:-.028em}
+.fl .title p{margin:0.75rem 0 0;font-size:0.9375rem;color:var(--tx2)}
+.fl .open .btn{padding:1rem 2.25rem;font-size:1.125rem}
+
+.fl .open .say{max-width:33rem;margin:1rem 0 0;font-size:clamp(1.0625rem,1.35vw,1.25rem);line-height:1.6;color:var(--tx2);text-wrap:pretty}
+@media (max-width:1000px){.fl .title{flex-direction:column;align-items:flex-start;gap:1.5rem}
+.fl .open .live{-webkit-mask-image:linear-gradient(#000 34%,rgba(0,0,0,.1) 52%,transparent 62%);mask-image:linear-gradient(#000 34%,rgba(0,0,0,.1) 52%,transparent 62%)}
+}
+/* the end of a page: said in one breath, with the way in */
+.fl .ending{padding-top:clamp(5rem,14vh,9rem);padding-bottom:clamp(5rem,14vh,9rem)}
+.fl .ending p{margin:0 0 1.75rem;max-width:56rem;font-size:clamp(1.25rem,2.3vw,1.875rem);line-height:1.5;color:var(--tx2);text-wrap:pretty}
+.fl .ending bdi,.fl .ending b{color:var(--tx);font-weight:600}
+.fl .ending .btn{margin-top:1rem;padding:1rem 2.25rem;font-size:1.125rem}
+.fl:has(.ending) .site-f{margin-top:0}
+.fl .page:has(>.ending){padding-bottom:0}

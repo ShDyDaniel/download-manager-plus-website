@@ -9,6 +9,7 @@ import before from '../../assets/screens/sync2.webp'
 import after from '../../assets/screens/sync.webp'
 import link from '../../assets/screens/youtube.webp'
 import '../../styles/flip.css'
+import '../../styles/scenes.css'
 
 /**
  * The ten tools of the home page. No scene tells about a tool: each one is the tool at its
@@ -135,7 +136,7 @@ function Linked() {
 }
 
 /* ── the timeline, before and after, under the playhead ──────────────────── */
-function Synced() {
+export function Synced({ title = 'בלי קלאפר', children }: { title?: string; children?: ReactNode }) {
   const track = useRef<HTMLElement>(null)
   useEffect(() => {
     const el = track.current!
@@ -161,16 +162,20 @@ function Synced() {
     <section id="tool-sync" data-tool="sync" className="scene s-sync" ref={track}>
       <div className="hold">
         <div className="words">
-          <h2>בלי קלאפר</h2>
+          <h2>{title}</h2>
           <p>
-            פריימליין מקשיבה לכל המצלמות והמיקרופונים, ומחזירה לתוכנת העריכה טיימליין שבו הכול במקום.{' '}
-            <Link className="link" to="/sync">
-              איך זה עובד
-            </Link>
+            {children ?? (
+              <>
+                פריימליין מקשיבה לכל המצלמות והמיקרופונים, ומחזירה לתוכנת העריכה טיימליין שבו הכול במקום.{' '}
+                <Link className="link" to="/sync">
+                  איך זה עובד
+                </Link>
+              </>
+            )}
           </p>
         </div>
         <div className="line">
-          <img src={before} alt="שש מצלמות והקלטות לפני הסנכרון, כל קובץ צמוד לקודם" width={2000} height={1333} loading="lazy" />
+          <img src={before} alt="שלוש מצלמות ושלוש הקלטות לפני הסנכרון, כל קובץ צמוד לקודם" width={2000} height={1333} loading="lazy" />
           <img className="after" src={after} alt="אותו טיימליין אחרי הסנכרון: כל קובץ במקום שבו הוקלט" width={2000} height={1333} loading="lazy" />
           <i />
         </div>
@@ -252,7 +257,7 @@ const NOTES: { at: string; part: number; photo: string; text: string; mark?: CSS
   { at: '0:58', part: 56, photo: 'dance', text: 'אין לו כוח לכתוב? הוא מקליט.', voice: true },
   { at: '1:14', part: 72, photo: 'proposal', text: 'אתם מסמנים מה טופל, ומעלים סבב חדש לאותו קישור.', done: true },
 ]
-function Marked() {
+export function Marked({ more }: { /** leads to the page of the tool */ more?: boolean }) {
   const [at, setAt] = useState(1)
   const note = NOTES[at]
   return (
@@ -294,16 +299,18 @@ function Marked() {
             </li>
           ))}
         </ul>
-        <Link className="link" to="/collab">
-          עוד על סבבי תיקונים ומסירה
-        </Link>
+        {more && (
+          <Link className="link" to="/collab">
+            עוד על סבבי תיקונים ומסירה
+          </Link>
+        )}
       </div>
     </Scene>
   )
 }
 
 /* ── the finished film, on every screen ──────────────────────────────────── */
-function Handed() {
+export function Handed() {
   const said = useRef<HTMLDivElement>(null)
   return (
     <Scene tool="deliveries" className="wide">
@@ -352,7 +359,7 @@ export function Scenes() {
       <Captioned />
       <Split />
       <Lighter />
-      <Marked />
+      <Marked more />
       <Handed />
       <Timed />
     </>

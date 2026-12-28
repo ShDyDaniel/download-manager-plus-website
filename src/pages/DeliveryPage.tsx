@@ -2,13 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { useParams } from 'react-router-dom'
 import {
   Loader2,
-  Lock,
   AlertTriangle,
   Clock,
-  Download as DownloadIcon,
-  ArrowLeft,
-  FileVideo,
-  FolderDown,
 } from 'lucide-react'
 import { makeZip, predictLength } from 'client-zip'
 import { SITE_ORIGIN } from '../lib/site'
@@ -161,7 +156,7 @@ export function DeliveryPage() {
   return (
     <div dir="rtl" className="flex min-h-dvh flex-col bg-background text-foreground">
       <BrandBar />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 md:py-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 md:py-16">
         {state.kind === 'loading' && (
           <Centered>
             <Loader2 className="h-7 w-7 animate-spin text-primary" />
@@ -185,14 +180,9 @@ export function DeliveryPage() {
         )}
 
         {state.kind === 'password' && (
-          <div className="mx-auto mt-10 w-full max-w-sm rounded-xl border border-border bg-card p-6 text-center shadow-xl">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-primary">
-              <Lock className="h-6 w-6" />
-            </div>
-            <h1 className="mb-1 text-lg font-bold">{state.title || 'מסירה מוגנת בסיסמה'}</h1>
-            <p className="mb-5 text-sm text-muted-foreground">
-              הקובץ מוגן בסיסמה. הזינו את הסיסמה שקיבלתם.
-            </p>
+          <div className="mx-auto mt-[12vh] w-full max-w-sm">
+            <h1 className="text-3xl">{state.title || 'מסירה מוגנת בסיסמה'}</h1>
+            <p className="mb-6 mt-2 text-base text-fg-secondary">הקובץ מוגן בסיסמה. הזינו את זו שקיבלתם.</p>
             <form onSubmit={submitPassword} className="space-y-3">
               <input
                 type="password"
@@ -200,7 +190,7 @@ export function DeliveryPage() {
                 onChange={(e) => setPwInput(e.target.value)}
                 placeholder="סיסמה"
                 autoFocus
-                className="w-full rounded-lg border border-border bg-background px-4 py-2.5 text-center text-sm outline-none focus:border-primary"
+                className="w-full rounded-lg border border-border-strong bg-[#19191b] px-4 py-3 text-base outline-none focus:border-primary"
               />
               {state.error && (
                 <p className="text-xs font-medium text-destructive">{state.error}</p>
@@ -208,7 +198,7 @@ export function DeliveryPage() {
               <button
                 type="submit"
                 disabled={state.busy || !pwInput.trim()}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-40"
               >
                 {state.busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 כניסה
@@ -400,28 +390,19 @@ function DeliveryReady({ data }: { data: DeliveryData }) {
           and shows its own native buffering spinner, so a heavy file no longer
           freezes the whole page until it's fully downloaded. */}
       <div className="space-y-8">
-        <header className="text-center">
-          <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">
-            {data.title || 'הסרטונים שלך'}
-          </h1>
-          <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
-            <Clock className="h-3.5 w-3.5" />
-            {expiryText(data.expiresAt)}
-          </p>
+        <header className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+          <div>
+            <h1 className="text-4xl leading-[1.08] tracking-tight md:text-5xl">{data.title || 'הסרטונים שלך'}</h1>
+            <p className="mt-3 text-base text-fg-secondary">{expiryText(data.expiresAt)}</p>
+          </div>
           {data.videos.length > 1 && (
-            <div className="mt-5 flex flex-col items-center gap-2">
+            <div className="flex flex-col items-start gap-2">
               <button
                 onClick={canZip ? () => void downloadFolder() : separately}
                 disabled={zip.kind === 'working'}
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-7 py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
               >
-                {zip.kind === 'working' ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : canZip ? (
-                  <FolderDown className="h-4 w-4" />
-                ) : (
-                  <DownloadIcon className="h-4 w-4" />
-                )}
+                {zip.kind === 'working' && <Loader2 className="h-4 w-4 animate-spin" />}
                 {zip.kind === 'working'
                   ? `מוריד… ${pctText(zip.done, zip.total)}`
                   : canZip
@@ -445,22 +426,18 @@ function DeliveryReady({ data }: { data: DeliveryData }) {
           )}
         </header>
 
-        <div className="space-y-8">
+        <div className="space-y-14">
           {data.videos.map((v, i) => {
             const size = formatBytes(v.sizeBytes)
             return (
               <div
                 key={i}
-                className="overflow-hidden rounded-xl border border-border bg-card shadow-2xl shadow-black/40"
               >
                 {/* Big hero player. Wait for the FIRST video's canplay
                     to reveal the page. If the browser can't decode the
                     file, fall back to a download card. */}
                 {errored[i] ? (
-                  <div className="flex aspect-video w-full flex-col items-center justify-center gap-4 bg-black/40 p-8 text-center">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                      <FileVideo className="h-7 w-7" />
-                    </div>
+                  <div className="flex aspect-video w-full flex-col items-center justify-center gap-4 rounded-lg bg-[#19191b] p-8 text-center">
                     <p className="max-w-sm text-sm text-muted-foreground">
                       לא ניתן להציג תצוגה מקדימה של הפורמט הזה בדפדפן. אפשר
                       להוריד את הסרטון ולצפות בו במחשב.
@@ -469,7 +446,6 @@ function DeliveryReady({ data }: { data: DeliveryData }) {
                       href={v.downloadUrl}
                       className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
                     >
-                      <DownloadIcon className="h-4 w-4" />
                       הורדת הסרטון
                     </a>
                   </div>
@@ -491,32 +467,26 @@ function DeliveryReady({ data }: { data: DeliveryData }) {
                         v.width && v.height ? `${v.width} / ${v.height}` : '16 / 9',
                     }}
                     onError={() => markErrored(i)}
-                    className="block max-h-[78vh] w-full bg-black"
+                    className="block max-h-[78vh] w-full rounded-lg bg-black"
                   />
                 )}
                 {/* Info bar — name + size on ONE line, download CTA. */}
-                <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-4">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <FileVideo className="h-5 w-5" />
-                    </div>
                     {/* RTL group: name first (right, next to the icon),
                         size after it (left). Each span is dir=ltr so the
                         filename + "882 KB" don't get their chars flipped. */}
                     <div className="flex min-w-0 items-baseline gap-2">
                       <span
                         dir="ltr"
-                        className="min-w-0 truncate text-sm font-semibold text-foreground"
+                        className="min-w-0 truncate text-lg font-medium text-foreground"
                       >
                         {v.name}
                       </span>
                       {size && (
-                        <span className="shrink-0 text-muted-foreground/50">·</span>
-                      )}
-                      {size && (
                         <span
                           dir="ltr"
-                          className="shrink-0 text-xs text-muted-foreground"
+                          className="shrink-0 text-sm text-muted-foreground"
                         >
                           {size}
                         </span>
@@ -525,9 +495,8 @@ function DeliveryReady({ data }: { data: DeliveryData }) {
                   </div>
                   <a
                     href={v.downloadUrl}
-                    className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                    className="shrink-0 rounded-lg bg-[#3c3c41] px-6 py-2.5 text-sm font-semibold text-fg transition-colors hover:bg-[#47474d]"
                   >
-                    <DownloadIcon className="h-4 w-4" />
                     הורדה
                   </a>
                 </div>
@@ -546,21 +515,10 @@ function DeliveryReady({ data }: { data: DeliveryData }) {
 function BrandBar() {
   return (
     <header className="border-b border-border">
-      <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-3">
-        <a
-          href={SITE_URL}
-          className="flex items-baseline gap-1.5 text-lg font-bold tracking-tight"
-        >
-          <span>
-            פריימ<span style={{ color: '#D4A574' }}>ליין</span>
-          </span>
-        </a>
-        <a
-          href={SITE_URL}
-          className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
-        >
-          לאתר שלנו
-          <ArrowLeft className="h-3.5 w-3.5" />
+      <div className="mx-auto flex w-full max-w-6xl items-center px-5 py-3.5">
+        <a href={SITE_URL} className="flex items-center gap-2.5 text-base font-semibold text-fg">
+          <img src="/logo-mark.svg?v=1" alt="" width={28} height={28} />
+          פריימליין
         </a>
       </div>
     </header>
@@ -570,24 +528,13 @@ function BrandBar() {
 function BrandFooter() {
   return (
     <footer className="border-t border-border">
-      <div className="mx-auto w-full max-w-3xl px-4 py-8 text-center">
-        <p className="text-sm text-foreground">
-          הסרטון נשלח אליך דרך{' '}
-          <a href={SITE_URL} className="font-semibold text-primary underline underline-offset-2">
-            פריימליין
-          </a>
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          המערכת לעורכי וידאו וצלמים: סבבי תיקונים, מסירה ללקוחות, הצעות מחיר ועוד.
-        </p>
-        <a
-          href={SITE_URL}
-          className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-        >
-          גלו עוד
-          <ArrowLeft className="h-3.5 w-3.5" />
+      <p className="mx-auto w-full max-w-6xl px-5 py-8 text-base text-fg-secondary">
+        הסרטון נשלח אליכם דרך{' '}
+        <a href={SITE_URL} className="font-semibold text-fg underline underline-offset-4">
+          פריימליין
         </a>
-      </div>
+        , התוכנה לכל מה שמסביב לעריכת וידאו.
+      </p>
     </footer>
   )
 }
@@ -606,12 +553,10 @@ function Notice({
   body: string
 }) {
   return (
-    <div className="mx-auto mt-10 w-full max-w-sm rounded-xl border border-border bg-card p-6 text-center">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-background">
-        {icon}
-      </div>
-      <h1 className="mb-1 text-lg font-bold">{title}</h1>
-      <p className="text-sm text-muted-foreground">{body}</p>
+    <div className="mx-auto mt-[12vh] w-full max-w-md">
+      <div className="mb-3">{icon}</div>
+      <h1 className="text-3xl">{title}</h1>
+      <p className="mt-2 text-base text-fg-secondary">{body}</p>
     </div>
   )
 }

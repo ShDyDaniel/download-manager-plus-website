@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Check, Copy, ExternalLink, Info, ShieldCheck } from 'lucide-react'
-import { Part } from './site/ToolPage'
+import { Part } from './site/Part'
 import help from '../assets/screens/help.webp'
 
 /**
