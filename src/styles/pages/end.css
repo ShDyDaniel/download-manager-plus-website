@@ -16,7 +16,6 @@
 .fl .finale .track h3{display:flex;align-items:center;margin:0;padding-inline-start:var(--edge);background:var(--card);font:600 0.9375rem/1.3 var(--f)}
 .fl .finale .clips{display:flex;gap:0.1875rem;min-width:0;padding:0.3125rem 0 0.3125rem 7%}
 .fl .finale .clip{--head:#376b94;--body:#25506f;display:flex;flex-direction:column;flex:1 1 0;min-width:0;border-radius:0.25rem;overflow:hidden;background:var(--body);color:#eaf4fc}
-.fl .finale .none{flex:1 1 0}
 .fl .finale .clip b{flex:none;padding:0.25rem 0.625rem;background:var(--head);font-size:0.9375rem;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fl .finale .clip canvas{display:block;flex:1 1 0;width:100%;height:0;min-height:0}
 .fl .finale .clip.b{--head:#477a55;--body:#2a4a34}
@@ -49,7 +48,6 @@
 .fl .finale .clip.paid{flex:1 1 0;height:4.75rem}
 .fl .finale .clip.paid>span{font-size:0.8125rem}
 .fl .finale .clip b{padding:0.25rem 0.5rem;font-size:0.8125rem}
-.fl .finale .clip.whole{min-width:max-content}
 .fl .finale .sweep i{display:none}
 }
 .fl:has(.finale) .site-f{margin-top:0}

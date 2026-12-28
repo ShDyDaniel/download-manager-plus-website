@@ -12,8 +12,8 @@ import '../../styles/pages/end.css'
 
 /**
  * The end of the home page: what there is to know before a download, as the tracks of a
- * timeline. What it works beside, where it runs, what never leaves the computer, what does,
- * and what it costs, each a track with its clips. A playhead goes over them once.
+ * timeline. What it works beside, where it runs, what never leaves the computer and what it
+ * costs, each a track with its clips. A playhead goes over them once.
  * Styles: .finale in src/styles/pages/end.css.
  */
 
@@ -153,13 +153,6 @@ export function End() {
             <b>עריכת מוזיקה</b>
             <Art ink="#d9c069" seed={7} />
           </div>
-        </Track>
-        <Track name="עולה לענן">
-          <div className="clip whole" style={{ flexGrow: 2.7 }}>
-            <b>רק מה ששולחים ללקוח</b>
-            <Art film={14} seed={8} />
-          </div>
-          <i className="none" style={{ flexGrow: 6.3 }} />
         </Track>
         <Track name="המחיר">
           <div className="clip free" style={{ flexGrow: 3.3 }}>
