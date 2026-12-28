@@ -68,7 +68,7 @@ export function HomePage() {
   return (
     <FlPage name="home">
       <div className="show" id="features" ref={show}>
-        <div className="opening">
+        <div className="opening onpic">
           <Live tool={TOOLS[turn].key} />
           <div className="title">
             <h1>

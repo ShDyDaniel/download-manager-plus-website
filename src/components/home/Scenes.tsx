@@ -108,11 +108,10 @@ function Quote() {
 
 /* ── files that find their folder ────────────────────────────────────────── */
 function Sorted() {
-  const said = useRef<HTMLDivElement>(null)
   return (
-    <Scene tool="downloads" className="wide">
-      <Live tool="downloads" clear={said} />
-      <div className="words" ref={said}>
+    <Scene tool="downloads" className="wide onpic">
+      <Live tool="downloads" />
+      <div className="words">
         <h2>כל קובץ הולך למקום שלו</h2>
         <p>
           מוזיקה, סאונד אפקט, סרטון או תמונה שמורידים נכנסים אוטומטית לתיקייה הנכונה של הפרויקט. ככה שהכול מסודר ונמצא במקום.
@@ -305,11 +304,10 @@ export function Marked({ more }: { /** leads to the page of the tool */ more?: b
 
 /* ── the finished film, on every screen ──────────────────────────────────── */
 export function Handed() {
-  const said = useRef<HTMLDivElement>(null)
   return (
-    <Scene tool="deliveries" className="wide">
-      <Live tool="deliveries" clear={said} />
-      <div className="words" ref={said}>
+    <Scene tool="deliveries" className="wide onpic">
+      <Live tool="deliveries" />
+      <div className="words">
         <h2>קישור אחד, והסרטון אצלו</h2>
         <p>הלקוח צופה ומוריד מכל מכשיר. אתם קובעים מתי הקישור נסגר, ואם צריך סיסמה.</p>
       </div>

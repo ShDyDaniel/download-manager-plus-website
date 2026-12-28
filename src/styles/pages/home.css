@@ -9,14 +9,10 @@
    their work. Nothing is dimmed behind them: the letters throw a shadow of their own */
 .fl .pg-home .title{align-self:stretch;align-items:stretch}
 .fl .pg-home .title>div{align-self:flex-end}
-/* a side to every letter, to the right and down, and then its shadow on what is behind it */
-.fl .pg-home .opening h1{font-size:var(--fs);line-height:1.12;text-shadow:0.0075em 0.0075em 0 #96969c,0.015em 0.015em 0 #84848a,0.0225em 0.0225em 0 #717177,0.03em 0.03em 0 #5f5f65,0.0375em 0.0375em 0 #4c4c52,0.045em 0.045em 0 #3a3a40;filter:drop-shadow(0.03em 0.05em 0.04em rgba(0,0,0,.75)) drop-shadow(0.07em 0.11em 0.14em rgba(0,0,0,.75))}
-.fl .pg-home .title p{color:#fff;text-shadow:0 0.0625rem 0.125rem #000,0 0.125rem 0.5rem rgba(0,0,0,.9)}
+.fl .pg-home .opening h1{font-size:var(--fs);line-height:1.12}
 .fl .pg-home .title .btn{box-shadow:0 0.25rem 1rem rgba(0,0,0,.45)}
 .fl .pg-home .opening .live{bottom:var(--bar);-webkit-mask-image:none;mask-image:none}
-/* the whole picture a little lower, all of it alike; lower still where it is made of light
-   letters and digits itself */
-.fl .pg-home .opening .live>div{opacity:.8}
+/* lower still where the picture is made of light letters and digits itself */
 .fl .pg-home .opening .live>:is([data-of=quotes],[data-of=convert]){opacity:.62}
 .fl .pg-home .opening .live>[data-of=timetrack]{opacity:.5}
 .fl .pg-home .one{position:relative;display:inline-block}
