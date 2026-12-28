@@ -66,7 +66,8 @@ interface Drawn { wait: HTMLCanvasElement; done: HTMLCanvasElement }
 export function Timeline({ paint }: { /** gets the function that moves the playhead, 0..1 */ paint: MutableRefObject<((at: number) => void) | null> }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    const el = ref.current!, box = el.parentElement!, c = el.getContext('2d')!, font = getComputedStyle(el).fontFamily
+    const el = ref.current!, box = el.parentElement!, c = el.getContext('2d')!
+    let font = ''
     let at = 0, w = 0, h = 0, d = 1, unit = 1, drawn: Drawn[][] = []
     const sprite = (row: (typeof ROWS)[number], f: File, ink: typeof INK.wait, seed: number) => {
       const e = document.createElement('canvas'), g = e.getContext('2d')!, W = (e.width = Math.max(2, Math.round(f.long * unit * d))), H = (e.height = Math.round(142 * unit * d))
@@ -143,6 +144,8 @@ export function Timeline({ paint }: { /** gets the function that moves the playh
     }
     const fit = () => {
       if (!box.clientWidth || !box.clientHeight) return
+      // (Asked here and not when the page opens: its styles may not have come yet.)
+      font = getComputedStyle(el).fontFamily
       const tall = box.clientHeight, small = matchMedia('(max-width:1000px) and (min-height:480.1px)').matches, next = small ? tall / (ROW * 4) : box.clientWidth / WIDE, dense = Math.min(3, devicePixelRatio)
       const same = next === unit && dense === d && drawn.length
       ;(h = tall), (d = dense), (unit = next)
