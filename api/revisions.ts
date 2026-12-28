@@ -736,14 +736,20 @@ async function handleR2UploadComplete(req: VercelRequest, res: VercelResponse) {
     .sort((a, b) => a.PartNumber - b.PartNumber)
 
   try {
-    await getR2().send(
-      new CompleteMultipartUploadCommand({
-        Bucket: R2_BUCKET,
-        Key: key,
-        UploadId: uploadId,
-        MultipartUpload: { Parts },
-      }),
-    )
+    try {
+      await getR2().send(
+        new CompleteMultipartUploadCommand({
+          Bucket: R2_BUCKET,
+          Key: key,
+          UploadId: uploadId,
+          MultipartUpload: { Parts },
+        }),
+      )
+    } catch (e) {
+      // Asked again after an answer that got lost on the way: it is already whole. The
+      // key is new for every upload, so what stands under it is this file.
+      if ((e as { name?: string })?.name !== 'NoSuchUpload' || !(await r2HeadSize(key).catch(() => 0))) throw e
+    }
     // Backstop against a client that under-reported its size at init:
     // measure the REAL assembled object and, if it pushes the account
     // over quota, delete it and reject. This makes the quota
