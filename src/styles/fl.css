@@ -310,6 +310,7 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
    whole picture is a little lower, all of it alike */
 .fl .onpic :is(h1,h2){text-shadow:0.0075em 0.0075em 0 #96969c,0.015em 0.015em 0 #84848a,0.0225em 0.0225em 0 #717177,0.03em 0.03em 0 #5f5f65,0.0375em 0.0375em 0 #4c4c52,0.045em 0.045em 0 #3a3a40;filter:drop-shadow(0.03em 0.05em 0.04em rgba(0,0,0,.75)) drop-shadow(0.07em 0.11em 0.14em rgba(0,0,0,.75))}
 .fl .onpic p{color:#fff;text-shadow:0 0.0625rem 0.125rem #000,0 0.0625rem 0.3125rem rgba(0,0,0,.9),0 0.125rem 0.75rem rgba(0,0,0,.75)}
+.fl .scene.onpic .words p{color:#fff}
 .fl .onpic .live>div{opacity:.8}
 .fl .scene.onpic .live>div{opacity:.6}
 /* the mark, small and many (components/live/Marks.tsx), strongest at the edges */
