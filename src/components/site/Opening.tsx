@@ -16,7 +16,7 @@ export function Opening({ tool, title, say, note, plain }: {
 }) {
   const { requestDownload } = useDownload()
   return (
-    <div className="open">
+    <div className="opening">
       <Live tool={tool} />
       <div className="title">
         <div>

@@ -1,16 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Send,
   Loader2,
-  Copy,
-  Check,
   Trash2,
-  Lock,
-  Clock,
-  Plus,
-  FileVideo,
-  Cloud,
-  Mail,
 } from 'lucide-react'
 import {
   deleteDelivery,
@@ -119,20 +110,12 @@ export function DeliveriesWorkspace() {
         {/* Header + list (matches the revisions tab exactly: centered
             max-w-4xl with py-8/md:py-10 top breathing room). */}
         <div className="flex-1">
-          <div className="mx-auto w-full max-w-4xl px-6 pb-8 pt-2 md:pb-10 md:pt-4">
+          <div className="w-full px-[var(--edge)] pb-10 pt-6 md:pt-12">
             {/* Header — title on the right (RTL start), primary CTA on
                 the left. Same layout + sizing as the revisions tab. */}
             <header className="mb-8 flex items-end justify-between gap-4">
               <div className="min-w-0">
-                <div className="mb-1.5 text-[0.6875rem] font-medium text-muted-foreground">
-                  — מסירה ללקוח
-                </div>
-                <h1
-                  className="font-display text-2xl font-extrabold tracking-tight text-foreground md:text-3xl"
-                  style={{ letterSpacing: '-0.02em' }}
-                >
-                  שליחת הסרטון הסופי
-                </h1>
+                <h1 className="text-3xl font-bold leading-tight text-foreground md:text-5xl">מסירה ללקוח</h1>
                 {storage && (
                   <StorageMeter usedBytes={storage.usedBytes} limitBytes={storage.limitBytes} />
                 )}
@@ -141,10 +124,9 @@ export function DeliveriesWorkspace() {
               <button
                 type="button"
                 onClick={() => setComposerOpen(true)}
-                className="inline-flex min-h-[2.5rem] shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-background transition-all hover:bg-primary/90"
+                className="inline-flex min-h-[2.5rem] shrink-0 items-center gap-1.5 rounded-lg bg-primary px-6 py-3 text-base font-semibold text-background transition-colors hover:bg-primary/90"
               >
-                <Plus className="h-4 w-4" strokeWidth={2.5} />
-                שליחת סרטון
+                מסירה חדשה
               </button>
             </header>
 
@@ -157,59 +139,38 @@ export function DeliveriesWorkspace() {
                 />
               </div>
             ) : deliveries.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-white/5 bg-white/[0.02] px-6 py-14 text-center">
-                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <Send className="h-6 w-6" strokeWidth={1.8} />
-                </div>
-                <h2 className="mb-2 text-base font-medium text-foreground">
+              <div className="py-10">
+                <h2 className="mb-2 text-xl font-semibold text-foreground">
                   אין עדיין מסירות
                 </h2>
-                <p className="mb-6 max-w-md text-xs leading-relaxed text-muted-foreground">
-                  לחצו על "שליחת סרטון" כדי להעלות סרטון סופי ולקבל קישור
+                <p className="max-w-md text-base leading-relaxed text-muted-foreground">
+                  לחצו על "מסירה חדשה" כדי להעלות סרטון סופי ולקבל קישור
                   לשליחה ללקוח.
                 </p>
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="divide-y divide-border overflow-hidden rounded-xl bg-card">
                 {deliveries.map((d) => {
                   const link = `${SITE}/deliver/${d.shareToken}`
                   const expired = d.expiresAt <= Date.now()
                   return (
                     <div
                       key={d.id}
-                      className="rounded-lg border border-border bg-card p-4"
+                      className="px-5 py-5"
                     >
-                      <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 sm:flex-nowrap">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <p className="truncate text-sm font-medium text-foreground">
+                            <p className="truncate text-lg font-semibold text-foreground">
                               {d.title || 'מסירה ללקוח'}
                             </p>
-                            {d.hasPassword && (
-                              <Lock className="h-3 w-3 shrink-0 text-muted-foreground" />
-                            )}
                           </div>
-                          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.6875rem] text-muted-foreground">
-                            {/* Each meta item is its OWN flex chip so a bare
-                                number never floats in the middle of the RTL
-                                line. Count gets a video icon (reads as "N
-                                clips"); size stays LTR; expiry keeps the
-                                clock. */}
-                            {/* (The app's `tabular` class is a no-op there; the
-                                site defines one, so it's left off here.) */}
-                            <span className="inline-flex items-center gap-1">
-                              <FileVideo className="h-3 w-3 shrink-0" />
-                              <span>{d.videoCount}</span>
-                            </span>
-                            <span dir="ltr">{formatBytes(d.sizeBytes)}</span>
-                            <span
-                              className={cn(
-                                'inline-flex items-center gap-1',
-                                expired && 'text-destructive',
-                              )}
-                            >
-                              <Clock className="h-3 w-3 shrink-0" />
-                              {expired ? 'פג' : expiryLabel(d.expiresAt)}
+                          <p className="text-sm text-muted-foreground">
+                            {d.videoCount === 1 ? 'סרטון אחד' : `${d.videoCount} סרטונים`},{' '}
+                            <bdi dir="ltr">{formatBytes(d.sizeBytes)}</bdi>
+                            {d.hasPassword && ', עם סיסמה'},{' '}
+                            <span className={cn(expired && 'text-destructive')}>
+                              {expired ? 'הקישור נסגר' : `נסגר בעוד ${expiryLabel(d.expiresAt).replace(/^עוד /, '')}`}
                             </span>
                           </p>
                         </div>
@@ -218,14 +179,9 @@ export function DeliveriesWorkspace() {
                             <button
                               type="button"
                               onClick={() => copyLink(link, d.id)}
-                              className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50"
+                              className="inline-flex h-9 min-w-[7.5rem] items-center justify-center rounded-lg bg-[#3c3c41] px-4 text-sm font-medium text-foreground transition-colors hover:bg-[#47474d]"
                             >
-                              {copied === d.id ? (
-                                <Check className="h-3.5 w-3.5 text-success" />
-                              ) : (
-                                <Copy className="h-3.5 w-3.5" />
-                              )}
-                              {copied === d.id ? 'הועתק' : 'העתקת קישור'}
+                              {copied === d.id ? 'הועתק' : 'העתקת הקישור'}
                             </button>
                           )}
                           {pendingDelete === d.id ? (
@@ -284,11 +240,8 @@ function DriveNoAccessPanel() {
     <div className="app-ui">
       <div
         dir="rtl"
-        className="flex min-h-[50vh] flex-col items-center justify-center px-6 py-16 text-center"
+        className="mx-auto flex min-h-[50vh] max-w-xl flex-col items-start justify-center px-6 py-16"
       >
-        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Cloud className="h-7 w-7" strokeWidth={1.7} />
-        </div>
         <h1 className="font-display text-2xl font-semibold text-foreground">
           הטאב אינו זמין בחשבון הזה
         </h1>
@@ -301,7 +254,6 @@ function DriveNoAccessPanel() {
           href="mailto:help.frameline@gmail.com?subject=פתיחת%20טאב%20מסירה%20ללקוח"
           className="mt-6 inline-flex min-h-[2.5rem] items-center gap-2 rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-background transition-all hover:bg-primary/90"
         >
-          <Mail className="h-4 w-4" />
           פנייה לתמיכה
         </a>
       </div>

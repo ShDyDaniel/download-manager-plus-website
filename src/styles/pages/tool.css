@@ -1,6 +1,6 @@
 /* The pages of single tools (.tool-page): /sync, /music, /collab, /glossary. They share the
  * opening, the ending and the way a picture meets its words; what is between is each one's own. */
-.fl .tool-page .open{height:min(calc(100svh - 4rem),54rem)}
+.fl .tool-page .opening{height:min(calc(100svh - 4rem),54rem)}
 .fl .tool-page h2{margin:0;font-size:clamp(1.75rem,3.2vw,2.75rem);font-weight:700;line-height:1.14;letter-spacing:-.016em;text-wrap:balance}
 .fl .tool-page section p{font-size:clamp(1.0625rem,1.35vw,1.25rem);line-height:1.6;color:var(--tx2);text-wrap:pretty}
 

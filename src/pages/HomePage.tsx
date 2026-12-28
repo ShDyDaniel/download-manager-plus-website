@@ -33,7 +33,7 @@ export function HomePage() {
       (all) => all.forEach((e) => e.isIntersecting && setScene(((e.target as HTMLElement).dataset.tool as ToolKey) ?? null)),
       { rootMargin: '-50% 0px -50% 0px' },
     )
-    show.current!.querySelectorAll('[data-tool],.open').forEach((s) => see.observe(s))
+    show.current!.querySelectorAll('[data-tool],.opening').forEach((s) => see.observe(s))
     return () => see.disconnect()
   }, [])
 
@@ -67,7 +67,7 @@ export function HomePage() {
   return (
     <FlPage name="home">
       <div className="show" id="features" ref={show}>
-        <div className="open">
+        <div className="opening">
           <Live tool={TOOLS[turn].key} />
           <div className="title">
             <h1>

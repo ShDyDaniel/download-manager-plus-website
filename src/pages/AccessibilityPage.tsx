@@ -42,7 +42,7 @@ export default function AccessibilityPage() {
             <Accessibility className="ic" aria-hidden />
           </span>
           <div>
-            <b>תפריט הנגישות נמצא בכל עמוד באתר.</b> הכפתור העגול בפינה התחתונה של המסך פותח
+            <b>תפריט הנגישות נמצא בכל עמוד באתר.</b> הכפתור בפינה התחתונה של המסך פותח
             אותו: גודל טקסט, ניגודיות, גופן קריא, עצירת אנימציות ועוד.
           </div>
           <button

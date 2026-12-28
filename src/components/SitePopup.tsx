@@ -115,7 +115,7 @@ export function SitePopup() {
     >
       <div
         dir="rtl"
-        className={`relative w-full ${maxW} overflow-hidden rounded-2xl border border-border bg-card shadow-2xl`}
+        className={`relative w-full ${maxW} overflow-hidden rounded-xl bg-bg-card shadow-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -148,10 +148,10 @@ export function SitePopup() {
           />
         ) : (
           (title || body) && (
-            <div className="p-5 text-center">
-              {title && <div className="text-lg font-bold text-fg">{title}</div>}
+            <div className="p-6">
+              {title && <div className="text-xl font-bold text-fg">{title}</div>}
               {body && (
-                <div className="mt-2 whitespace-pre-line text-sm leading-relaxed text-fg-muted">
+                <div className="mt-2 whitespace-pre-line text-base leading-relaxed text-fg-secondary">
                   {body}
                 </div>
               )}

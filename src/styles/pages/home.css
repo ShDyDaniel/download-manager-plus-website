@@ -4,7 +4,7 @@
 .fl .pg-home .sr{position:absolute;width:0.0625rem;height:0.0625rem;overflow:hidden;clip-path:inset(50%)}
 
 .fl .pg-home .show{position:relative}
-.fl .pg-home .open{--bar:4.75rem}
+.fl .pg-home .opening{--bar:4.75rem}
 
 /* ── the bar ─────────────────────────────────────────────────────────────── */
 .fl .pg-home .bar{position:sticky;bottom:0;z-index:20;display:flex;justify-content:center;background:var(--card);border-top:0.0625rem solid #131315;scrollbar-width:none}
@@ -90,4 +90,7 @@
 .fl .pg-home .s-timetrack .flipclock{transform:translateX(-0.75rem)}
 }
 @media (prefers-reduced-motion:reduce){.fl .pg-home .drawn path{stroke-dashoffset:0}
+}
+/* the accessibility button stands at the bottom right here: the first tab makes room for it */
+@media (min-width:768px) and (max-width:1360px){.fl .pg-home .bar{padding-inline:4rem}
 }

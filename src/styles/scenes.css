@@ -1,6 +1,7 @@
 /* Scenes that stand on the home page and on the page of their own tool (components/home/Scenes.tsx).
  * --bar is the height of the bar at the bottom of the home page. */
-.fl .scene{position:relative;isolation:isolate;padding:0 var(--edge);scroll-margin-top:4rem}
+.fl .scene{position:relative;isolation:isolate;padding:0 var(--edge)}
+.fl .scene[id]{scroll-margin-top:4rem}
 .fl .scene h2{margin:0;font-size:clamp(1.875rem,3.7vw,3.125rem);font-weight:700;line-height:1.12;letter-spacing:-.018em;text-wrap:balance}
 .fl .scene .words{position:relative;z-index:1}
 .fl .scene .words p{margin:1rem 0 0;font-size:clamp(1.0625rem,1.35vw,1.25rem);line-height:1.6;color:var(--tx2);text-wrap:pretty}

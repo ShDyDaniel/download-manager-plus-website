@@ -59,14 +59,10 @@ import {
   Link2 as LinkIcon,
   Loader2,
   Lock,
-  LockOpen,
   MessageSquare,
-  Mic,
   Pencil,
-  PlayCircle,
   Plus,
   RefreshCw,
-  Replace,
   Shield,
   Stamp,
   Trash2,
@@ -569,19 +565,15 @@ function ConnectDriveEmptyState({
 }
 
 function TrustRow({
-  icon: Icon,
   title,
   body,
 }: {
-  icon: typeof Cloud
+  icon?: typeof Cloud
   title: string
   body: string
 }) {
   return (
     <div className="flex items-start gap-3 rounded-lg border border-white/5 bg-white/[0.02] p-4">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-        <Icon className="h-4 w-4" strokeWidth={2} />
-      </div>
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium text-foreground">{title}</div>
         <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
@@ -848,30 +840,21 @@ function ConnectedWorkspace({
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           >
-            <div className="mx-auto w-full max-w-4xl px-6 pb-8 pt-2 md:pb-10 md:pt-4">
+            <div className="w-full px-[var(--edge)] pb-10 pt-6 md:pt-12">
               {/* Header — title on the right (RTL start), primary CTA
                   on the left. The storage usage sits as one slim line
                   under the title (part of the page, not a floating bar). */}
               <header className="mb-8">
                 <div className="flex items-end justify-between gap-4">
                   <div className="min-w-0">
-                    <div className="mb-1.5 text-xs font-medium text-muted-foreground">
-                      — סבבי תיקונים
-                    </div>
-                    <h1
-                      className="font-display text-2xl font-extrabold tracking-tight text-foreground md:text-3xl"
-                      style={{ letterSpacing: '-0.02em' }}
-                    >
-                      הפרויקטים שלכם
-                    </h1>
+                    <h1 className="text-3xl font-bold leading-tight text-foreground md:text-5xl">סבבי תיקונים</h1>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => setShowNewProject(true)}
-                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-background transition-all hover:bg-primary/90"
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg bg-primary px-6 py-3 text-base font-semibold text-background transition-colors hover:bg-primary/90"
                   >
-                    <Plus className="h-4 w-4" strokeWidth={2.5} />
                     פרויקט חדש
                   </button>
                 </div>
@@ -986,10 +969,10 @@ function ProjectList({
   ].sort((a, b) => b.ts - a.ts)
 
   return (
-    <ul className="space-y-3">
+    <ul className="overflow-hidden rounded-xl bg-card">
       {items.map((item) =>
         item.kind === 'group' ? (
-          <li key={`g-${item.group.id}`}>
+          <li key={`g-${item.group.id}`} className="border-t border-border first:border-t-0">
             <GroupCard
               group={item.group}
               backend={backend}
@@ -1000,7 +983,7 @@ function ProjectList({
             />
           </li>
         ) : (
-          <li key={`l-${item.project.id}`}>
+          <li key={`l-${item.project.id}`} className="border-t border-border first:border-t-0">
             <LegacyCard
               project={item.project}
               onOpen={() => onOpenLegacy(item.project)}
@@ -1034,7 +1017,7 @@ function useCopyLink(url: string) {
 }
 
 const ICON_BTN =
-  'inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors '
+  'inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors '
 const ICON_BTN_IDLE = 'text-muted-foreground hover:bg-white/5 hover:text-foreground '
 const ICON_BTN_OK = 'bg-success/15 text-success '
 
@@ -1175,125 +1158,63 @@ function GroupCard({
   }
 
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.2 }}
-      className="overflow-hidden rounded-lg border border-white/5 bg-white/[0.02]"
-    >
-      {/* Header — clickable, toggles expanded state. Whole-row hit
-          area so the editor doesn't have to aim at a tiny chevron. */}
-      <button
-        type="button"
-        onClick={() => setExpanded((v) => !v)}
-        aria-expanded={expanded}
-        aria-label={expanded ? 'כיווץ פרויקט' : 'הרחבת פרויקט'}
-        className="block w-full cursor-pointer rounded-t-xl px-4 pb-2 pt-4 text-right transition-colors hover:bg-white/[0.015]"
-      >
-        {/* flex-wrap + a minimum title width only matter on phones: the
-            badges drop under the title instead of squeezing it away. */}
-        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5 sm:flex-nowrap">
-          <div className="min-w-[60%] flex-1 sm:min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                <FolderClosed className="h-3 w-3" strokeWidth={2} />
-              </span>
-              <h3 className="truncate text-sm font-medium text-foreground">
-                {group.title || 'ללא שם'}
-              </h3>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                · {roundCount} {roundCount === 1 ? 'סבב' : 'סבבים'}
-              </span>
-            </div>
-            <div className="mt-0.5 text-xs text-muted-foreground">
-              עודכן {formatRelative(group.updatedAt)}
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {anyLocked && (
-              <span
-                title="לפחות סבב אחד נעול לתיקונים"
-                className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-400"
-              >
-                <Lock className="h-2.5 w-2.5" />
-                נעול
-              </span>
-            )}
-            {group.hasPassword && (
-              <span
-                title="הפרויקט מוגן בסיסמה"
-                className="inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-xs text-accent"
-              >
-                <Lock className="h-2.5 w-2.5" />
-                סיסמה
-              </span>
-            )}
-            {totalNotes > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs text-primary">
-                <MessageSquare className="h-2.5 w-2.5" />
-                {totalNotes}
-              </span>
-            )}
-            {!expanded && (
-              <span className="hidden text-xs font-medium text-primary/80 sm:inline">
-                לפתיחת הפרויקט לחצו כאן
-              </span>
-            )}
-            <ChevronDown
-              className={
-                'h-3.5 w-3.5 text-muted-foreground/40 transition-transform ' +
-                (expanded ? 'rotate-180' : '')
-              }
-              aria-hidden
-            />
-          </div>
-        </div>
-      </button>
-
-      {/* Share URL + copy / open / edit — always visible (the URL is
-          the single most-used affordance, hiding it behind expand is
-          friction). */}
-      <div className="px-4 pb-3">
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <div
-            dir="ltr"
-            className="min-w-0 flex-1 truncate rounded-md border border-white/5 bg-white/[0.02] px-2.5 py-1.5 tabular-nums text-xs"
+    <div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-5 sm:flex-nowrap">
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="group flex min-w-0 flex-1 basis-full items-center gap-3 text-right sm:basis-auto"
+        >
+          <ChevronDown
+            className={'h-4 w-4 shrink-0 text-muted-foreground transition-transform ' + (expanded ? '' : 'rotate-90')}
+            aria-hidden
+          />
+          <span className="min-w-0">
+            <span className="block truncate text-lg font-semibold text-foreground group-hover:text-primary">
+              {group.title || 'ללא שם'}
+            </span>
+            <span className="block text-sm text-muted-foreground">
+              {[
+                roundCount === 1 ? 'סבב אחד' : `${roundCount} סבבים`,
+                totalNotes > 0 && `${totalNotes} תיקונים`,
+                anyLocked && 'יש סבב נעול',
+                group.hasPassword && 'עם סיסמה',
+                `עודכן ${formatRelative(group.updatedAt)}`,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+            </span>
+          </span>
+        </button>
+        <div className="flex shrink-0 items-center gap-1 ps-7 sm:ps-0">
+          <button
+            type="button"
+            onClick={() => void copy()}
             title={shareUrl}
+            className="inline-flex h-9 min-w-[7.5rem] items-center justify-center rounded-lg bg-[#3c3c41] text-foreground transition-colors hover:bg-[#47474d] px-4 text-sm font-medium"
           >
-            {shareUrl}
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => void copy()}
-              aria-label={copied ? 'הועתק' : 'העתקת קישור'}
-              title={copied ? 'הועתק' : 'העתקת קישור'}
-              className={ICON_BTN + (copied ? ICON_BTN_OK : ICON_BTN_IDLE)}
-            >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            </button>
-            <a
-              href={shareUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="פתיחת קישור"
-              title="פתיחת קישור"
-              className={ICON_BTN + ICON_BTN_IDLE}
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-            <button
-              type="button"
-              onClick={onEdit}
-              aria-label="עריכת פרויקט"
-              title="עריכת פרויקט"
-              className={ICON_BTN + ICON_BTN_IDLE}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-          </div>
+            {copied ? 'הועתק' : 'העתקת הקישור'}
+          </button>
+          <a
+            href={shareUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="פתיחת הקישור"
+            title="פתיחת הקישור"
+            className={ICON_BTN + ICON_BTN_IDLE}
+          >
+            <ExternalLink className="h-4 w-4" />
+          </a>
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label="עריכת הפרויקט"
+            title="עריכת הפרויקט"
+            className={ICON_BTN + ICON_BTN_IDLE}
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
@@ -1310,12 +1231,9 @@ function GroupCard({
             transition={{ duration: 0.2 }}
             className="overflow-hidden"
           >
-            <div className="border-t border-white/5 px-4 py-3">
-              <div className="mb-2 text-xs font-medium text-muted-foreground">
-                סבבי תיקונים
-              </div>
+            <div className="px-5 pb-5 sm:pe-5 sm:ps-12">
               {loadingRounds && rounds === null ? (
-                <div className="flex items-center justify-center rounded-lg border border-white/5 bg-white/[0.015] px-3 py-4">
+                <div className="flex items-center justify-center rounded-lg bg-background px-4 py-4">
                   <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                 </div>
               ) : roundsError ? (
@@ -1323,11 +1241,11 @@ function GroupCard({
                   {roundsError}
                 </div>
               ) : (rounds ?? []).length === 0 ? (
-                <div className="rounded-lg border border-white/5 bg-white/[0.015] px-3 py-4 text-center text-xs text-muted-foreground">
+                <div className="rounded-lg bg-background px-4 py-4 text-sm text-muted-foreground">
                   אין סבבים בפרויקט. לחצו "סבב חדש" כדי להוסיף אחד.
                 </div>
               ) : (
-                <ul className="space-y-1.5">
+                <ul className="divide-y divide-border overflow-hidden rounded-lg bg-background">
                   {[...(rounds ?? [])]
                     .sort((a, b) => b.roundNumber - a.roundNumber)
                     .map((round) => (
@@ -1361,9 +1279,8 @@ function GroupCard({
                 <button
                   type="button"
                   onClick={onAddRound}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-white/[0.08]"
+                  className="rounded-lg bg-[#3c3c41] text-foreground transition-colors hover:bg-[#47474d] px-4 py-2 text-sm font-medium"
                 >
-                  <Plus className="h-3 w-3" />
                   סבב חדש
                 </button>
 
@@ -1443,9 +1360,8 @@ function GroupCard({
                       setActionError(null)
                       setConfirmingProjectDelete(true)
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                    className="py-1.5 text-sm text-muted-foreground transition-colors hover:text-destructive"
                   >
-                    <Trash2 className="h-3 w-3" />
                     מחיקת פרויקט
                   </button>
                 )}
@@ -1454,7 +1370,7 @@ function GroupCard({
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   )
 }
 
@@ -1492,47 +1408,29 @@ function RoundRow({
   }
 
   return (
-    <div className="group flex items-center gap-2 rounded-md border border-white/5 bg-white/[0.015] px-2 py-1.5 transition-colors hover:bg-white/[0.04]">
+    <div className="group flex items-center gap-4 px-4 py-3">
       <button
         type="button"
         onClick={onOpen}
         className="flex min-w-0 flex-1 items-center gap-2 text-right"
         aria-label={`פתיחת סבב ${round.roundNumber}`}
       >
-        <span
-          title={`סבב ${round.roundNumber}`}
-          className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-primary/15 px-1.5 py-0.5 tabular-nums text-xs font-semibold text-primary"
-        >
-          <Hash className="h-2.5 w-2.5" />
-          {round.roundNumber}
-        </span>
-        <span
-          className="truncate text-[12px] text-foreground"
-          dir="ltr"
-          title={round.videoFileName}
-        >
-          {round.videoFileName}
-        </span>
-        <span className="shrink-0 text-xs text-muted-foreground">
-          · <bdi dir="ltr">{formatBytes(round.videoSizeBytes)}</bdi> · {formatRelative(round.createdAt)}
-        </span>
-        {/* Affordance hint — fills the empty left side of the row so
-            it's obvious the whole row opens the revision round. */}
-        <span className="ms-auto hidden shrink truncate ps-2 text-xs font-medium text-primary/70 sm:inline">
-          לפתיחת סבב התיקונים לחצו כאן
+        <span className="min-w-0">
+          <span className="block text-base font-medium text-foreground group-hover:text-primary">סבב {round.roundNumber}</span>
+          <span className="block truncate text-sm text-muted-foreground">
+            <bdi dir="ltr" title={round.videoFileName}>
+              {round.videoFileName}
+            </bdi>
+            , <bdi dir="ltr">{formatBytes(round.videoSizeBytes)}</bdi>, {formatRelative(round.createdAt)}
+          </span>
         </span>
       </button>
 
       {offBackend && (
         <span
           title="הסבב הזה לא אוחסן במערכת שאתם משתמשים בה כעת"
-          className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-xs text-amber-400"
+          className="shrink-0 text-sm text-muted-foreground"
         >
-          {round.storage === 'drive' ? (
-            <HardDrive className="h-2.5 w-2.5" />
-          ) : (
-            <Cloud className="h-2.5 w-2.5" />
-          )}
           {round.storage === 'drive' ? 'Google Drive' : 'CL'}
         </span>
       )}
@@ -1543,24 +1441,22 @@ function RoundRow({
               ? `סומן כמוכן על ידי ${round.clientFinalizedBy}`
               : 'הסבב מוכן לתיקונים'
           }
-          className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-400"
+          className="shrink-0 text-sm font-medium text-success"
         >
-          <Check className="h-2.5 w-2.5" />
           מוכן לתיקונים
         </span>
       )}
       {round.locked && !round.clientFinalized && (
         <span
           title="סבב נעול"
-          className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-400"
+          className="shrink-0 text-sm text-muted-foreground"
         >
-          <Lock className="h-2.5 w-2.5" />
+          נעול
         </span>
       )}
       {round.notesCount > 0 && (
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-xs text-primary">
-          <MessageSquare className="h-2.5 w-2.5" />
-          {round.notesCount}
+        <span className="shrink-0 text-sm text-foreground">
+          {round.notesCount === 1 ? 'תיקון אחד' : `${round.notesCount} תיקונים`}
         </span>
       )}
 
@@ -1635,9 +1531,9 @@ function RoundRow({
           title="מחיקת סבב"
           // Hover-revealed like the app; always visible on touch
           // screens (no hover there) and when focused by keyboard.
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
         >
-          <Trash2 className="h-3 w-3" />
+          <Trash2 className="h-4 w-4" />
         </button>
       )}
     </div>
@@ -2100,7 +1996,7 @@ function AppModal({
           exit={{ opacity: 0, scale: 0.96, y: 8 }}
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           className={
-            'relative mx-4 w-full overflow-hidden rounded-2xl border border-white/10 bg-background shadow-2xl ' +
+            'relative mx-4 w-full overflow-hidden rounded-xl bg-popover shadow-2xl ' +
             (size === 'lg' ? 'max-w-lg' : 'max-w-md')
           }
         >
@@ -2125,12 +2021,10 @@ function CreateModalHeader({
   onClose: () => void
 }) {
   return (
-    <div className="flex items-center justify-between border-b border-white/5 px-6 py-4">
+    <div className="flex items-start justify-between px-6 pb-1 pt-5">
       <div className="min-w-0 flex-1">
-        <div className="truncate text-xs font-medium text-muted-foreground">
-          {kicker}
-        </div>
-        <div className="mt-1 text-base font-medium text-foreground">{title}</div>
+        <div className="text-xl font-semibold text-foreground">{title}</div>
+        {kicker && kicker !== `— ${title}` && <div className="truncate text-sm text-muted-foreground">{kicker.replace(/^— /, '')}</div>}
       </div>
       <button
         type="button"
@@ -2907,7 +2801,7 @@ function EditGroupModal({
               </label>
               <span
                 className={
-                  'rounded-full px-2 py-0.5 text-[10px] ' +
+                  'rounded-full px-2 py-0.5 text-xs ' +
                   (group.hasPassword
                     ? 'bg-accent/15 text-accent'
                     : 'bg-muted-foreground/10 text-muted-foreground')
@@ -3191,16 +3085,16 @@ function RoundDetailView({
   const openCount = totalCount - resolvedCount - notPossibleCount
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-6 pb-8 pt-2 md:pb-10 md:pt-4">
+    <div className="w-full px-[var(--edge)] pb-10 pt-6 md:pt-8">
       {/* Top bar — back button on the right (RTL), refresh on left */}
       <div className="mb-6 flex items-center justify-between">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground"
+          className="inline-flex items-center gap-2 py-1.5 text-base text-muted-foreground transition-colors hover:text-foreground"
         >
-          <ArrowRight className="h-3.5 w-3.5" />
-          חזרה לרשימה
+          <ArrowRight className="h-4 w-4" />
+          כל הפרויקטים
         </button>
         <button
           type="button"
@@ -3214,141 +3108,62 @@ function RoundDetailView({
         </button>
       </div>
 
-      {/* Project header — title + round + meta + share link strip */}
-      <div className="mb-6 rounded-xl border border-white/5 bg-white/[0.02] p-5">
-        {/* On phones the lock button wraps under the title instead of
-            squeezing it (flex-wrap + minimum title width). */}
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
-          <div className="min-w-[60%] flex-1 sm:min-w-0">
-            <div className="mb-1 flex items-center gap-2">
-              <span
-                title={`סבב מספר ${roundNumber}`}
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-primary/15 px-2 py-0.5 tabular-nums text-xs font-semibold text-primary"
-              >
-                <Hash className="h-3 w-3" />
-                {roundNumber}
-              </span>
-              <h1
-                className="truncate text-xl font-medium tracking-tight text-foreground"
-                style={{ letterSpacing: '-0.01em' }}
-                title={title}
-              >
-                {title}
-              </h1>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-              <span dir="ltr" className="truncate" title={videoFileName}>
-                {videoFileName}
-              </span>
-              <span aria-hidden>·</span>
-              <span dir="ltr">{formatBytes(videoSizeBytes)}</span>
-            </div>
-          </div>
-          {/* Lock toggle — red "סגירת סבב התיקונים" when open, green
-              "פתיחת סבב התיקונים" when closed. */}
-          <button
-            type="button"
-            onClick={() => void toggleLock()}
-            disabled={busyLock}
-            className={
-              'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 ' +
-              (locked
-                ? 'border-success/40 bg-success/10 text-success hover:bg-success/20'
-                : 'border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20')
-            }
-          >
-            {busyLock ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : locked ? (
-              <LockOpen className="h-3.5 w-3.5" />
-            ) : (
-              <Lock className="h-3.5 w-3.5" />
-            )}
-            {locked ? 'פתיחת סבב התיקונים' : 'סגירת סבב התיקונים'}
-          </button>
+      {/* Title and what is done with the round */}
+      <div className="mb-10 mt-4 flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+        <div className="min-w-0">
+          <h1 className="truncate text-3xl font-bold leading-tight text-foreground md:text-4xl" title={title}>
+            {title}
+          </h1>
+          <p className="mt-1 text-base text-muted-foreground">
+            סבב {roundNumber},{' '}
+            <bdi dir="ltr" title={videoFileName}>
+              {videoFileName}
+            </bdi>
+            , <bdi dir="ltr">{formatBytes(videoSizeBytes)}</bdi>
+          </p>
         </div>
-
-        {/* Primary action — plays the round on its public review page
-            in a new tab (the page the client sees). Secondary — replace
-            the round's video. */}
-        <div className="mb-3 flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* The round on its public review page, in a new tab: what the client sees. */}
           <a
             href={shareUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-background shadow-sm transition-all hover:bg-primary/90"
+            className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-background transition-colors hover:bg-primary/90"
           >
-            <PlayCircle className="h-4 w-4" strokeWidth={2.2} />
-            הפעלת הסרטון
-            <span className="hidden text-xs font-normal opacity-70 sm:inline">· בחלון חדש</span>
+            צפייה בסרטון
           </a>
+          <button type="button" onClick={() => void copy()} title={shareUrl} className="min-w-[8rem] rounded-lg bg-[#3c3c41] text-foreground transition-colors hover:bg-[#47474d] px-4 py-2.5 text-sm font-medium">
+            {copied ? 'הועתק' : 'העתקת הקישור'}
+          </button>
           <button
             type="button"
             onClick={() => onRequestReplaceVideo(projectId, title)}
             title="העלאת קובץ חדש במקום הסרטון הקיים"
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-white/[0.06]"
+            className="rounded-lg bg-[#3c3c41] text-foreground transition-colors hover:bg-[#47474d] px-4 py-2.5 text-sm font-medium"
           >
-            <Replace className="h-4 w-4" />
-            החלפת סרטון
+            החלפת הסרטון
           </button>
-        </div>
-
-        {/* Share URL strip with copy + open icons. */}
-        <div className="flex items-center gap-2">
-          <div
-            dir="ltr"
-            className="min-w-0 flex-1 truncate rounded-md border border-white/5 bg-white/[0.015] px-3 py-2 tabular-nums text-xs"
-            title={shareUrl}
-          >
-            {shareUrl}
-          </div>
           <button
             type="button"
-            onClick={() => void copy()}
-            title={copied ? 'הועתק' : 'העתקת קישור'}
-            aria-label="העתקת קישור"
-            className={
-              'inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors ' +
-              (copied
-                ? 'bg-success/15 text-success'
-                : 'text-muted-foreground hover:bg-white/5 hover:text-foreground')
-            }
+            onClick={() => void toggleLock()}
+            disabled={busyLock}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#3c3c41] text-foreground transition-colors hover:bg-[#47474d] px-4 py-2.5 text-sm font-medium disabled:opacity-60"
           >
-            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            {busyLock && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {locked ? 'פתיחת הסבב לתיקונים' : 'סגירת הסבב לתיקונים'}
           </button>
-          <a
-            href={shareUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="פתיחת קישור"
-            aria-label="פתיחת קישור"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
         </div>
       </div>
 
       {/* Notes section header */}
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
-          <MessageSquare className="h-4 w-4 text-muted-foreground" />
-          תיקונים
-          {totalCount > 0 && (
-            <span className="text-xs font-normal text-muted-foreground">
-              ·{' '}
-              <span className="tabular-nums text-primary">{openCount}</span> פתוחים
-              {resolvedCount > 0 && (
-                <>
-                  {' · '}
-                  <span className="tabular-nums text-success">{resolvedCount}</span>{' '}
-                  טופלו
-                </>
-              )}
-            </span>
-          )}
-        </h2>
-      </div>
+      <h2 className="mb-2 text-xl font-semibold text-foreground">
+        תיקונים{' '}
+        {totalCount > 0 && (
+          <span className="text-base font-normal text-muted-foreground">
+            {openCount} פתוחים{resolvedCount > 0 && `, ${resolvedCount} טופלו`}
+          </span>
+        )}
+      </h2>
 
       {/* Body — error / loading / empty / list. The whole page
           scrolls naturally when there are many notes. */}
@@ -3368,15 +3183,13 @@ function RoundDetailView({
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="טוען" />
         </div>
       ) : notes.length === 0 ? (
-        <div className="flex flex-col items-center rounded-xl border border-dashed border-white/10 bg-white/[0.01] px-6 py-14 text-center">
-          <MessageSquare className="mb-3 h-6 w-6 text-muted-foreground/60" />
-          <p className="text-xs text-muted-foreground">
-            עדיין אין תיקונים. כשהלקוח יוסיף תיקון בעמוד ה-review הוא יופיע
-            כאן.
+        <div className="py-6">
+          <p className="text-base text-muted-foreground">
+            עדיין אין תיקונים. כשהלקוח יוסיף תיקון הוא יופיע כאן.
           </p>
         </div>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="divide-y divide-border">
           {notes.map((note) => (
             <NoteRow
               key={note.id}
@@ -3526,33 +3339,21 @@ function NoteRow({
     !imageSrc &&
     !screenshotFailed &&
     Boolean(note.screenshotDriveFileId || note.screenshotR2Key)
-  const hasAudio = Boolean(note.audioDriveFileId || note.audioR2Key)
   const ts = formatTimestamp(note.timeSeconds)
   const isGeneral = !ts
   const resolved = note.status === 'resolved'
   const isQuestion = note.status === 'question'
   const isNotPossible = note.status === 'not-possible'
 
-  // Whole-card color reflects the note's status (same palette as the
-  // public /review page): resolved = yellow, question = sky,
-  // not-possible = red, new = neutral.
-  const containerClass = resolved
-    ? 'border-yellow-500/30 bg-yellow-500/[0.07]'
-    : isQuestion
-      ? 'border-sky-500/20 bg-sky-500/[0.04]'
-      : isNotPossible
-        ? 'border-red-500/30 bg-red-500/[0.06]'
-        : 'border-white/5 bg-white/[0.02] hover:bg-white/[0.035]'
-
   return (
-    <li className={'rounded-xl border p-3 transition-colors ' + containerClass}>
-      <div className="flex gap-3">
+    <li className="py-5">
+      <div className="flex flex-row-reverse gap-5">
         {imageSrc ? (
           <button
             type="button"
             onClick={() => onExpandImage(imageSrc)}
             title="הגדלת התמונה"
-            className="group/thumb relative h-16 w-16 shrink-0 overflow-hidden rounded-md border border-white/10 transition-transform hover:scale-[1.03]"
+            className="group/thumb relative h-20 w-32 shrink-0 overflow-hidden rounded-md"
           >
             <img
               src={imageSrc}
@@ -3564,50 +3365,23 @@ function NoteRow({
         ) : imagePending ? (
           <div
             aria-hidden
-            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.03] text-muted-foreground/60"
+            className="flex h-20 w-32 shrink-0 items-center justify-center rounded-md bg-card text-muted-foreground/60"
           >
             <Loader2 className="h-4 w-4 animate-spin" />
           </div>
-        ) : hasAudio ? (
-          <div
-            aria-hidden
-            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-primary/20 bg-primary/[0.04] text-primary/70"
-          >
-            <Mic className="h-5 w-5" />
-          </div>
-        ) : (
-          <div
-            aria-hidden
-            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-dashed border-white/10 bg-white/[0.02] text-muted-foreground/50"
-          >
-            <MessageSquare className="h-4 w-4" />
-          </div>
-        )}
+        ) : null}
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
               {isGeneral ? (
                 <span
-                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-semibold text-muted-foreground/80"
+                  className="text-sm text-muted-foreground"
                   title="הערה כללית, לא מקושרת לזמן ספציפי בסרטון"
                 >
-                  <MessageSquare className="h-2.5 w-2.5" />
-                  כללי
+                  על כל הסרטון
                 </span>
               ) : (
-                <span
-                  className={
-                    'inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ' +
-                    (resolved
-                      ? 'text-yellow-400'
-                      : isQuestion
-                        ? 'text-sky-400'
-                        : isNotPossible
-                          ? 'text-red-400'
-                          : 'text-primary')
-                  }
-                >
-                  <PlayCircle className="h-3 w-3 opacity-70" />
+                <span className="text-base font-semibold tabular-nums text-primary">
                   {ts}
                 </span>
               )}
@@ -3672,7 +3446,7 @@ function NoteRow({
           {note.text && (
             <p
               className={
-                'whitespace-pre-wrap break-words text-xs leading-relaxed ' +
+                'max-w-3xl whitespace-pre-wrap break-words text-base leading-relaxed ' +
                 (resolved ? 'text-foreground/75' : 'text-foreground')
               }
             >
@@ -3691,11 +3465,11 @@ function NoteRow({
                   className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <History className="h-3 w-3" />
-                  נערך ·{' '}
+                  נערך, {' '}
                   {note.history.length === 1
                     ? 'גרסה קודמת אחת'
                     : `${note.history.length} גרסאות קודמות`}
-                  {showHistory ? ' — הסתרה' : ' — הצגה'}
+                  {showHistory ? ', הסתרה' : ', הצגה'}
                 </button>
               ) : (
                 <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -3704,7 +3478,7 @@ function NoteRow({
                 </span>
               )}
               {showHistory && Array.isArray(note.history) && (
-                <ol className="mt-1.5 space-y-1.5 border-r-2 border-white/10 pr-3">
+                <ol className="mt-1.5 space-y-1.5">
                   {note.history.map((h, i) => (
                     <li key={i} className="text-xs leading-relaxed text-muted-foreground">
                       <span className="whitespace-pre-wrap break-words">
@@ -3724,10 +3498,7 @@ function NoteRow({
           {note.editorResponse && (isQuestion || isNotPossible) && (
             <div
               className={
-                'mt-2 rounded-md border-r-2 px-2.5 py-1.5 text-[11px] leading-relaxed ' +
-                (isQuestion
-                  ? 'border-sky-500/60 bg-sky-500/[0.06] text-sky-100/90'
-                  : 'border-red-500/60 bg-red-500/[0.06] text-red-100/90')
+                'mt-2 max-w-3xl rounded-lg bg-card px-4 py-2.5 text-sm leading-relaxed text-foreground/80'
               }
             >
               <div className="mb-0.5 text-xs font-semibold opacity-70">
@@ -3771,13 +3542,7 @@ function StatusPill({
   onClick: () => void
 }) {
   const tone =
-    status === 'resolved'
-      ? 'border-yellow-500/40 bg-yellow-500/15 text-yellow-400 hover:bg-yellow-500/20'
-      : status === 'question'
-        ? 'border-sky-500/40 bg-sky-500/10 text-sky-400 hover:bg-sky-500/15'
-        : status === 'not-possible'
-          ? 'border-red-500/40 bg-red-500/15 text-red-400 hover:bg-red-500/20'
-          : 'border-white/10 bg-white/[0.02] text-muted-foreground hover:border-white/20 hover:text-foreground'
+    status === 'resolved' ? 'text-success' : status === 'question' ? 'text-sky-400' : status === 'not-possible' ? 'text-red-400' : 'text-foreground'
   const label =
     status === 'resolved'
       ? 'טופל'
@@ -3786,14 +3551,6 @@ function StatusPill({
         : status === 'not-possible'
           ? 'לא אפשרי'
           : 'חדש'
-  const Icon =
-    status === 'resolved'
-      ? CheckCircle2
-      : status === 'question'
-        ? MessageSquare
-        : status === 'not-possible'
-          ? AlertTriangle
-          : Circle
   return (
     <button
       type="button"
@@ -3801,13 +3558,12 @@ function StatusPill({
       title="שינוי סטטוס תיקון"
       aria-haspopup="menu"
       className={
-        'inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ' +
+        'inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[#3c3c41] px-3 py-1.5 text-sm font-medium transition-colors hover:bg-[#47474d] ' +
         tone
       }
     >
-      <Icon className="h-3 w-3" />
       {label}
-      <ChevronDown className="h-2.5 w-2.5 opacity-60" />
+      <ChevronDown className="h-3 w-3 opacity-60" />
     </button>
   )
 }
@@ -3827,7 +3583,7 @@ function StatusMenuItem({
 }) {
   const toneClass =
     tone === 'yellow'
-      ? 'text-yellow-400'
+      ? 'text-success'
       : tone === 'sky'
         ? 'text-sky-400'
         : tone === 'red'
@@ -3838,7 +3594,7 @@ function StatusMenuItem({
       type="button"
       onClick={onClick}
       className={
-        'flex w-full items-center gap-2 px-3 py-2 text-right text-[11px] transition-colors ' +
+        'flex w-full items-center gap-2 px-3 py-2 text-right text-xs transition-colors ' +
         (active ? 'bg-white/[0.04] ' : '') +
         'hover:bg-white/[0.05]'
       }
@@ -3897,7 +3653,7 @@ function ResponseModal({
           <div className="min-w-0 flex-1">
             <div
               className={
-                'text-[10px] font-medium uppercase tracking-[0.16em] ' +
+                'text-xs font-medium uppercase tracking-[0.16em] ' +
                 (isQuestion ? 'text-sky-400' : 'text-amber-400')
               }
             >
@@ -4384,20 +4140,10 @@ function UploadZone({
       <div
         {...zoneProps}
         className={
-          'group flex cursor-pointer items-center gap-3 rounded-xl border border-dashed px-4 py-3.5 text-right transition-colors ' +
-          (dragOver
-            ? 'border-primary bg-primary/[0.06]'
-            : 'border-white/15 bg-white/[0.02] hover:border-primary/50 hover:bg-white/[0.03]')
+          'group flex cursor-pointer items-center gap-3 rounded-lg px-4 py-5 text-right transition-colors ' +
+          (dragOver ? 'bg-primary/20' : 'bg-background hover:bg-background/70')
         }
       >
-        <span
-          className={
-            'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-primary transition-colors ' +
-            (dragOver ? 'bg-primary/20' : 'bg-primary/10')
-          }
-        >
-          <FileVideo className="h-4 w-4" />
-        </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-foreground">
             {dragOver ? dragTitle : title}
@@ -4414,20 +4160,10 @@ function UploadZone({
     <div
       {...zoneProps}
       className={
-        'group flex cursor-pointer flex-col items-center rounded-2xl border border-dashed px-6 py-8 text-center transition-colors ' +
-        (dragOver
-          ? 'border-primary bg-primary/[0.06]'
-          : 'border-white/15 bg-white/[0.02] hover:border-primary/50 hover:bg-white/[0.03]')
+        'group flex cursor-pointer flex-col items-center rounded-lg px-6 py-10 text-center transition-colors ' +
+        (dragOver ? 'bg-primary/20' : 'bg-background hover:bg-background/70')
       }
     >
-      <div
-        className={
-          'mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-primary transition-colors ' +
-          (dragOver ? 'bg-primary/20' : 'bg-primary/10')
-        }
-      >
-        <FileVideo className="h-7 w-7" strokeWidth={1.8} />
-      </div>
       <h3 className="text-base font-medium text-foreground">
         {dragOver ? dragTitle : title}
       </h3>
@@ -4484,14 +4220,13 @@ function FileChip({
  *  switch; the switch itself stays a real control for keyboard /
  *  screen-reader users. */
 function ToggleRow({
-  icon: Icon,
   title,
   body,
   value,
   onChange,
   disabled,
 }: {
-  icon: typeof Lock
+  icon?: unknown
   title: string
   body: string
   value: boolean
@@ -4502,15 +4237,12 @@ function ToggleRow({
     <div
       onClick={() => !disabled && onChange(!value)}
       className={
-        'flex w-full items-center gap-3 rounded-xl border border-white/5 bg-white/[0.02] p-3 transition-colors ' +
+        'flex w-full items-center gap-4 border-t border-white/[0.09] py-3.5 ' +
         (disabled
           ? 'cursor-not-allowed opacity-50'
-          : 'cursor-pointer hover:border-white/10 hover:bg-white/[0.04]')
+          : 'cursor-pointer')
       }
     >
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-        <Icon className="h-4 w-4" strokeWidth={2} />
-      </div>
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium text-foreground">{title}</div>
         <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
@@ -4555,19 +4287,15 @@ function Switch({
         if (!disabled) onChange(!checked)
       }}
       className={
-        'peer relative inline-flex h-5 w-10 shrink-0 cursor-pointer items-center rounded-md border transition-colors duration-300 ' +
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ' +
-        'disabled:cursor-not-allowed disabled:opacity-50 ' +
-        'before:absolute before:inset-0 before:rounded-md before:bg-primary/40 before:blur-md before:transition-opacity before:duration-300 ' +
-        (checked
-          ? 'border-primary bg-primary before:opacity-100'
-          : 'border-border bg-white/[0.04] before:opacity-0')
+        'relative inline-flex h-6 w-[42px] shrink-0 cursor-pointer items-center rounded-[5px] px-[3px] transition-colors ' +
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ' +
+        (checked ? 'bg-primary' : 'bg-[#4a4a50]')
       }
     >
       <span
         className={
-          'pointer-events-none relative z-10 block h-3.5 w-3.5 rounded-sm shadow-lg ring-0 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ' +
-          (checked ? '-translate-x-5 bg-background' : 'translate-x-0 bg-foreground/95')
+          'pointer-events-none block h-[18px] w-[18px] rounded-[3px] transition-transform duration-150 ' +
+          (checked ? '-translate-x-[18px] bg-white' : 'bg-[#d8d8dc]')
         }
       />
     </button>

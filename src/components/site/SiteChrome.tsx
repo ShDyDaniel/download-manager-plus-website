@@ -9,8 +9,6 @@ import { TOOLS } from './tools'
  * src/styles/fl.css, scoped under .fl). Rendered by <FlPage>.
  */
 
-/** Every tool leads to its own page, or to its place on the home page. */
-const FEATURES = TOOLS.map((t) => ({ to: t.to && t.key !== 'transcribe' ? t.to.path : `/#tool-${t.key}`, key: t.key, icon: t.icon, title: t.label }))
 const ACCOUNT = [
   { to: '/account', label: 'החשבון שלי' },
   { to: '/revisions', label: 'סבבי תיקונים' },
@@ -98,10 +96,10 @@ export function SiteHeader({ chrome, hideDownload = false }: { chrome: 'full' | 
             <>
               <nav className="mainnav" aria-label="ראשי">
                 <Dropdown label="הכלים" menuClass="menu tools">
-                  {FEATURES.map(({ to, key, icon: Icon, title }) => (
+                  {TOOLS.map(({ to, key, icon: Icon, label }) => (
                     <Link key={key} to={to}>
                       <Icon size={17} />
-                      {title}
+                      {label}
                     </Link>
                   ))}
                 </Dropdown>
@@ -151,9 +149,9 @@ export function SiteHeader({ chrome, hideDownload = false }: { chrome: 'full' | 
             <Link to="/faq">שאלות נפוצות</Link>
             <Link to="/contact">צור קשר</Link>
             <h6>הכלים</h6>
-            {FEATURES.map((f) => (
+            {TOOLS.map((f) => (
               <Link key={f.key} to={f.to}>
-                {f.title}
+                {f.label}
               </Link>
             ))}
             <h6>החשבון שלי</h6>
