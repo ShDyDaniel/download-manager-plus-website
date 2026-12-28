@@ -6,10 +6,10 @@
 .fl .pg-home .show{position:relative}
 /* one scene into the next (components/home/Turns.tsx). --s: the slant of its upper edge now;
    --e: how much of the line on it is seen; --p: how far the next one has come over it */
-.fl .pg-home .turn{position:relative;scroll-margin-top:4rem;margin-bottom:-100svh}
+.fl .pg-home .turn{position:relative;scroll-margin-top:4rem;margin-bottom:calc(-1*var(--small,100svh) - var(--skirt,0rem))}
 /* the way it stays for: a little by itself, and then while it is covered */
-.fl .pg-home .turn::after{content:"";display:block;height:122svh}
-.fl .pg-home .turn>*{position:sticky;top:var(--stay,4rem);min-height:calc(100svh - 4rem);background:var(--bg);clip-path:polygon(0 var(--s,0px),100% 0,100% 100%,0 100%);transform:translateY(calc(var(--p,0)*-7svh))}
+.fl .pg-home .turn::after{content:"";display:block;height:calc(var(--small,100svh)*1.22 + var(--skirt,0rem))}
+.fl .pg-home .turn>*{position:sticky;top:var(--stay,4rem);min-height:calc(var(--small,100svh) - 4rem + var(--skirt,0rem));background:var(--bg);clip-path:polygon(0 var(--s,0px),100% 0,100% 100%,0 100%);transform:translateY(calc(var(--p,0)*-.07*var(--small,100svh)))}
 .fl .pg-home .turn>*::before{content:"";position:absolute;z-index:6;inset:0 0 auto;height:calc(var(--s,0px) + 0.1875rem);background:var(--cu);opacity:var(--e,0);clip-path:polygon(0 var(--s,0px),100% 0,100% 0.1875rem,0 calc(var(--s,0px) + 0.1875rem));pointer-events:none}
 .fl .pg-home .turn>*::after{content:"";position:absolute;z-index:7;inset:0;background:#0c0c0e;opacity:calc(var(--p,0)*.6);pointer-events:none}
 .fl .pg-home .turn[data-covered] :is(.live,.marks){display:none}
@@ -42,7 +42,7 @@
 /* ── scenes ──────────────────────────────────────────────────────────────── */
 
 /* quote: one white sheet in a dark page */
-.fl .pg-home .s-quotes{display:grid;grid-template-columns:minmax(0,27rem) minmax(0,40rem);justify-content:space-between;align-items:center;gap:4rem;min-height:calc(100svh - 4rem);padding-top:2rem;padding-bottom:calc(2rem + var(--bar))}
+.fl .pg-home .s-quotes{display:grid;grid-template-columns:minmax(0,27rem) minmax(0,40rem);justify-content:space-between;align-items:center;gap:4rem;min-height:calc(var(--small,100svh) - 4rem);padding-top:2rem;padding-bottom:calc(2rem + var(--bar))}
 /* the marks come and go with the scene; what is read there stands on the page's own grey */
 .fl .pg-home .s-quotes .marks{position:absolute;z-index:-1;inset:0 0 var(--bar,0rem)}
 .fl .pg-home .s-quotes .marks canvas{-webkit-mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
@@ -69,7 +69,7 @@
 
 /* a link: the app's own screen runs out of the page */
 .fl .pg-home .s-youtube h2{font-size:clamp(1.75rem,2.7vw,2.5rem);line-height:1.18}
-.fl .pg-home .s-youtube{display:grid;grid-template-columns:minmax(0,22rem) minmax(0,1fr);align-items:center;gap:clamp(1.75rem,2.8vw,3rem);min-height:calc(100svh - 4rem);padding-top:2rem;padding-bottom:calc(2rem + var(--bar))}
+.fl .pg-home .s-youtube{display:grid;grid-template-columns:minmax(0,22rem) minmax(0,1fr);align-items:center;gap:clamp(1.75rem,2.8vw,3rem);min-height:calc(var(--small,100svh) - 4rem);padding-top:2rem;padding-bottom:calc(2rem + var(--bar))}
 /* the window of a pasted link (components/home/Picker.tsx), in the app's own measures */
 .fl .picker{display:grid;grid-template-columns:minmax(0,1fr) 18.75rem;gap:clamp(1.25rem,2.4vw,2.25rem);align-items:start;font-size:0.875rem;line-height:1.35}
 .fl .picker img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:0.25rem}
@@ -120,7 +120,7 @@
 .fl .pg-home .s-music .words p{margin:0}
 
 /* converting: said between the two rows it is about */
-.fl .pg-home .s-convert{justify-content:center;min-height:calc(100svh - 4rem);text-align:center}
+.fl .pg-home .s-convert{justify-content:center;min-height:calc(var(--small,100svh) - 4rem);text-align:center}
 .fl .pg-home .s-convert .words{width:33rem}
 
 
@@ -131,16 +131,18 @@
 .fl .pg-home .s-timetrack p{max-width:33rem;margin-inline:auto}
 
 @media (max-width:1000px){
+/* every scene goes on under the window: a phone's browser folds its bars and gives more room */
+.fl .pg-home .turn{--skirt:8rem}
+.fl .pg-home .turn>.scene:not(.s-sync){min-height:calc(var(--small,100svh) - 4rem + var(--skirt))}
 .fl .pg-home .opening{--fs:clamp(2.25rem,min(11.6vw,13svh),5rem);--up:calc(var(--fs)*3.18 + 10.75rem);padding-top:1.75rem}
 .fl .pg-home .title{justify-content:flex-start;gap:1.5rem}
 .fl .pg-home .opening .marks{inset:0 0 40% 0}
 .fl .pg-home .opening .live{inset:var(--up) 0 var(--bar) 0;clip-path:polygon(0 4rem,100% 0,100% 100%,0 100%)}
 .fl .pg-home .opening .live::after{clip-path:polygon(0 4rem,100% 0,100% var(--w),0 calc(4rem + var(--w)))}
-/* the bar ends where the accessibility button stands, so that it is over none of the tabs: at
-   the left on a phone and at the right on a tablet */
-.fl .pg-home .bar{justify-content:flex-start;overflow-x:auto;border:solid var(--card);border-width:0 0 0 4rem;box-shadow:0 -0.0625rem #131315}
+/* the bar ends where the accessibility button stands, so that it is over none of the tabs */
+.fl .pg-home .bar{justify-content:flex-start;overflow-x:auto;border:solid var(--card);border-width:0 4rem 0 0;box-shadow:0 -0.0625rem #131315}
 .fl .pg-home .bar button{flex:0 0 5.875rem;font-size:0.8125rem}
-.fl .pg-home .low{align-items:stretch;padding-bottom:calc(var(--bar) + 1.75rem)}
+.fl .pg-home .low{align-items:stretch;padding-bottom:calc(var(--bar) + var(--skirt) + 1.75rem)}
 .fl .pg-home :is(.s-music,.s-transcribe,.s-downloads) .words{display:block;width:auto;max-width:34rem;padding:0}
 .fl .pg-home .s-music .words p{margin-top:0.75rem}
 /* (its width is said: Safari gives a box that has only a shape no height here) */
@@ -148,18 +150,18 @@
 .fl .pg-home .s-transcribe .film p{bottom:4.25rem;font-size:1.375rem}
 .fl .pg-home .s-transcribe{gap:0}
 .fl .pg-home .s-transcribe .words{align-self:center}
-.fl .pg-home .s-convert{align-items:stretch;justify-content:stretch;min-height:calc(100svh - 4rem);padding-bottom:calc(var(--bar) + 1.75rem);text-align:start}
+.fl .pg-home .s-convert{align-items:stretch;justify-content:stretch;padding-bottom:calc(var(--bar) + var(--skirt) + 1.75rem);text-align:start}
 .fl .pg-home .s-convert .words{width:auto}
-.fl .pg-home .s-timetrack{display:flex;align-items:center;justify-content:center;padding-bottom:var(--bar)}
+.fl .pg-home .s-timetrack{display:flex;align-items:center;justify-content:center;padding-bottom:calc(var(--bar) + var(--skirt))}
 .fl .pg-home .s-timetrack .flipclock{transform:translateX(-0.75rem)}
-.fl .pg-home .s-quotes,.fl .pg-home .s-youtube{grid-template-columns:minmax(0,1fr);align-content:start;gap:1.25rem;padding-top:1.75rem;padding-bottom:calc(var(--bar) + 1.25rem)}
+.fl .pg-home .s-quotes,.fl .pg-home .s-youtube{grid-template-columns:minmax(0,1fr);align-content:start;gap:1.25rem;padding-top:1.75rem;padding-bottom:calc(var(--bar) + var(--skirt) + 1.25rem)}
 }
 @media (max-width:760px){
 /* the quote: one white sheet from side to side, down to the bar, and it is ticked itself */
-.fl .pg-home .s-quotes{grid-template:auto minmax(0,1fr)/minmax(0,1fr);align-items:stretch;gap:0;padding-top:1.25rem;padding-bottom:var(--bar)}
+.fl .pg-home .s-quotes{grid-template:auto minmax(0,1fr)/minmax(0,1fr);align-items:stretch;gap:0;padding-top:1.25rem;padding-bottom:0}
 .fl .pg-home .s-quotes .marks{bottom:auto;height:20rem;opacity:.3}
 .fl .pg-home .s-quotes .words{background:none;box-shadow:none}
-.fl .pg-home .sheet{--drop:3.25rem;position:relative;display:flex;flex-direction:column;margin:0.625rem calc(-1*var(--edge)) 0;padding:1.375rem var(--edge) 0.75rem;background:#fff;color:#161619;clip-path:polygon(0 var(--drop),100% 0,100% 100%,0 100%)}
+.fl .pg-home .sheet{--drop:3.25rem;position:relative;display:flex;flex-direction:column;margin:0.625rem calc(-1*var(--edge)) 0;padding:1.375rem var(--edge) calc(var(--skirt) + 1rem);background:#fff;color:#161619;clip-path:polygon(0 var(--drop),100% 0,100% 100%,0 100%)}
 .fl .pg-home .sheet::before{content:"";position:absolute;inset:0;background:var(--cu);clip-path:polygon(0 var(--drop),100% 0,100% 0.1875rem,0 calc(var(--drop) + 0.1875rem))}
 .fl .pg-home .sheet .top b{display:block;font-family:var(--fh);font-size:1.75rem;line-height:1.1;letter-spacing:-.02em}
 .fl .pg-home .sheet .top span{display:block;margin-top:0.1875rem;color:#6c6c74;font-size:0.9375rem}
@@ -176,7 +178,7 @@
 .fl .pg-home .s-quotes h2{font-size:min(1.875rem,7.6vw)}
 
 /* a link: the film from side to side, and the cut under it is the progress of its download */
-.fl .pg-home .s-youtube{grid-template:minmax(12rem,1fr) auto auto/minmax(0,1fr);align-items:stretch;gap:0;padding-top:0;padding-bottom:calc(var(--bar) + 1.25rem)}
+.fl .pg-home .s-youtube{grid-template:minmax(12rem,1fr) auto auto/minmax(0,1fr);align-items:stretch;gap:0;padding-top:0;padding-bottom:calc(var(--skirt) + 1.25rem)}
 .fl .pg-home .s-youtube h2{font-size:1.75rem;line-height:1.15}
 .fl .pg-home .s-youtube .marks{top:38%}
 .fl .pg-home .s-youtube .words{margin-top:0.75rem}
@@ -198,19 +200,15 @@
 .fl .pg-home .take .btn[disabled]{opacity:1}
 .fl .pg-home .take .btn span{display:inline-flex;align-items:center;gap:0.375rem}
 }
-/* a low phone: the sum stays in sight */
-@media (max-width:760px) and (min-height:481px) and (max-height:620px){
-.fl .pg-home .s-quotes{padding-top:0.875rem}
-.fl .pg-home .s-quotes .words p{margin-top:0.5rem;font-size:1rem;line-height:1.45}
-.fl .pg-home .sheet{--drop:2.5rem;margin-top:0.375rem;padding-top:1rem;padding-bottom:0.5rem}
-.fl .pg-home .sheet .top b{font-size:1.5rem}
-.fl .pg-home .sheet .top span{display:none}
-.fl .pg-home .sheet .rows{grid-auto-rows:minmax(2.0625rem,1fr);margin-top:0.375rem}
-.fl .pg-home .sheet label{font-size:1rem}
-.fl .pg-home .sheet .sum{padding-top:0.375rem}
-.fl .pg-home .sheet .sum>bdi{font-size:1.875rem}
-.fl .pg-home .s-youtube{grid-template-rows:minmax(9.5rem,1fr) auto auto;padding-bottom:calc(var(--bar) + 0.875rem)}
-.fl .pg-home .take{margin-top:0.875rem}
+/* a low phone (Turns.tsx): the sum stays in sight */
+@media (max-width:760px){
+.fl .pg-home [data-low] .s-quotes{padding-top:0.875rem}
+.fl .pg-home [data-low] .s-quotes .words p{margin-top:0.5rem;font-size:1rem;line-height:1.45}
+.fl .pg-home [data-low] .sheet{--drop:2.5rem;margin-top:0.375rem;padding-top:1rem;padding-bottom:calc(var(--skirt) + 0.75rem)}
+.fl .pg-home [data-low] .sheet .top b{font-size:1.5rem}
+.fl .pg-home [data-low] .sheet .top span{display:none}
+.fl .pg-home [data-low] .sheet .rows{margin-top:0.375rem}
+.fl .pg-home [data-low] .s-youtube{grid-template-rows:minmax(9.5rem,1fr) auto auto}
 }
 @media (prefers-reduced-motion:reduce){.fl .pg-home .pen g path{animation:none!important}
 .fl .pg-home .drawn path{stroke-dashoffset:0}
@@ -218,10 +216,9 @@
 /* the accessibility button stands at the bottom right here: the first tab makes room for it */
 @media (min-width:768px) and (max-width:1360px){.fl .pg-home .bar{padding-inline:4rem}
 }
-@media (min-width:768px) and (max-width:1000px){.fl .pg-home .bar{padding-inline:0;border-width:0 4rem 0 0}
+@media (min-width:768px) and (max-width:1000px){.fl .pg-home .bar{padding-inline:0}
 }
-/* a phone on its side */
-@media (max-width:1000px) and (max-height:480px){.fl .pg-home,.fl .pg-home .opening{--bar:2.75rem}
-.fl .pg-home .bar button{flex:0 0 auto;flex-direction:row;padding-inline:0.875rem}
-.fl .pg-home .bar button svg{width:1.125rem;height:1.125rem}
+/* a phone, upright or on its side, has no bar of tabs: the tools are in the menu */
+@media (max-width:767px),(max-width:1000px) and (max-height:480px){.fl .pg-home,.fl .pg-home .opening{--bar:0rem}
+.fl .pg-home .bar{display:none}
 }

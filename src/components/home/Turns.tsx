@@ -1,5 +1,6 @@
 import { createContext, useEffect, type ReactNode, type RefObject } from 'react'
 import { quiet } from '../live/quiet'
+import { isTouch, skirt, steadyHeight } from './steady'
 import type { ToolKey } from '../site/tools'
 
 /**
@@ -48,9 +49,17 @@ export function useTurns(show: RefObject<HTMLElement | null>, onTool: (tool: Too
     /** The two scenes of a wipe that runs now; the scroll leaves them alone. */
     let held: number[] = []
     let finish: (() => void) | null = null
+    let told = 0
     const move = () => {
       frame = 0
-      const high = window.innerHeight
+      const high = steadyHeight()
+      const under = skirt()
+      if (told !== high) {
+        told = high
+        if (isTouch()) el.style.setProperty('--small', `${high}px`)
+        // (Not a media query: that one would change when the browser folds its bars.)
+        el.toggleAttribute('data-low', high <= 620)
+      }
       const head = 4 * parseFloat(getComputedStyle(document.documentElement).fontSize)
       const slope = steep()
       const bar = el.querySelector<HTMLElement>(':scope>.bar')?.offsetHeight ?? 0
@@ -64,7 +73,7 @@ export function useTurns(show: RefObject<HTMLElement | null>, onTool: (tool: Too
         if (held.includes(i)) return
         // A scene taller than the window stays by its bottom, when all of it was seen: its end
         // stands on the bar of tabs. (The timeline's scene has a stay of its own inside.)
-        const tall = scenes[i].offsetHeight
+        const tall = scenes[i].offsetHeight - under
         const over = scenes[i].dataset.tool === 'sync' ? 0 : bar
         write(i, '--stay', `${Math.round(tall > high - head + 2 ? high - over - tall : head)}px`)
         if (i) {

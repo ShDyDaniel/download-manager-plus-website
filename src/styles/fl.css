@@ -177,7 +177,12 @@
 .fl .hside .acct:hover,.fl .dd.open .acct{color:var(--tx);background:rgba(255,255,255,.04)}
 .fl .burger{display:none;width:2.625rem;height:2.625rem;border:0;background:none;color:var(--tx);border-radius:0.625rem;cursor:pointer;place-items:center}
 .fl .burger .ic{width:1.5rem;height:1.5rem}
-.fl[data-chrome=min] .mainnav,.fl[data-chrome=min] .hside,.fl[data-chrome=min] .burger,.fl[data-chrome=min] .site-f{display:none!important}
+/* accessibility, beside the menu on a phone: nothing is under it there */
+.fl .a11y-h{display:none;width:2.625rem;height:2.625rem;margin-inline:auto -1.5rem;padding:0;border:0;border-radius:0.625rem;background:none;color:var(--tx);place-items:center;cursor:pointer}
+.fl .a11y-h .ic{width:1.375rem;height:1.375rem}
+@media (max-width:767px),(max-width:1000px) and (max-height:480px){.fl .a11y-h{display:grid}
+}
+.fl[data-chrome=min] .mainnav,.fl[data-chrome=min] .hside,.fl[data-chrome=min] .burger,.fl[data-chrome=min] .a11y-h,.fl[data-chrome=min] .site-f{display:none!important}
 .fl[data-chrome=min] .site-h .in{justify-content:center}
 .fl .drawer{position:fixed;inset:0;z-index:90;display:none}
 .fl .drawer.open{display:block}
@@ -335,7 +340,7 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 /* behind a whole page it stays while the page goes over it, and ends where the page ends. The
    page gets no layer of its own, so its windows open over the header */
 .fl .page:has(>.marks){overflow-x:clip;padding-bottom:0}
-.fl .page>.marks{position:sticky;top:4rem;height:calc(100svh - 4rem);margin-bottom:calc(4rem - 100svh)}
+.fl .page>.marks{position:sticky;top:4rem;height:calc(100svh + 4rem);margin-bottom:calc(-100svh - 4rem)}
 .fl .page>.marks~.wrap{position:relative}
 .fl:has(.page>.marks) .site-f{position:relative;margin-top:0;background:var(--bg)}
 /* what is read there stands on the page's own grey, and the marks are seen at its sides */

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { ChevronDown, Menu, X } from 'lucide-react'
+import { Accessibility, ChevronDown, Menu, X } from 'lucide-react'
+import { openAccessibilityMenu } from '../AccessibilityWidget'
 import { useDownload } from './DownloadGate'
 import { TOOLS } from './tools'
 
@@ -126,6 +127,9 @@ export function SiteHeader({ chrome, hideDownload = false }: { chrome: 'full' | 
                   </button>
                 )}
               </div>
+              <button type="button" className="a11y-h" aria-label="תפריט נגישות" onClick={openAccessibilityMenu}>
+                <Accessibility className="ic" strokeWidth={2} aria-hidden />
+              </button>
               <button type="button" className="burger" aria-label="פתיחת התפריט" onClick={() => setDrawer(true)}>
                 <Menu className="ic" aria-hidden />
               </button>

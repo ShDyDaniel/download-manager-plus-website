@@ -29,6 +29,7 @@
 @media (prefers-reduced-motion:reduce){.fl .slice{transition:none}
 }
 @media (max-width:1000px){.fl .slices{--k:3.25rem;flex-direction:column}
+.fl .slices .first p{margin:1.75rem 0 1.5rem}
 .fl .slice,.fl .slice.ultra{flex:none;margin:calc(-1*var(--k)) 0 0;padding:calc(var(--k) + 1.75rem) var(--edge) calc(var(--k) + 1.5rem);clip-path:polygon(0 var(--k),100% 0,100% calc(100% - var(--k)),0 100%)}
 .fl .slice.first{padding:4rem var(--edge) calc(var(--k) + 2.5rem);clip-path:polygon(0 0,100% 0,100% calc(100% - var(--k)),0 100%)}
 .fl .slice.ultra{padding-bottom:2.5rem;clip-path:polygon(0 var(--k),100% 0,100% 100%,0 100%)}

@@ -6,6 +6,7 @@ import { Marks } from '../live/Marks'
 import { quiet } from '../live/quiet'
 import { photoUrl } from '../live/photos'
 import { useNarrow } from './narrow'
+import { steadyHeight } from './steady'
 import { PhoneLink } from './PhoneLink'
 import { Picker } from './Picker'
 import { Timeline } from './Timeline'
@@ -200,8 +201,9 @@ export function Synced({ title = 'מערכת סנכרון מתקדמת', childre
     const move = () => {
       frame = 0
       const box = el.getBoundingClientRect()
-      const way = Math.max(1, box.height - window.innerHeight)
-      const at = Math.min(1, Math.max(0, (-box.top + window.innerHeight * 0.16) / (way * 0.92)))
+      const high = steadyHeight()
+      const way = Math.max(1, box.height - high)
+      const at = Math.min(1, Math.max(0, (-box.top + high * 0.16) / (way * 0.92)))
       el.style.setProperty('--at', String(at))
       paint.current?.(at)
     }

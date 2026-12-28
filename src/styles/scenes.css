@@ -11,13 +11,13 @@
 .fl .scene .words{position:relative;z-index:1}
 .fl .scene .words p{margin:1rem 0 0;font-size:clamp(1.0625rem,1.35vw,1.25rem);line-height:1.6;color:var(--tx2);text-wrap:pretty}
 .fl .scene .link{white-space:nowrap}
-.fl .scene.wide{display:flex;align-items:center;min-height:calc(100svh - 4rem);padding-bottom:var(--bar,0rem)}
+.fl .scene.wide{display:flex;align-items:center;min-height:calc(var(--small,100svh) - 4rem);padding-bottom:var(--bar,0rem)}
 .fl .scene.wide .live{bottom:var(--bar,0rem)}
 .fl .film{position:relative;background:#111 center/cover}
 
 /* sync: held in place while the playhead passes */
 .fl .s-sync{height:230vh;padding:0}
-.fl .s-sync .hold{container-type:inline-size;position:sticky;top:4rem;display:flex;flex-direction:column;justify-content:flex-end;height:calc(100svh - 4rem - var(--bar,0rem))}
+.fl .s-sync .hold{container-type:inline-size;position:sticky;top:4rem;display:flex;flex-direction:column;justify-content:flex-end;height:calc(var(--small,100svh) - 4rem - var(--bar,0rem))}
 .fl .s-sync .words{display:grid;grid-template-columns:auto minmax(0,31rem);justify-content:space-between;align-items:end;gap:2rem;padding:0 var(--edge) clamp(1.25rem,4vh,2.5rem)}
 .fl .s-sync h2{font-size:clamp(2rem,4.7vw,4.5rem);line-height:1.05;letter-spacing:-.03em}
 .fl .s-sync .words p{margin:0}
@@ -31,7 +31,7 @@
 .fl .s-sync .names small{display:block;margin-top:0.25em;color:var(--mu);font-size:.875em;font-weight:400}
 .fl .s-sync .line::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(#131315 0 0.0625rem,transparent 0 calc(var(--w)*.0785))}
 .fl .s-sync .line{--w:100cqw;--x:calc(var(--w)*.125 + (99cqw - var(--w)*.125)*var(--at,0))}
-@supports (width:round(down,1px,1px)){.fl .s-sync .line{--h:min(31.4cqw,round(down,100svh - 17.5rem,7.85cqw))}
+@supports (width:round(down,1px,1px)){.fl .s-sync .line{--h:min(31.4cqw,round(down,var(--small,100svh) - 17.5rem,7.85cqw))}
 }
 .fl .s-sync .line i{position:absolute;top:0;bottom:0;left:var(--x);width:0.125rem;margin-left:-0.0625rem;background:var(--cu)}
 .fl .s-sync .line i::before{content:"";position:absolute;top:0;left:50%;width:0.75rem;height:0.625rem;transform:translateX(-50%);background:var(--cu);clip-path:polygon(0 0,100% 0,100% 45%,50% 100%,0 45%)}
@@ -66,7 +66,7 @@
 /* one column: the picture above and the words under it, in one window. The picture takes what
    the words leave of it, from side to side, and the cut goes between the two */
 @media (max-width:1000px){
-.fl .scene.wide{display:grid;grid-template:minmax(12rem,1fr) auto/minmax(0,1fr);gap:0;align-items:stretch;padding-bottom:calc(var(--bar,0rem) + 1.75rem)}
+.fl .scene.wide{display:grid;grid-template:minmax(12rem,1fr) auto/minmax(0,1fr);gap:0;align-items:stretch;padding-bottom:calc(var(--bar,0rem) + var(--skirt,0rem) + 1.75rem)}
 .fl .scene.wide .words{display:block;width:auto;margin:0.875rem 0 0;padding:0;max-width:34rem}
 .fl .scene.wide:is(.cut,.low,.s-convert) .live,.fl .scene.wide>.film{--drop:3.25rem;--w:0.1875rem;position:relative;inset:auto;z-index:0;width:auto;height:auto;margin-inline:calc(-1*var(--edge));border-radius:0;box-shadow:none;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--drop)),0 100%);-webkit-mask-image:none;mask-image:none}
 .fl .scene.wide:is(.cut,.low,.s-convert) .live::after,.fl .scene.wide>.film::after{content:"";position:absolute;inset:0;z-index:1;background:var(--cu);clip-path:polygon(0 calc(100% - var(--w)),100% calc(100% - var(--drop) - var(--w)),100% calc(100% - var(--drop)),0 100%)}
@@ -76,15 +76,16 @@
 .fl .scene.wide:has(>.film)>.live{display:none}
 .fl .scene .words p{margin-top:0.75rem;font-size:1.0625rem;line-height:1.55}
 
-.fl .s-revisions{grid-template-columns:minmax(0,1fr);gap:1.5rem;align-content:start;padding-top:0;padding-bottom:calc(var(--bar,0rem) + 1.5rem)}
+.fl .s-revisions{grid-template-columns:minmax(0,1fr);gap:1.5rem;align-content:start;padding-top:0;padding-bottom:calc(var(--bar,0rem) + var(--skirt,0rem) + 1.5rem)}
 .fl .s-revisions .player{order:0}
 .fl .s-revisions .player .film{margin-inline:calc(-1*var(--edge));border-radius:0}
 .fl .s-revisions .scrub{margin:2.75rem 0.75rem 0}
 .fl .s-revisions ul{margin:0.625rem 0 0.75rem}
 .fl .s-revisions li button{padding:0.5rem 0.75rem;font-size:1rem;line-height:1.45}
 
-.fl .s-sync{height:180vh}
-.fl .s-sync .hold{justify-content:space-between}
+.fl .s-sync{--skirt:8rem;height:calc(var(--small,100svh)*1.8 + var(--skirt))}
+.fl .s-sync .hold{justify-content:space-between;height:calc(var(--small,100svh) - 4rem - var(--bar,0rem) + var(--skirt))}
+.fl .s-sync .hold::after{content:"";flex:none;height:var(--skirt);background:#19191b;border-top:0.0625rem solid #131315}
 .fl .s-sync .words{grid-template-columns:minmax(0,1fr);gap:0.625rem;margin-block:auto;padding:1.25rem var(--edge)}
 /* four tracks, as high as what is left; the names stand in less of the width, and the files
    begin that much earlier (Timeline.tsx, NARROW) */
