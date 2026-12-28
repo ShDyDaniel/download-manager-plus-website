@@ -131,7 +131,8 @@ export function SplitWaves({ busy, room }: { busy: boolean; room: number }) {
       // The tool row above is as tall as the room left below: this is the middle of the screen.
       const mid = (h - 82) / 2, tall = mid;
       const from = w - Math.max(120, w * 0.11), to = Math.min(from - 150, w / 2 + 240); // the first coming apart
-      const from2 = w / 2 - 150, to2 = Math.max(w * 0.1, w / 2 - 400); // and the second
+      // And the second. On a phone it begins later, and goes on to the edge.
+      const phone = w < 620, from2 = phone ? Math.min(w * 0.2, to - 8) : w / 2 - 150, to2 = phone ? 0 : Math.max(w * 0.1, w / 2 - 400);
       // Three on each side, the nearest just clear of what is written.
       const far = 0.88 * tall, gap = Math.max(12, (far - free) / 2.46), big = gap * 0.46, near = free + big;
       const lane = [-far, -near - gap, -near, near, near + gap, far];

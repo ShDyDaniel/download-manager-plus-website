@@ -143,7 +143,7 @@ export function Timeline({ paint }: { /** gets the function that moves the playh
     }
     const fit = () => {
       if (!box.clientWidth || !box.clientHeight) return
-      const tall = box.clientHeight, small = matchMedia('(max-width:1000px)').matches, next = small ? tall / (ROW * 4) : box.clientWidth / WIDE, dense = Math.min(3, devicePixelRatio)
+      const tall = box.clientHeight, small = matchMedia('(max-width:1000px) and (min-height:480.1px)').matches, next = small ? tall / (ROW * 4) : box.clientWidth / WIDE, dense = Math.min(3, devicePixelRatio)
       const same = next === unit && dense === d && drawn.length
       ;(h = tall), (d = dense), (unit = next)
       const left = small ? NARROW * unit : 0

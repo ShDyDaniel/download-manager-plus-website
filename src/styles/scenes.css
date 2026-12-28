@@ -68,8 +68,8 @@
 @media (max-width:1000px){
 .fl .scene.wide{display:grid;grid-template:minmax(12rem,1fr) auto/minmax(0,1fr);gap:0;align-items:stretch;padding-bottom:calc(var(--bar,0rem) + 1.75rem)}
 .fl .scene.wide .words{display:block;width:auto;margin:0.875rem 0 0;padding:0;max-width:34rem}
-.fl .scene.wide:is(.cut,.low) .live,.fl .scene.wide>.film{--drop:3.25rem;--w:0.1875rem;position:relative;inset:auto;z-index:0;width:auto;height:auto;margin-inline:calc(-1*var(--edge));border-radius:0;box-shadow:none;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--drop)),0 100%);-webkit-mask-image:none;mask-image:none}
-.fl .scene.wide:is(.cut,.low) .live::after,.fl .scene.wide>.film::after{content:"";position:absolute;inset:0;z-index:1;background:var(--cu);clip-path:polygon(0 calc(100% - var(--w)),100% calc(100% - var(--drop) - var(--w)),100% calc(100% - var(--drop)),0 100%)}
+.fl .scene.wide:is(.cut,.low,.s-convert) .live,.fl .scene.wide>.film{--drop:3.25rem;--w:0.1875rem;position:relative;inset:auto;z-index:0;width:auto;height:auto;margin-inline:calc(-1*var(--edge));border-radius:0;box-shadow:none;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--drop)),0 100%);-webkit-mask-image:none;mask-image:none}
+.fl .scene.wide:is(.cut,.low,.s-convert) .live::after,.fl .scene.wide>.film::after{content:"";position:absolute;inset:0;z-index:1;background:var(--cu);clip-path:polygon(0 calc(100% - var(--w)),100% calc(100% - var(--drop) - var(--w)),100% calc(100% - var(--drop)),0 100%)}
 .fl .scene.wide .live canvas{-webkit-mask-image:none!important;mask-image:none!important}
 .fl .scene.wide.cut .marks{inset:40% 0 0}
 .fl .scene.wide:has(>.film){grid-template-rows:auto 1fr}
@@ -92,6 +92,20 @@
 .fl .s-sync .names{width:calc(var(--w)*.075)}
 .fl .s-sync .names>div{padding-inline:0.625rem 0;padding-top:calc(var(--w)*.018);font-size:0.8125rem}
 .fl .s-sync .names svg{display:none}
+@container (max-height:17.5rem){.fl .s-sync .names>div{padding-inline:0.375rem 0;font-size:0.75rem}
+}
+@container (max-height:15rem){.fl .s-sync .names>div{padding-inline:0.3125rem 0;font-size:0.6875rem}
+.fl .s-sync .names small{display:none}
+}
+}
+@media (max-width:620px){.fl .s-sync h2{font-size:1.75rem}
+}
+/* a phone on its side: the words in one line, and as many whole tracks as there is room for */
+@media (max-width:1000px) and (max-height:480px){
+.fl .s-sync .words{grid-template-columns:auto minmax(0,1fr);gap:1.75rem;align-items:center;padding-block:0.625rem}
+.fl .s-sync .words p{font-size:0.9375rem;line-height:1.45}
+.fl .s-sync .line{--w:100cqw;--x:calc(var(--w)*.125 + (99cqw - var(--w)*.125)*var(--at,0))}
+.fl .s-sync .names{width:calc(var(--w)*.1245)}
 }
 @media (prefers-reduced-motion:reduce){.fl .s-revisions .drawn path{stroke-dashoffset:0}
 }

@@ -72,10 +72,10 @@ export function PassingFiles({ only, look, low = 0, free = 100 }: { only: Passin
     const filmTall = () => Math.round(tall * 0.66);
     const EMPTY = document.createElement("canvas");
     const lay = () => {
-      half = (h - low) / 2;
-      // What is written is narrower and lower on a phone.
-      const near = w < 620 ? Math.min(free, 108) : free;
-      const room = half - near - (low ? 10 : 40), rows = room < 150 ? 1 : Math.round(room / 92);
+      // In a narrow window nothing is written between the two, and the foot of it is cut on a slant.
+      const narrow = w <= 1000, near = narrow ? 8 : free;
+      half = (h - (narrow ? 40 : low)) / 2;
+      const room = half - near - (narrow ? 4 : low ? 10 : 40), rows = room < 150 ? 1 : Math.round(room / 92);
       pitch = room / rows;
       tall = Math.min(88, pitch - LABEL - 12);
       lanes = [];

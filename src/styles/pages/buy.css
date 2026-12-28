@@ -215,7 +215,7 @@
 .fl .pg-buy .tbl thead th{position:static;padding:0.625rem 0;border:0;background:none;box-shadow:none}
 .fl .pg-buy .tbl thead th:first-child{position:absolute;width:0.0625rem;height:0.0625rem;overflow:hidden;clip-path:inset(50%)}
 .fl .pg-buy .tbl thead th.pro{background:none;box-shadow:none;color:var(--cu)}
-.fl .pg-buy .tbl thead small{font-size:0.75rem}
+.fl .pg-buy .tbl thead th small{font-size:0.6875rem}
 .fl .pg-buy .tbl tbody th{position:static;grid-column:1/-1;padding:0.75rem 0 0;border:0;background:none;box-shadow:none;color:var(--mu);font-size:0.875rem}
 .fl .pg-buy .tbl tbody td,.fl .pg-buy .tbl tbody td.pro{padding:0.25rem 0.125rem 0.75rem;background:none;color:var(--tx)}
 .fl .pg-buy .tbl tbody tr:last-child td{border-bottom:0.0625rem solid var(--ln2)}
