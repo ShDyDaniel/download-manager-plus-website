@@ -34,7 +34,7 @@ import { Switch } from '@/components/ui/Switch'
 import { cn } from '@/lib/cn'
 import {
   BlockBuilder,
-  blocksToHtml,
+  popupHtml,
   ensureFontsLoaded,
   newBlockId,
   type Block,
@@ -1175,6 +1175,7 @@ function PopupCard({ onErr }: { onErr: (e: unknown) => void }) {
   async function save() {
     setSaving(true)
     setMsg('')
+    const hasPicture = imageSource === 'r2' ? !!imageKey : imageSource === 'drive' && !!popupDriveDirect(driveUrl)
     try {
       await adminApi('admin-set-popup', {
         enabled,
@@ -1184,7 +1185,7 @@ function PopupCard({ onErr }: { onErr: (e: unknown) => void }) {
         // the pre-rendered HTML the popup actually displays (bodyHtml), so
         // consumers never need the block model itself.
         blocksJson: JSON.stringify(blocks),
-        bodyHtml: blocksToHtml(blocks, { fullWidthImages: true }),
+        bodyHtml: popupHtml(blocks, { image: hasPicture }),
         imageSource,
         imageKey,
         driveUrl: driveUrl.trim(),
@@ -1214,7 +1215,7 @@ function PopupCard({ onErr }: { onErr: (e: unknown) => void }) {
   // Rendered content for the live preview — identical to what the popup
   // will actually display. The Google-fonts link is injected once so
   // custom font choices render true here too.
-  const contentHtml = blocksToHtml(blocks, { fullWidthImages: true })
+  const contentHtml = popupHtml(blocks, { image: !!previewImg })
 
   const SOURCES = [
     { v: 'none', label: 'בלי תמונה' },
@@ -1387,12 +1388,12 @@ function PopupCard({ onErr }: { onErr: (e: unknown) => void }) {
               surface matches the real popup so brand colours read true. */}
           <div>
             <div className="mb-1.5 text-xs text-muted-foreground">תצוגה מקדימה</div>
-            <div className="overflow-hidden rounded-xl border border-border bg-[#2A211A]">
+            <div className={cn('mx-auto overflow-hidden rounded-lg border border-border bg-[#29292c]', size === 'small' ? 'max-w-sm' : size === 'large' ? 'max-w-3xl' : 'max-w-lg')}>
               {previewImg ? (
                 <img
                   src={previewImg}
                   alt=""
-                  className="max-h-48 w-full object-contain"
+                  className="max-h-[60vh] w-full bg-[#1f1f22] object-contain"
                 />
               ) : null}
               {contentHtml ? (

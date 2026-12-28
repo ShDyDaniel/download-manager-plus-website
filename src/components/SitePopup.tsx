@@ -19,11 +19,11 @@ interface Popup {
   linkUrl?: string
 }
 
-/** Google-fonts link so the block builder's font choices render on the
- *  popup too. Injected once, lazily. */
+/** The typefaces that can be chosen in the panel. Asked for only by a message that uses one of
+ *  them: a visit to the site sends nothing to Google. */
 let popupFontsInjected = false
-function ensurePopupFonts() {
-  if (popupFontsInjected || typeof document === 'undefined') return
+function ensurePopupFonts(html = '') {
+  if (popupFontsInjected || !/Rubik|Assistant|Heebo|Varela|Secular|Frank Ruhl|Suez|Bellefair|Miriam|Alef/.test(html)) return
   popupFontsInjected = true
   const link = document.createElement('link')
   link.rel = 'stylesheet'
@@ -71,7 +71,6 @@ export function SitePopup() {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
-    ensurePopupFonts()
     let alive = true
     void (async () => {
       try {
@@ -84,6 +83,7 @@ export function SitePopup() {
         const p = j.popup
         if (!alive || !p) return
         if (shouldShow(p)) {
+          ensurePopupFonts(p.bodyHtml)
           setPopup(p)
           setOpen(true)
           markShown(p)
@@ -115,14 +115,16 @@ export function SitePopup() {
     >
       <div
         dir="rtl"
-        className={`relative w-full ${maxW} overflow-hidden rounded-xl bg-bg-card shadow-2xl`}
+        role="dialog"
+        aria-modal
+        className={`relative max-h-[calc(100dvh-2rem)] w-full ${maxW} overflow-y-auto rounded-lg bg-[#29292c] shadow-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={() => setOpen(false)}
-          aria-label="סגור"
-          className="absolute left-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white transition-colors hover:bg-black/60"
+          aria-label="סגירה"
+          className="absolute left-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-md bg-black/60 text-white transition-colors hover:bg-black/80"
         >
           <X className="h-4 w-4" />
         </button>

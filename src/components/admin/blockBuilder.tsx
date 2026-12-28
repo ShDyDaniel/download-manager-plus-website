@@ -27,9 +27,17 @@ import { SITE_ORIGIN } from '@/lib/site'
  * to compose emails, extracted so the announcement popup can reuse it 1:1.
  * A `Block[]` describes styled content (rich paragraphs, headings, buttons,
  * images, dividers, raw HTML); `blocksToHtml` renders it to a self-contained
- * HTML string with brand colours that any dark surface (email body OR popup
- * card) can drop in via dangerouslySetInnerHTML.
+ * HTML string for a dark sheet: the body of the newsletter (mails/kit.ts puts the
+ * frame around it). `popupHtml` makes the whole message that opens on the site and
+ * in the app. Both carry the look of the app themselves, so that a copy of the app
+ * that was installed long ago shows it too.
  */
+
+/* The app's colours (docs/design.md there). */
+const SHEET = '#29292c', HEAD = '#1f1f22', STRONG = '#f4f4f5', INK = '#c9c9ce', LINE = '#3f3f45', ORANGE = '#e8a15d'
+const SYSTEM = "-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif"
+/** A link inside a paragraph (also what the editor gives a new one). */
+export const LINK_INK = ORANGE
 
 /* ── מודל הבלוקים ── */
 export type Align = 'right' | 'center' | 'left' | 'justify'
@@ -119,6 +127,7 @@ export function driveImgSrc(link: string): string | null {
 /** פונטים יפים מ-Google Fonts, כולם תומכי-עברית. name = שם המשפחה
  *  (ל-execCommand בעורך העשיר), stack = מחרוזת ה-font-family לסגנון. */
 export const FONTS: { key: string; label: string; name: string; stack: string }[] = [
+  { key: 'frameline', label: 'פריימליין', name: 'IBM Plex Sans Hebrew', stack: `'IBM Plex Sans Hebrew',${SYSTEM}` },
   { key: 'rubik', label: 'Rubik', name: 'Rubik', stack: "'Rubik', sans-serif" },
   { key: 'assistant', label: 'Assistant', name: 'Assistant', stack: "'Assistant', sans-serif" },
   { key: 'heebo', label: 'Heebo', name: 'Heebo', stack: "'Heebo', sans-serif" },
@@ -135,7 +144,7 @@ export function fontStack(key?: string): string {
 }
 /** קישור Google Fonts הטוען את כל המשפחות — לתצוגה המקדימה, למייל ולפופאפ. */
 export const FONT_CSS_HREF =
-  'https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Assistant:wght@400;600;700&family=Heebo:wght@400;700&family=Varela+Round&family=Secular+One&family=Frank+Ruhl+Libre:wght@400;500;700&family=Suez+One&family=Bellefair&family=Miriam+Libre:wght@400;700&family=Alef:wght@400;700&display=swap'
+  'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;600;700&family=Rubik:wght@400;500;700&family=Assistant:wght@400;600;700&family=Heebo:wght@400;700&family=Varela+Round&family=Secular+One&family=Frank+Ruhl+Libre:wght@400;500;700&family=Suez+One&family=Bellefair&family=Miriam+Libre:wght@400;700&family=Alef:wght@400;700&display=swap'
 export const FONT_SIZES = [12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 40]
 
 /** סגנונות כפתור לבחירה. */
@@ -148,24 +157,24 @@ export const BUTTON_VARIANTS: {
   radius: number
   padding: string
 }[] = [
-  { key: 'copper', label: 'נחושת', bg: '#D4A574', textColor: '#16110D', radius: 8, padding: '12px 28px' },
-  { key: 'pill', label: 'גלולה', bg: '#D4A574', textColor: '#16110D', radius: 999, padding: '12px 32px' },
-  { key: 'outline', label: 'מתאר', bg: 'transparent', textColor: '#D4A574', border: '1px solid #D4A574', radius: 8, padding: '11px 27px' },
-  { key: 'soft', label: 'רך', bg: 'rgba(212,165,116,0.15)', textColor: '#E8C9A0', radius: 8, padding: '12px 28px' },
-  { key: 'dark', label: 'כהה', bg: '#16110D', textColor: '#F5EFE6', border: '1px solid rgba(245,239,230,0.18)', radius: 8, padding: '12px 28px' },
-  { key: 'light', label: 'בהיר', bg: '#F5EFE6', textColor: '#16110D', radius: 8, padding: '12px 28px' },
+  { key: 'copper', label: 'כתום', bg: ORANGE, textColor: '#1d1509', radius: 8, padding: '14px 30px' },
+  { key: 'dark', label: 'אפור', bg: '#47474d', textColor: STRONG, radius: 8, padding: '14px 30px' },
+  { key: 'outline', label: 'מתאר', bg: 'transparent', textColor: ORANGE, border: `1px solid ${ORANGE}`, radius: 8, padding: '13px 29px' },
+  { key: 'light', label: 'בהיר', bg: STRONG, textColor: HEAD, radius: 8, padding: '14px 30px' },
 ]
+/** Kinds that messages saved before may still ask for. */
+const WAS: Record<string, string> = { pill: 'copper', soft: 'dark' }
 export function buttonVariant(key?: string) {
-  return BUTTON_VARIANTS.find((v) => v.key === key) ?? BUTTON_VARIANTS[0]
+  return BUTTON_VARIANTS.find((v) => v.key === (WAS[key ?? ''] ?? key)) ?? BUTTON_VARIANTS[0]
 }
 
 /** בונה מחרוזת-CSS לעיצוב טקסט מתוך שדות הבלוק, עם ברירות-מחדל. */
 function textCss(
   b: TextStyleFields,
-  def: { size: number; color: string; weight?: number },
+  def: { size: number; color: string; weight?: number; font?: string },
 ): string {
   return [
-    `font-family:${fontStack(b.fontFamily)}`,
+    `font-family:${b.fontFamily || !def.font ? fontStack(b.fontFamily) : def.font}`,
     `font-size:${b.fontSize || def.size}px`,
     `font-weight:${b.bold ? 700 : def.weight ?? 400}`,
     b.italic ? 'font-style:italic' : 'font-style:normal',
@@ -179,8 +188,7 @@ function wrapAlign(inner: string, align?: Align): string {
   return `<div style="text-align:${align || 'right'};">${inner}</div>`
 }
 
-/** אפשרויות רינדור. `fullWidthImages` — לפופאפ: התמונות ממלאות את כל רוחב
- *  הכרטיס (100%) במקום להיות מוגבלות ל-468px כמו במייל. */
+/** `fullWidthImages`: in the message that opens, a picture goes from side to side. */
 export interface RenderOpts {
   fullWidthImages?: boolean
 }
@@ -192,23 +200,21 @@ export function blockToHtml(b: Block, opts?: RenderOpts): string {
       const al = b.align || 'right'
       const lastRule = al === 'justify' ? 'text-align-last:justify;' : ''
       const padRule = `padding-right:${b.padR || 0}px;padding-left:${b.padL || 0}px;`
-      return `<div style="font-size:15px;line-height:1.8;color:#D8CFC2;font-family:${fontStack(
-        undefined,
-      )};direction:rtl;text-align:${al};${lastRule}${padRule}margin:0 0 18px;">${b.html}</div>`
+      return `<div style="font-size:16px;line-height:1.7;color:${INK};font-family:${SYSTEM};direction:rtl;text-align:${al};${lastRule}${padRule}margin:0 0 18px;">${fresh(b.html)}</div>`
     }
     case 'heading':
       return wrapAlign(
         `<div style="${textCss(b, {
           size: 22,
-          color: '#F5EFE6',
+          color: STRONG,
           weight: 700,
-        })};line-height:1.3;margin:0 0 14px;">${esc(b.text)}</div>`,
+        })};line-height:1.25;margin:0 0 12px;">${esc(b.text)}</div>`,
         b.align,
       )
     case 'button': {
       const href = b.href || '#'
       const v = buttonVariant(b.variant)
-      const labelCss = textCss(b, { size: 15, color: v.textColor, weight: 500 })
+      const labelCss = textCss(b, { size: 16, color: v.textColor, weight: 700, font: SYSTEM })
       return wrapAlign(
         `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="display:inline-block;margin:8px 0 22px;"><tr><td style="border-radius:${v.radius}px;background:${v.bg};${v.border ? `border:${v.border};` : ''}"><a href="${href}" target="_blank" rel="noopener" style="display:inline-block;padding:${v.padding};${labelCss};">${esc(
           b.text,
@@ -219,24 +225,21 @@ export function blockToHtml(b: Block, opts?: RenderOpts): string {
     case 'image': {
       const src = driveImgSrc(b.driveLink)
       if (!src) return ''
-      // בפופאפ התמונה בורחת מעבר לריפוד-הכרטיס (p-5 = 20px) ונצמדת לקצוות
-      // — בדיוק כמו תמונת-הכותרת המקורית שמילאה את כל רוחב הפופאפ. פינות
-      // הכרטיס (overflow-hidden) גוזרות אותה יפה. margin שלילי אופקי בלבד,
-      // כדי לא למשוך תוכן מעליה/מתחתיה.
+      // Over the sides of what is written (28px, see popupHtml), as the picture at the top.
       if (opts?.fullWidthImages) {
         return `<img src="${src}" alt="${esc(
           b.alt,
-        )}" style="display:block;width:calc(100% + 40px);max-width:none;height:auto;margin:0 -20px 18px;border-radius:0;"/>`
+        )}" style="display:block;width:calc(100% + 56px);max-width:none;height:auto;margin:4px -28px 20px;border-radius:0;"/>`
       }
       return wrapAlign(
         `<img src="${src}" alt="${esc(
           b.alt,
-        )}" width="468" style="display:inline-block;width:100%;max-width:468px;height:auto;border-radius:8px;margin:8px 0 20px;"/>`,
+        )}" width="520" style="display:inline-block;width:100%;max-width:520px;height:auto;border-radius:8px;margin:6px 0 20px;"/>`,
         b.align,
       )
     }
     case 'divider':
-      return `<hr style="border:0;border-top:1px solid rgba(245,239,230,0.10);margin:24px 0;"/>`
+      return `<hr style="border:0;border-top:1px solid ${LINE};margin:24px 0;"/>`
     case 'raw':
       return wrapAlign(b.html, b.align)
   }
@@ -247,6 +250,41 @@ export function blocksToHtml(blocks: Block[], opts?: RenderOpts): string {
     .map((b) => blockToHtml(b, opts))
     .filter(Boolean)
     .join('\n')
+}
+
+/** Words that were coloured with the colours of the old look, in a message saved before. */
+function fresh(html: string): string {
+  return html
+    .replace(/#D4A574|rgb\(212, ?165, ?116\)/gi, ORANGE)
+    .replace(/#D8CFC2|rgb\(216, ?207, ?194\)/gi, INK)
+    .replace(/#F5EFE6|rgb\(245, ?239, ?230\)/gi, STRONG)
+}
+
+const OWN = '<div dir="rtl" style="display:flow-root;margin:-20px;">'
+
+/**
+ * The message that opens on the site and in the app, whole. What shows it (SitePopup.tsx here,
+ * AppPopup.tsx in the app) puts its picture above and this under it, 20px in from every side;
+ * so this goes 20px out again. With a picture, the slanted cut goes over the picture's foot.
+ * Without one there is a dark head with the faint marks, and the first heading stands on it.
+ */
+export function popupHtml(blocks: Block[], { image }: { image: boolean }): string {
+  // A message that begins with a picture of its own is as one with a picture above.
+  const own = !image && blocks[0]?.type === 'image' ? blockToHtml(blocks[0], { fullWidthImages: true }) : ''
+  if (own) return popupHtml(blocks.slice(1), { image: true }).replace(OWN, `$&${own.replace(/margin:4px -28px 20px;/, 'margin:0;').replace('calc(100% + 56px)', '100%')}`)
+  const first = blocks[0]
+  const head = !image && first?.type === 'heading' && first.text.trim() ? first : null
+  const body = blocksToHtml(head ? blocks.slice(1) : blocks, { fullWidthImages: true })
+  if (!head && !body) return ''
+  // The line falls from the right to the left, as everywhere.
+  const cut = `<svg viewBox="0 0 600 66" preserveAspectRatio="none" aria-hidden="true" style="display:block;position:relative;z-index:1;width:100%;height:auto;${
+    image ? 'margin-top:-10%;' : ''
+  }margin-bottom:-1px;pointer-events:none;"><path fill="${SHEET}" d="M600 2V66H0V57Z"/><path fill="none" stroke="${ORANGE}" stroke-width="3" d="M-6 57.5L606 1.5"/></svg>`
+  const title = head
+    ? `<div style="${textCss(head, { size: 27, color: '#ffffff', weight: 700 })};line-height:1.18;text-align:${head.align || 'right'};padding:34px 28px 14px 56px;">${esc(head.text)}</div>`
+    : '<div style="height:36px;"></div>'
+  const top = image ? cut : `<div style="background:${HEAD} url(${SITE_ORIGIN}/mail/marks.png) center bottom/100% auto;">${title}${cut}</div>`
+  return `<style>@font-face{font-family:'IBM Plex Sans Hebrew';font-weight:700;src:url(${SITE_ORIGIN}/fonts/plex-hebrew-700.woff2) format('woff2')}</style>${OWN}${top}<div style="padding:${body ? '8px 28px 6px' : '0 28px 12px'};background:${SHEET};">${body}</div></div>`
 }
 
 /* סוגי הבלוקים בסרגל ההוספה. */
@@ -458,7 +496,7 @@ function BlockEditor({
             placeholder="טקסט הכותרת"
             disabled={disabled}
           />
-          <TextStyleBar style={block} defColor="#F5EFE6" disabled={disabled} onChange={onChange} />
+          <TextStyleBar style={block} defColor={STRONG} disabled={disabled} onChange={onChange} />
         </div>
       )}
 
@@ -489,7 +527,7 @@ function BlockEditor({
             <span className="text-[11px] text-fg-muted">סגנון הכפתור</span>
             <div className="flex flex-wrap gap-1.5">
               {BUTTON_VARIANTS.map((v) => {
-                const active = (block.variant || 'copper') === v.key
+                const active = buttonVariant(block.variant).key === v.key
                 return (
                   <button
                     key={v.key}
@@ -501,7 +539,7 @@ function BlockEditor({
                       background: v.bg,
                       color: v.textColor,
                       border: v.border || '1px solid transparent',
-                      borderRadius: v.key === 'pill' ? 999 : 6,
+                      borderRadius: 6,
                     }}
                     className={
                       'px-3 py-1 text-[11px] font-medium transition-transform disabled:opacity-50 ' +
@@ -646,7 +684,7 @@ function RichTextEditor({
     ref.current?.querySelectorAll('a:not([data-styled])').forEach((a) => {
       const el = a as HTMLAnchorElement
       el.setAttribute('data-styled', '1')
-      el.style.color = '#D4A574'
+      el.style.color = LINK_INK
       el.style.textDecoration = 'underline'
       el.setAttribute('target', '_blank')
       el.setAttribute('rel', 'noopener')
@@ -745,7 +783,7 @@ function RichTextEditor({
         <label className="flex items-center gap-1 rounded-lg border border-border px-1.5 py-1 text-xs text-fg-muted" title="צבע לטקסט המסומן">
           <input
             type="color"
-            defaultValue="#D8CFC2"
+            defaultValue={INK}
             onChange={(e) => cmd('foreColor', e.target.value)}
             disabled={disabled}
             className="h-4 w-5 cursor-pointer rounded border-0 bg-transparent p-0"

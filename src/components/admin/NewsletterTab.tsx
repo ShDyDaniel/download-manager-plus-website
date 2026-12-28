@@ -26,6 +26,7 @@ import {
   FONT_CSS_HREF,
   type Block,
 } from './blockBuilder'
+import { newsletter } from '../../../mails/kit'
 
 /**
  * Admin → ניוזלטר (web). Mailing-list workspace: view opted-in
@@ -234,31 +235,16 @@ function formatDate(iso: string | null): string {
 
 
 
-/* תבנית המייל — רפליקה מדויקת של renderEmail() בשרת. */
+/** The mail as it goes out: made by the same kit as on the server (mails/kit.ts). */
 function renderEmailPreview(heading: string, contentHtml: string): string {
-  const footer = `
-    <hr style="border:0;border-top:1px solid rgba(245,239,230,0.08);margin:28px 0 16px;"/>
-    <p style="font-size:11px;color:#5C5444;line-height:1.6;margin:0;">
-      אתה מקבל את המייל הזה כי בחרת לקבל עדכוני מוצר ומבצעים. <a href="#" style="color:#D4A574;text-decoration:underline;">להסרה מרשימת התפוצה</a>.
-    </p>`
-  return `<!doctype html>
-<html dir="rtl" lang="he"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<link href="${FONT_CSS_HREF}" rel="stylesheet"/></head>
-<body style="margin:0;padding:0;background:#16110D;font-family:'Rubik',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;color:#F5EFE6;direction:rtl;-webkit-font-smoothing:antialiased;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#16110D;padding:40px 16px;"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:540px;background:#2A211A;border-radius:10px;border:1px solid rgba(245,239,230,0.08);box-shadow:0 24px 48px rgba(13,8,4,0.55);">
-<tr><td style="padding:40px 36px;text-align:right;direction:rtl;">
-  <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#8B8170;margin:0 0 14px;font-weight:500;">— פריימליין</div>
-  <h1 style="font-size:28px;margin:0 0 22px;color:#F5EFE6;font-weight:500;line-height:1.18;letter-spacing:-0.015em;">${esc(
-    heading,
-  ) || 'כותרת ראשית'}</h1>
-  ${contentHtml || '<p style="font-size:14px;line-height:1.7;color:#8B8170;">הוסף בלוקים כדי לבנות את גוף המייל…</p>'}
-  ${footer}
-</td></tr></table>
-<div style="margin:24px auto 0;font-size:10px;letter-spacing:0.18em;color:#5C5444;text-align:center;">— פריימליין —</div>
-</td></tr></table></body></html>`
+  return newsletter({
+    subject: '',
+    heading: heading || 'כותרת ראשית',
+    body: contentHtml || '<p style="margin:0;font-size:15px;line-height:1.7;color:#a9a9b0;">הוסף בלוקים כדי לבנות את גוף המייל…</p>',
+    unsubscribe: '#',
+    extraHead: `<link href="${FONT_CSS_HREF}" rel="stylesheet"/>`,
+  }).html
 }
-
 
 const AUDIENCES: { key: Audience; label: string; hint: string }[] = [
   { key: 'all', label: 'כולם', hint: 'כל רשימת התפוצה' },
@@ -564,7 +550,7 @@ function BroadcastCard({ onErr }: { onErr: (e: unknown) => void }) {
                 maxWidth: '100%',
               }}
               className={
-                'block bg-[#16110D] ' +
+                'block bg-[#e9e9ec] ' +
                 (device === 'mobile' ? 'rounded-2xl border border-border shadow-lg' : '')
               }
               sandbox="allow-same-origin"
