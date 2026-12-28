@@ -220,6 +220,7 @@ export function Synced({ title = 'מערכת סנכרון מתקדמת', childre
   return (
     <section id={inside ? undefined : 'tool-sync'} data-tool="sync" className="scene s-sync" ref={track}>
       <div className="hold">
+        {inside && <Marks />}
         <div className="words">
           <h2>{title}</h2>
           <p>
@@ -254,6 +255,7 @@ function Captioned() {
   }, [reached])
   return (
     <Scene tool="transcribe" className="wide">
+      <Marks />
       <Live tool="transcribe" />
       <div className="film" ref={ref} style={{ backgroundImage: `url(${photoUrl('kitchen')})` }}>
         <p aria-hidden>{SAID[at]}</p>
@@ -273,6 +275,7 @@ function Captioned() {
 function Split() {
   return (
     <Scene tool="music" className="wide low">
+      <Marks />
       <Live tool="music" />
       <div className="words">
         <h2>הפרדת ערוצים לכל שיר או מוזיקה</h2>
@@ -291,6 +294,7 @@ function Split() {
 function Lighter() {
   return (
     <Scene tool="convert" className="wide">
+      <Marks />
       <Live tool="convert" clear={useRef(null)} />
       <div className="words">
         <h2>אותה איכות, הרבה פחות משקל</h2>

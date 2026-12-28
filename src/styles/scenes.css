@@ -15,6 +15,11 @@
 .fl .scene.wide .live{bottom:var(--bar,0rem)}
 .fl .film{position:relative;background:#111 center/cover}
 
+/* the marks behind the words of these are only for one column: beside a picture that fills the
+   window there is no place for them */
+@media (min-width:1001px){.fl .scene.wide:not(.cut)>.marks,.fl .s-sync .marks{display:none}
+}
+
 /* sync: held in place while the playhead passes */
 .fl .s-sync{height:230vh;padding:0}
 .fl .s-sync .hold{container-type:inline-size;position:sticky;top:4rem;display:flex;flex-direction:column;justify-content:flex-end;height:calc(var(--small,100svh) - 4rem - var(--bar,0rem))}
@@ -72,7 +77,10 @@
 .fl .scene.wide:is(.cut,.low,.s-convert) .live,.fl .scene.wide>.film{--drop:3.25rem;--w:0.1875rem;position:relative;inset:auto;z-index:0;width:auto;height:auto;margin-inline:calc(-1*var(--edge));border-radius:0;box-shadow:none;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--drop)),0 100%);-webkit-mask-image:none;mask-image:none}
 .fl .scene.wide:is(.cut,.low,.s-convert) .live::after,.fl .scene.wide>.film::after{content:"";position:absolute;inset:0;z-index:1;background:var(--cu);clip-path:polygon(0 calc(100% - var(--w)),100% calc(100% - var(--drop) - var(--w)),100% calc(100% - var(--drop)),0 100%)}
 .fl .scene.wide .live canvas{-webkit-mask-image:none!important;mask-image:none!important}
-.fl .scene.wide.cut .marks{inset:calc(var(--small,100svh)*var(--pic) - 4rem) 0 0}
+/* the picture has a ground of its own, so that the marks end at the cut */
+.fl .scene.wide:is(.low,.s-convert) .live{background:var(--bg2)}
+.fl .scene.wide>.marks,.fl .s-sync .marks{position:absolute;z-index:-1;inset:calc(var(--small,100svh)*var(--pic,0) - 4rem) 0 0;opacity:.3;-webkit-mask-image:none;mask-image:none}
+.fl .s-sync .marks{top:0}
 .fl .scene.wide:has(>.film)>.live{display:none}
 .fl .scene .words p{margin-top:0.875rem;font-size:1.125rem;line-height:1.6}
 
