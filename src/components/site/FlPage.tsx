@@ -44,9 +44,11 @@ export function FlPage({
   useEffect(() => {
     if (!location.hash) return
     const id = decodeURIComponent(location.hash.slice(1))
-    const t = window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60)
+    // The home page brings its scenes itself (components/home/Turns.tsx).
+    const go = () => window.dispatchEvent(new CustomEvent('fl:scene', { detail: id, cancelable: true })) && document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+    const t = window.setTimeout(go, 60)
     return () => window.clearTimeout(t)
-  }, [location.hash, location.pathname])
+  }, [location.hash, location.pathname, location.key])
 
   return (
     <div className="fl" data-chrome={chrome}>

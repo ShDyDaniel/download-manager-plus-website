@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { FlipClock } from '../live/Flip'
 import { Live } from '../live/Live'
@@ -7,6 +7,7 @@ import { quiet } from '../live/quiet'
 import { photoUrl } from '../live/photos'
 import { Picker } from './Picker'
 import { Timeline } from './Timeline'
+import { InTurn, Turn } from './Turns'
 import type { ToolKey } from '../site/tools'
 import '../../styles/flip.css'
 import '../../styles/scenes.css'
@@ -22,8 +23,9 @@ const L = ({ children }: { children: ReactNode }) => <bdi dir="ltr">{children}</
 const shekels = (n: number) => `₪${n.toLocaleString('en-US')}`
 
 function Scene({ tool, className = '', children }: { tool: ToolKey; className?: string; children: ReactNode }) {
+  const inside = useContext(InTurn)
   return (
-    <section id={`tool-${tool}`} data-tool={tool} className={`scene s-${tool} ${className}`}>
+    <section id={inside ? undefined : `tool-${tool}`} data-tool={tool} className={`scene s-${tool} ${className}`}>
       {children}
     </section>
   )
@@ -138,6 +140,7 @@ function Linked() {
 
 /* ── the timeline, before and after, under the playhead ──────────────────── */
 export function Synced({ title = 'מערכת סנכרון מתקדמת', children }: { title?: string; children?: ReactNode }) {
+  const inside = useContext(InTurn)
   const track = useRef<HTMLElement>(null)
   const paint = useRef<((at: number) => void) | null>(null)
   useEffect(() => {
@@ -162,7 +165,7 @@ export function Synced({ title = 'מערכת סנכרון מתקדמת', childre
     }
   }, [])
   return (
-    <section id="tool-sync" data-tool="sync" className="scene s-sync" ref={track}>
+    <section id={inside ? undefined : 'tool-sync'} data-tool="sync" className="scene s-sync" ref={track}>
       <div className="hold">
         <div className="words">
           <h2>{title}</h2>
@@ -346,16 +349,36 @@ function Timed() {
 export function Scenes() {
   return (
     <>
-      <Quote />
-      <Sorted />
-      <Linked />
-      <Synced />
-      <Captioned />
-      <Split />
-      <Lighter />
-      <Marked more />
-      <Handed />
-      <Timed />
+      <Turn tool="quotes">
+        <Quote />
+      </Turn>
+      <Turn tool="downloads">
+        <Sorted />
+      </Turn>
+      <Turn tool="youtube">
+        <Linked />
+      </Turn>
+      <Turn tool="sync">
+        <Synced />
+      </Turn>
+      <Turn tool="transcribe">
+        <Captioned />
+      </Turn>
+      <Turn tool="music">
+        <Split />
+      </Turn>
+      <Turn tool="convert">
+        <Lighter />
+      </Turn>
+      <Turn tool="revisions">
+        <Marked more />
+      </Turn>
+      <Turn tool="deliveries">
+        <Handed />
+      </Turn>
+      <Turn tool="timetrack" last>
+        <Timed />
+      </Turn>
     </>
   )
 }

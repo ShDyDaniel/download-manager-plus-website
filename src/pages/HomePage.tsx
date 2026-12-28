@@ -4,6 +4,7 @@ import { FlPage } from '../components/site/FlPage'
 import { useDownload } from '../components/site/DownloadGate'
 import { TOOLS, type ToolKey } from '../components/site/tools'
 import { Scenes } from '../components/home/Scenes'
+import { Turn, goToScene, useTurns } from '../components/home/Turns'
 import { Underline } from '../components/home/Underline'
 import { Live } from '../components/live/Live'
 import { Marks } from '../components/live/Marks'
@@ -30,14 +31,7 @@ export function HomePage() {
   const [turn, setTurn] = useState(3)
   const on = scene ?? TOOLS[turn].key
 
-  useEffect(() => {
-    const see = new IntersectionObserver(
-      (all) => all.forEach((e) => e.isIntersecting && setScene(((e.target as HTMLElement).dataset.tool as ToolKey) ?? null)),
-      { rootMargin: '-50% 0px -50% 0px' },
-    )
-    show.current!.querySelectorAll('[data-tool],.opening').forEach((s) => see.observe(s))
-    return () => see.disconnect()
-  }, [])
+  useTurns(show, setScene)
 
   // The tools take turns. A pointer on the bar holds the turn, and it goes on from where it was.
   const held = useRef(false)
@@ -63,35 +57,36 @@ export function HomePage() {
     el.scrollBy({ left: to, behavior: quiet() ? 'auto' : 'smooth' })
   }, [on])
 
-  const go = (key: ToolKey) =>
-    document.getElementById(`tool-${key}`)?.scrollIntoView({ behavior: quiet() ? 'auto' : 'smooth', block: 'start' })
+  const go = (key: ToolKey) => goToScene(`tool-${key}`)
 
   return (
     <FlPage name="home">
       <div className="show" id="features" ref={show}>
-        <div className="opening cut">
-          <Marks />
-          <Live tool={TOOLS[turn].key} />
-          <div className="title">
-            <h1>
-              כל מה
-              <br />
-              שמסביב לעריכה
-              <br />
-              בתוכנה{' '}
-              <span className="one">
-                אחת
-                <Underline />
-              </span>
-            </h1>
-            <div>
-              <button type="button" className="btn btn-p btn-lg" onClick={() => requestDownload()}>
-                הורדה חינם
-              </button>
-              <p>שבעה ימי ניסיון, בלי כרטיס אשראי</p>
+        <Turn>
+          <div className="opening cut">
+            <Marks />
+            <Live tool={TOOLS[turn].key} />
+            <div className="title">
+              <h1>
+                כל מה
+                <br />
+                שמסביב לעריכה
+                <br />
+                בתוכנה{' '}
+                <span className="one">
+                  אחת
+                  <Underline />
+                </span>
+              </h1>
+              <div>
+                <button type="button" className="btn btn-p btn-lg" onClick={() => requestDownload()}>
+                  הורדה חינם
+                </button>
+                <p>שבעה ימי ניסיון, בלי כרטיס אשראי</p>
+              </div>
             </div>
           </div>
-        </div>
+        </Turn>
         <Scenes />
         <nav
           ref={bar}
