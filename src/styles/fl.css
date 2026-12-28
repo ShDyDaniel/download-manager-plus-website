@@ -339,7 +339,7 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 .fl .part{position:relative;overflow:hidden;border-radius:0.625rem;background:var(--bg);box-shadow:0 0 0 0.0625rem #3f3f45}
 .fl .part img{position:absolute;max-width:none}
 /* a page that is one box (components/site/Gate.tsx) */
-.fl .gate{position:relative;isolation:isolate;display:grid;place-items:center;min-height:min(46rem,calc(100svh - 4rem));padding:3rem 1rem}
+.fl .gate{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:min(46rem,calc(100svh - 4rem));padding:3rem 1rem}
 .fl .gate>div:not(.live,.marks){width:min(100%,25rem)}
 .fl .gate>.wide:not(.live,.marks){width:auto;max-width:100%}
 .fl .gate .dialog,.fl .gate .card{background:var(--card);box-shadow:0 1.5rem 4rem rgba(0,0,0,.4)}
