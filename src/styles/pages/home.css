@@ -4,13 +4,13 @@
 .fl .pg-home .sr{position:absolute;width:0.0625rem;height:0.0625rem;overflow:hidden;clip-path:inset(50%)}
 
 .fl .pg-home .show{position:relative}
-.fl .pg-home .opening{--bar:4.75rem;--fs:clamp(1.75rem,5.6vw,4.75rem);--top:clamp(2.5rem,8vh,5rem);padding-top:var(--top);padding-bottom:calc(var(--bar) + clamp(2rem,5vh,3rem))}
-/* the title stands at the top right and the way in at the bottom left. The tools are seen
-   everywhere else, and go out softly around what is written */
-.fl .pg-home .title{align-self:stretch;align-items:stretch}
-.fl .pg-home .title>div{align-self:flex-end}
+.fl .pg-home .opening{--bar:4.75rem;--fs:clamp(1.75rem,5.6vw,4.75rem);display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);align-items:stretch;padding:0 0 var(--bar)}
+/* what is written has a place of its own, and the tools are at their work under it from one
+   side of the window to the other. Nothing is dimmed for the sake of the title */
+.fl .pg-home .title{padding:clamp(2rem,6.4vh,4.25rem) var(--edge) clamp(1.75rem,5vh,3.25rem)}
 .fl .pg-home .opening h1{font-size:var(--fs);line-height:1.12}
-.fl .pg-home .opening .live{bottom:var(--bar);--words:radial-gradient(ellipse calc(var(--fs)*9.2) calc(var(--fs)*2.7) at calc(100% - var(--edge) - var(--fs)*4.9) calc(var(--top) + var(--fs)*1.1),transparent 56%,#000);--way:radial-gradient(ellipse 17rem 9rem at calc(var(--edge) + 6.5rem) calc(100% - 4.5rem),transparent 50%,#000);-webkit-mask-image:var(--words),var(--way);-webkit-mask-composite:source-in;mask-image:var(--words),var(--way);mask-composite:intersect}
+.fl .pg-home .opening .live{position:relative;inset:auto;z-index:0;grid-row:2;background:var(--bg2);-webkit-mask-image:none;mask-image:none}
+.fl .pg-home .opening .live canvas{-webkit-mask-image:none!important;mask-image:none!important}
 .fl .pg-home .one{position:relative;display:inline-block}
 .fl .pg-home .pen{position:absolute;inset-inline:-5% -7%;top:0.98em;width:112%;overflow:visible;fill:var(--cu)}
 .fl .pg-home .pen mask path{fill:none;stroke:#fff;stroke-width:9;stroke-linecap:round;stroke-dasharray:1 2;animation:written .62s cubic-bezier(.5,.05,.45,.95) .7s backwards}
@@ -86,9 +86,7 @@
 
 @media (max-width:1000px){
 .fl .pg-home .opening{--fs:clamp(1.75rem,8.6vw,4.25rem)}
-.fl .pg-home .title{justify-content:space-between}
-.fl .pg-home .title>div{align-self:flex-start}
-.fl .pg-home .opening .live{-webkit-mask-composite:source-over;mask-composite:add;--words:linear-gradient(transparent calc(var(--top) + var(--fs)*2.3),#000 calc(var(--top) + var(--fs)*4),#000 calc(100% - 14rem),transparent calc(100% - 9rem));--way:linear-gradient(transparent,transparent)}
+.fl .pg-home .title{gap:2.125rem}
 .fl .pg-home .bar{justify-content:flex-start;overflow-x:auto;padding-inline-end:4rem}
 .fl .pg-home .bar button{flex:0 0 6.25rem}
 .fl .pg-home .wide{align-items:flex-end;justify-content:flex-start;min-height:calc(88svh - 4rem);padding-bottom:calc(var(--bar) + 2rem)}
