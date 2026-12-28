@@ -14,7 +14,7 @@
 .fl .s-sync{height:230vh;padding:0}
 .fl .s-sync .hold{container-type:inline-size;position:sticky;top:4rem;display:flex;flex-direction:column;justify-content:flex-end;height:calc(100svh - 4rem - var(--bar,0rem))}
 .fl .s-sync .words{display:grid;grid-template-columns:auto minmax(0,31rem);justify-content:space-between;align-items:end;gap:2rem;padding:0 var(--edge) clamp(1.25rem,4vh,2.5rem)}
-.fl .s-sync h2{font-size:clamp(2.25rem,6.4vw,5.5rem);line-height:1;letter-spacing:-.03em}
+.fl .s-sync h2{font-size:clamp(2rem,4.7vw,4.5rem);line-height:1.05;letter-spacing:-.03em}
 .fl .s-sync .words p{margin:0}
 /* the tracks of the screen: from 146 of its 800, and 94 each. Four of them, and in a low
    window as many as are whole */

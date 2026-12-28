@@ -58,8 +58,8 @@ function Quote() {
     <Scene tool="quotes">
       <Marks />
       <div className="words">
-        <h2>הצעת מחיר לפני שהלקוח מתקרר</h2>
-        <p>המחירון כבר מכיר את השוק בישראל, ואם לא בטוחים כמה לבקש, יש יועץ. מסמנים מה כולל הפרויקט, והמסמך נכתב לבד. נסו:</p>
+        <h2>הצעת מחיר מסודרת ללקוח</h2>
+        <p>המחירון כבר מכיר את השוק בישראל, ואם לא בטוחים כמה לבקש, יש יועץ. מסמנים מה כולל הפרויקט, והמסמך נכתב לבד ומוכן לשליחה. נסו:</p>
         <div className="picks">
           {ITEMS.map(([name], i) => (
             <label key={name}>
@@ -113,9 +113,9 @@ function Sorted() {
     <Scene tool="downloads" className="wide">
       <Live tool="downloads" clear={said} />
       <div className="words" ref={said}>
-        <h2>כל קובץ יודע לאן ללכת</h2>
+        <h2>כל קובץ הולך למקום שלו</h2>
         <p>
-          שיר, אפקט, סרטון או תמונה שיורדים מהדפדפן נכנסים לבד לתיקייה הנכונה של הפרויקט. מה שכבר היה שם נשאר במקום.
+          מוזיקה, סאונד אפקט, סרטון או תמונה שמורידים נכנסים אוטומטית לתיקייה הנכונה של הפרויקט. ככה שהכול מסודר ונמצא במקום.
         </p>
       </div>
     </Scene>
@@ -127,7 +127,7 @@ function Linked() {
   return (
     <Scene tool="youtube">
       <div className="words">
-        <h2>מדביקים קישור, מקבלים קובץ שנפתח בעריכה</h2>
+        <h2>מורידים סרטונים, סאונדים, או&nbsp;תיקיות שלמות&nbsp;בדרייב</h2>
         <p>
           סרטון שלם, קטע ממנו או רק הסאונד, וגם תיקיות שלמות מ־<L>Google Drive</L>. מורידים רק מה שיש לכם זכות להשתמש בו.
         </p>
@@ -138,7 +138,7 @@ function Linked() {
 }
 
 /* ── the timeline, before and after, under the playhead ──────────────────── */
-export function Synced({ title = 'בלי קלאפר', children }: { title?: string; children?: ReactNode }) {
+export function Synced({ title = 'מערכת סנכרון מתקדמת', children }: { title?: string; children?: ReactNode }) {
   const track = useRef<HTMLElement>(null)
   useEffect(() => {
     const el = track.current!
@@ -168,7 +168,7 @@ export function Synced({ title = 'בלי קלאפר', children }: { title?: stri
           <p>
             {children ?? (
               <>
-                פריימליין מקשיבה לכל המצלמות והמיקרופונים, ומחזירה לתוכנת העריכה טיימליין שבו הכול במקום.{' '}
+                פריימליין מסנכרנת את כל המצלמות והמיקרופונים, ומחזירה לתוכנת העריכה טיימליין שבו הכול במקום.{' '}
                 <Link className="link" to="/sync">
                   איך זה עובד
                 </Link>
@@ -203,13 +203,10 @@ function Captioned() {
         <p aria-hidden>{SAID[at]}</p>
       </div>
       <div className="words">
-        <h2>כתוביות בעברית, בלי להקליד</h2>
+        <h2>מערכת כתוביות חכמה</h2>
         <p>
           <span className="sr">{SAID.join(' ')} </span>
-          מילה שלא נשמעה ברור מסומנת, כדי שתדעו איפה לבדוק.{' '}
-          <Link className="link" to="/glossary">
-            מילים של התחום שלכם
-          </Link>
+          מערכת תמלול מתקדמת שמבינה הקשרים ומחלקת את הכתוביות בדיוק במקום, וגם יודעת לתזמן בצורה מדויקת את הכתוביות.
         </p>
       </div>
     </Scene>
@@ -222,9 +219,9 @@ function Split() {
     <Scene tool="music" className="wide low">
       <Live tool="music" />
       <div className="words">
-        <h2>שיר אחד נכנס, כל כלי יוצא בנפרד</h2>
+        <h2>הפרדת ערוצים לכל שיר או מוזיקה</h2>
         <p>
-          מורידים את השירה מתחת לקריינות, או משאירים תופים ובס לחתוך עליהם. השיר לא עוזב את המחשב.{' '}
+          מורידים את השירה מתחת לקריינות, או משאירים תופים ובס לחתוך עליהם.{' '}
           <Link className="link" to="/music">
             עוד על עריכת מוזיקה
           </Link>
@@ -241,7 +238,7 @@ function Lighter() {
       <Live tool="convert" clear={useRef(null)} />
       <div className="words">
         <h2>אותה איכות, הרבה פחות משקל</h2>
-        <p>הכיווץ מוצא לבד את המשקל הנמוך ביותר בלי לפגוע במה שרואים. וכל קובץ עובר גם לפורמט אחר.</p>
+        <p>הכיווץ מוצא לבד את המשקל הנמוך ביותר בלי לפגוע באיכות עצמה. כיווץ ופירמוט קבצים בקלות ובמהירות.</p>
       </div>
     </Scene>
   )
@@ -284,7 +281,7 @@ export function Marked({ more }: { /** leads to the page of the tool */ more?: b
         </div>
       </div>
       <div className="words">
-        <h2>הלקוח מצייר על הפריים</h2>
+        <h2>{more ? 'מערכת סבבי\u00a0תיקונים' : 'הלקוח מצייר על הפריים'}</h2>
         <ul>
           {NOTES.map((n, i) => (
             <li key={n.at}>
@@ -339,7 +336,7 @@ function Timed() {
         <div data-clear="" ref={ref}>
           <FlipClock sec={sec} />
           <h2>זה הזמן שאתם כבר כאן</h2>
-          <p>ככה פריימליין סופרת גם את העריכה: לבד, לכל פרויקט בנפרד. בסוף יש דוח שאפשר לשלוח ללקוח.</p>
+          <p>ככה פריימליין סופרת גם את העריכה: לבד, לכל פרויקט בנפרד. ככה שתדעו תמיד כמה זמן עבדתם על כל פרויקט וכמה אתם באמת צריכים לגבות בפרויקט הבא.</p>
         </div>
       </div>
     </Scene>

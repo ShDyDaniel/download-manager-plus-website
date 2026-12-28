@@ -65,6 +65,7 @@
 .fl .pg-home .s-downloads .words{width:29rem;margin-inline-start:4vw;padding:1.5rem 2rem}
 
 /* a link: the app's own screen runs out of the page */
+.fl .pg-home .s-youtube h2{font-size:clamp(1.75rem,2.7vw,2.5rem);line-height:1.18}
 .fl .pg-home .s-youtube{display:grid;grid-template-columns:minmax(0,24rem) minmax(0,1fr);align-items:center;gap:clamp(2rem,5vw,6rem);padding-inline-end:0;padding-top:6vh;padding-bottom:calc(10vh + var(--bar))}
 .fl .pg-home .s-youtube img{width:100%;height:auto;aspect-ratio:1110/560;object-fit:cover;object-position:0 62%;border-radius:0 0.75rem 0.75rem 0}
 
