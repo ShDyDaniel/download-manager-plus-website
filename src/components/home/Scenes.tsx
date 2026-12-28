@@ -379,7 +379,7 @@ export function Scenes() {
       <Turn tool="deliveries">
         <Handed />
       </Turn>
-      <Turn tool="timetrack" last>
+      <Turn tool="timetrack">
         <Timed />
       </Turn>
     </>

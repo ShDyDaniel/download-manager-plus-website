@@ -12,10 +12,10 @@ import type { ToolKey } from '../site/tools'
  */
 export const InTurn = createContext(false)
 
-export function Turn({ tool, last, children }: { tool?: ToolKey; last?: boolean; children: ReactNode }) {
+export function Turn({ tool, end, children }: { tool?: ToolKey; /** the last one, after the tools */ end?: boolean; children: ReactNode }) {
   return (
     <InTurn.Provider value>
-      <div className={last ? 'turn last' : 'turn'} id={tool && `tool-${tool}`} data-turn={tool ?? ''}>
+      <div className={end ? 'turn last' : 'turn'} id={tool && `tool-${tool}`} data-turn={tool ?? (end ? 'end' : '')}>
         {children}
       </div>
     </InTurn.Provider>
@@ -56,7 +56,9 @@ export function useTurns(show: RefObject<HTMLElement | null>, onTool: (tool: Too
       const bar = el.querySelector<HTMLElement>(':scope>.bar')?.offsetHeight ?? 0
       const tops = turns.map((t) => t.getBoundingClientRect().top)
       const now = turns[Math.max(0, tops.filter((t) => t <= high * 0.5).length - 1)].dataset.turn
-      if (now !== tool) onTool(((tool = now) as ToolKey) || null)
+      // The end keeps the last tab.
+      if (now !== tool) onTool(((tool = now) === 'end' ? 'timetrack' : (now as ToolKey)) || null)
+      el.toggleAttribute('data-end', now === 'end' && tops[tops.length - 1] <= head + 1 && !held.length)
       if (still) return
       turns.forEach((t, i) => {
         if (held.includes(i)) return

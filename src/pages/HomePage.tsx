@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { FlPage } from '../components/site/FlPage'
 import { useDownload } from '../components/site/DownloadGate'
 import { TOOLS, type ToolKey } from '../components/site/tools'
+import { End } from '../components/home/End'
 import { Scenes } from '../components/home/Scenes'
 import { Turn, goToScene, useTurns } from '../components/home/Turns'
 import { Underline } from '../components/home/Underline'
 import { Live } from '../components/live/Live'
 import { Marks } from '../components/live/Marks'
 import { quiet } from '../components/live/quiet'
-import { tierPrice, type Tier } from '../lib/tiers'
-import { useLiveTiers } from '../lib/liveTiers'
 import '../styles/pages/home.css'
 
 /**
@@ -88,6 +86,9 @@ export function HomePage() {
           </div>
         </Turn>
         <Scenes />
+        <Turn end>
+          <End />
+        </Turn>
         <nav
           ref={bar}
           className="bar"
@@ -103,43 +104,6 @@ export function HomePage() {
           ))}
         </nav>
       </div>
-      <Last />
     </FlPage>
-  )
-}
-
-/** Where it runs, what it costs, and the way in: said, and not laid out as a table. */
-function Last() {
-  const { requestDownload } = useDownload()
-  const tiers = useLiveTiers()
-  const month = (tier: Tier) => {
-    const v = tiers ? Math.round((tierPrice(tiers[tier], 'yearly').effective / 12) * 100) / 100 : 0
-    return v > 0 ? `₪${Number.isInteger(v) ? v : v.toFixed(2)}` : null
-  }
-  const [basic, pro, ultra] = [month('basic'), month('pro'), month('ultra')]
-  return (
-    <div className="wrap ending">
-      <p>
-        עובדת לצד <bdi dir="ltr">DaVinci Resolve</bdi> ו־<bdi dir="ltr">Premiere Pro</bdi>, על <bdi dir="ltr">Mac</bdi> ועל{' '}
-        <bdi dir="ltr">Windows</bdi>, בעברית. התמלול, הסנכרון והמוזיקה רצים על המחשב שלכם, ולענן עולה רק מה שאתם שולחים ללקוח.
-      </p>
-      <p>
-        אפשר לעבוד בחינם בלי הגבלת זמן.{' '}
-        {basic && pro && ultra ? (
-          <>
-            מי שצריך יותר משלם <b>{basic}</b> לחודש על <bdi dir="ltr">Basic</bdi>, <b>{pro}</b> על <bdi dir="ltr">Pro</bdi> או{' '}
-            <b>{ultra}</b> על <bdi dir="ltr">Ultra</bdi>, בתשלום שנתי.{' '}
-          </>
-        ) : (
-          <>מי שצריך יותר בוחר אחד משלושה מסלולים. </>
-        )}
-        <Link className="link" to="/buy">
-          מה כלול בכל אחד
-        </Link>
-      </p>
-      <button type="button" className="btn btn-p btn-lg" onClick={() => requestDownload()}>
-        הורדה חינם
-      </button>
-    </div>
   )
 }
