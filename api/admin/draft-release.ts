@@ -88,7 +88,7 @@ function adminEmailsFromEnv(): string[] {
     .filter(Boolean)
 }
 
-/* ── Admin token (2FA) + gate-key verification ──────────────────
+/* ── Admin token (2FA) verification ──────────────────
  *
  * This endpoint lives in its OWN file (separate from api/paypal.ts,
  * which owns signAdminToken / verifyAdmin2FA), so we re-implement the
@@ -96,8 +96,6 @@ function adminEmailsFromEnv(): string[] {
  * paypal.ts:
  *   - tokenSecret()  → process.env.RENEW_TOKEN_SECRET as UTF-8
  *   - adminToken     → HS256 JWT, use:'admin', 12h, signed with that
- *   - gateKey        → HMAC-SHA256(gateKey, secret) compared to the
- *                      stored adminSecurity/config.gateKeyHash
  * If you change the token format in paypal.ts, change it here too.
  */
 
@@ -162,58 +160,26 @@ function verifyStepUpToken(token: string): AdminTokenClaims | null {
   return verifyTokenOfUse(token, 'admin-stepup')
 }
 
-function hashGateKey(key: string): string {
-  return crypto.createHmac('sha256', tokenSecret()).update(key).digest('hex')
-}
-
-async function isAdminGateOpen(providedKey?: string): Promise<boolean> {
-  let stored: string | null
-  try {
-    const snap = await getFirestore(getFirebase())
-      .collection('adminSecurity')
-      .doc('config')
-      .get()
-    const h = snap.exists
-      ? (snap.data() as { gateKeyHash?: unknown }).gateKeyHash
-      : null
-    stored = typeof h === 'string' && h.length > 0 ? h : null
-  } catch {
-    // Fail CLOSED on read error.
-    return false
-  }
-  if (!stored) return true // no key configured → open (bootstrap)
-  const key = (providedKey || '').trim()
-  if (!key) return false
-  const a = Buffer.from(hashGateKey(key), 'utf8')
-  const b = Buffer.from(stored, 'utf8')
-  if (a.length !== b.length) return false
-  return crypto.timingSafeEqual(a, b)
-}
-
 /**
- * Full admin gate — mirrors verifyAdmin2FA() in api/paypal.ts. Three
- * independent factors, all required:
- *   1. gateKey       — the secret access key (outermost gate)
- *   2. idToken       — a live Firebase admin session
- *   3. adminToken    — the 12h HMAC token minted only by passing the
+ * Full admin gate — mirrors verifyAdmin2FA() in api/paypal.ts. Both are
+ * required, for the same admin:
+ *   1. idToken       — a live Firebase admin session
+ *   2. adminToken    — the 12h HMAC token minted only by passing the
  *                      email code OR a passkey assertion
- * A stolen idToken alone (or a leaked gateKey alone) can't publish a
- * release — exactly what the user asked for: every admin action is
- * "signed" by proof of a real, recently-2FA'd admin.
+ * Every change also needs a step-up token (see the handler). The secret
+ * access key that used to stand before these was removed from the whole
+ * panel on 2026-07-15; this file was missed, and on the panel's new
+ * address, where no browser keeps the key, the tab sent its owner back to
+ * signing in without end. 401 = sign in again; 403 = it would not help.
  */
 async function verifyAdmin(body: {
   idToken?: string
   adminToken?: string
-  gateKey?: string
 }): Promise<
   | { ok: true; uid: string; email: string }
   | { ok: false; status: number; error: string }
 > {
-  // 1) Outermost gate — the secret access key.
-  if (!(await isAdminGateOpen(body.gateKey))) {
-    return { ok: false, status: 403, error: 'אין גישה' }
-  }
-  // 2) Live Firebase admin session.
+  // 1) Live Firebase admin session.
   const app = getFirebase()
   const auth = getAuth(app)
   let decoded
@@ -231,11 +197,11 @@ async function verifyAdmin(body: {
   if (!email || !allow.includes(email)) {
     return { ok: false, status: 403, error: 'אין הרשאת אדמין' }
   }
-  // 3) The 2FA admin token — proves a real second factor was passed
+  // 2) The 2FA admin token — proves a real second factor was passed
   //    recently, and binds the action to the same admin email.
   const claims = verifyAdminToken((body.adminToken || '').trim())
   if (!claims || claims.email.toLowerCase() !== email) {
-    return { ok: false, status: 403, error: 'נדרש אימות דו-שלבי מחדש' }
+    return { ok: false, status: 401, error: 'נדרש אימות דו-שלבי מחדש' }
   }
   return { ok: true, uid, email }
 }
@@ -297,7 +263,6 @@ export default async function handler(
   const body = req.body as {
     idToken?: string
     adminToken?: string
-    gateKey?: string
     stepUpToken?: string
     action?:
       | 'load'
@@ -331,7 +296,6 @@ export default async function handler(
   const gate = await verifyAdmin({
     idToken: body.idToken,
     adminToken: body.adminToken,
-    gateKey: body.gateKey,
   })
   if (!gate.ok) {
     return res.status(gate.status).json({ ok: false, error: gate.error })

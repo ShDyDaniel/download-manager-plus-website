@@ -399,6 +399,11 @@ const handler = mod.default as unknown as (req: unknown, res: unknown) => Promis
 const { getApps } = await import('firebase-admin/app')
 const { getFirestore } = await import('firebase-admin/firestore')
 
+/** The panel's updates tab (api/admin/draft-release.ts). */
+export const updates = async (body: object) => {
+  process.env.ADMIN_EMAILS = ADMIN
+  return call((await import('../../api/admin/draft-release.ts')).default, {}, body)
+}
 /** Entering a key in the app (api/keys/redeem.ts). */
 export const redeem = async (key: string, uid: string, email: string) =>
   call((await import('../../api/keys/redeem.ts')).default, {}, { key, sessionToken: session(uid, email) })

@@ -18,8 +18,8 @@ import {
 import {
   getAdminIdToken,
   getStoredAdminToken,
-  getGateKey,
   getStepUpToken,
+  clearStepUpToken,
 } from '../../lib/adminApi'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -119,19 +119,22 @@ export default function UpdatesTab({
         throw e
       }
     }
-    const r = await fetch('/api/admin/draft-release', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        idToken,
-        adminToken,
-        gateKey: getGateKey(),
-        ...(stepUpToken ? { stepUpToken } : {}),
-        action,
-        ...payload,
-      }),
-    })
-    if (r.status === 401 || r.status === 403) {
+    const send = () =>
+      fetch('/api/admin/draft-release', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken, adminToken, ...(stepUpToken ? { stepUpToken } : {}), action, ...payload }),
+      })
+    let r = await send()
+    // The fingerprint may have run out on the way: asked for once more, and only once.
+    if (r.status === 403 && stepUpToken) {
+      clearStepUpToken()
+      stepUpToken = await getStepUpToken()
+      r = await send()
+    }
+    // Only this is helped by signing in again. Any other refusal is said on the page:
+    // sending back to signing in for it goes round without end.
+    if (r.status === 401) {
       onAuthExpired()
       throw new Error('auth')
     }
@@ -314,6 +317,18 @@ export default function UpdatesTab({
 
   const editing = editingTarget !== null
   const isEditingDraft = editingTarget === 'draft'
+
+  if (!loading && !release && error) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 p-12 text-sm">
+        <div role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-destructive">{error}</div>
+        <Button variant="secondary" size="sm" onClick={() => void load()}>
+          <RefreshCw className="h-4 w-4" />
+          לנסות שוב
+        </Button>
+      </div>
+    )
+  }
 
   if (loading || !release) {
     return (
