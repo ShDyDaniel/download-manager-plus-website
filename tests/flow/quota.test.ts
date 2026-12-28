@@ -21,6 +21,7 @@ const key = (id: string, x: object) => db.doc(`productKeys/${id}`).set({ redeeme
 beforeEach(async () => {
   await w.resetWorld()
   for (const c of ['musicUsage', 'quoteUsage', 'transcriptionQuota', 'transcriptionGrants']) for (const d of (await db.collection(c).get()).docs) await d.ref.delete()
+  await w.makeUser(UID, EMAIL)
   await db.doc(`users/${UID}`).set({ uid: UID, email: EMAIL, role: 'user', subscription: 'free' })
   await db.doc('appConfig/tiers').set({ tiers: { free: { transcriptionMonthlySec: 300, quotesPerMonth: 1, musicSeparationsPerMonth: 2 } } })
 })

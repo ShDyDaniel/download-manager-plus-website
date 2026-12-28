@@ -494,8 +494,9 @@ function UserRow({
     setBusy(kind)
     setError('')
     try {
-      await adminApi(action, body)
+      const r = (await adminApi(action, body)) as { stillPaying?: number } | undefined
       await onChange()
+      if (r?.stillPaying) setError('המשתמש נחסם, אבל יש לו מנוי פעיל והחיוב ממשיך. לביטול: לשונית המנויים.')
     } catch (e) {
       const err = e as Error & { code?: string }
       if (err.code === 'auth') return onAuthExpired()

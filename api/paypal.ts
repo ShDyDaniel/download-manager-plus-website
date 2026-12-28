@@ -1371,6 +1371,8 @@ const BACKUP_COLLECTIONS = [
   'paymeRefunds',
   'adminCredentials',
   'adminSecurity',
+  // Blocked accounts' computers and mailboxes; lost, a new account would get in.
+  'bans',
   'revisionProjects',
   'revisionGroups',
   'notes',
@@ -2757,6 +2759,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return await handlePaymeStatus(req, res)
       case 'payme-callback':
         return await handlePaymeCallback(req, res)
+      case 'enforce-blocks':
+        return await handleEnforceBlocks(req, res)
       case 'payme-reconcile':
         return await handlePaymeReconcile(req, res)
       case 'admin-set-payment-provider':
@@ -6306,6 +6310,8 @@ async function handleCreateSubscription(
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ ok: false, error: 'כתובת מייל לא תקינה' })
   }
+  // Nobody pays for an account that can't be used.
+  if (await banOf({ email })) return res.status(403).json({ ok: false, error: BLOCKED_TEXT })
   // One subscription per customer: a plan change goes through the account page
   // (renewToken), which keeps the key and stops the old subscription.
   if (!renewKeyId && (await payingKeyOf(linkToUid, email))) {
@@ -9729,6 +9735,10 @@ async function handleSignupRequestCode(req: VercelRequest, res: VercelResponse) 
     })
   }
 
+  if (await banOf({ email })) {
+    return res.status(403).json({ ok: false, error: BLOCKED_TEXT })
+  }
+
   // Reject if the email is already a registered Firebase user.
   // We DO leak existence here, but only to people who provide a
   // valid email — the rate limit above caps enumeration.
@@ -12693,8 +12703,9 @@ async function handleAdminDeleteUser(req: VercelRequest, res: VercelResponse) {
     errors.push('integrations: ' + (e as Error).message)
   }
 
-  // ── The user document itself ──
+  // ── The user document itself, and its ban ──
   try {
+    await db.collection('bans').doc(uid).delete()
     await db.collection('users').doc(uid).delete()
     summary.userDocDeleted = 1
   } catch (e) {
@@ -12725,6 +12736,91 @@ async function handleAdminDeleteUser(req: VercelRequest, res: VercelResponse) {
   })
 }
 
+/* ══════════════════════════════════════════════════════════════════
+ *  BLOCKING AN ACCOUNT
+ *
+ *  `users/{uid}.blocked` is what the app listens to, so it locks within seconds.
+ *  By itself it is only a note that every reader has to respect, so a block also:
+ *    1. disables the sign-in at Google and ends every session. From then on nobody
+ *       gets a token for the account, whatever program asks for it.
+ *    2. keeps a `bans/{uid}` doc with the account's computers and its address, so a
+ *       new account on the same computer, or the same mailbox written differently,
+ *       is refused (handleDeviceClaim, sign-up, trial, model key, purchase).
+ *  `blockApplied` says both were done. The nightly job finishes whatever wasn't,
+ *  which also covers the accounts that the quota audit blocks.
+ * ══════════════════════════════════════════════════════════════════ */
+const BLOCKED_TEXT = 'החשבון שלך הושבת. פנה למנהל המערכת לבירור.'
+
+/** One mailbox, one spelling: Gmail ignores dots, and most ignore what is after a plus. */
+function mailboxOf(email: string): string {
+  const [name = '', domain = ''] = email.toLowerCase().trim().split('@')
+  const gmail = domain === 'gmail.com' || domain === 'googlemail.com'
+  const base = name.split('+')[0]
+  return `${gmail ? base.replace(/\./g, '') : base}@${gmail ? 'gmail.com' : domain}`
+}
+
+/** The ban on this computer or mailbox that belongs to ANOTHER account, if any. */
+async function banOf(q: { deviceId?: string; email?: string }, uid = ''): Promise<{ uid: string; email: string } | null> {
+  const bans = getDb().collection('bans')
+  const found = await Promise.all([
+    q.deviceId ? bans.where('devices', 'array-contains', q.deviceId).limit(5).get() : null,
+    q.email ? bans.where('mailbox', '==', mailboxOf(q.email)).limit(5).get() : null,
+  ])
+  const hit = found.flatMap((x) => x?.docs ?? []).find((d) => d.id !== uid)
+  return hit ? { uid: hit.id, email: String(hit.data().email || '') } : null
+}
+
+async function applyBlock(uid: string): Promise<void> {
+  const db = getDb()
+  const ref = db.collection('users').doc(uid)
+  const user = ((await ref.get()).data() as Record<string, unknown>) || {}
+  const { getAuth } = await import('firebase-admin/auth')
+  const auth = getAuth(getFirebase())
+  try {
+    await auth.updateUser(uid, { disabled: true })
+    await auth.revokeRefreshTokens(uid)
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'auth/user-not-found') throw e
+  }
+  const trials = await db.collection('trialFingerprints').where('uid', '==', uid).get()
+  const devices = [
+    ...Object.keys(seatDevicesOf(user)),
+    String(user.deviceId || ''),
+    ...trials.docs.map((d) => String(d.data().deviceId || '')),
+  ].filter((x) => x.length >= 16)
+  const email = String(user.email || '').toLowerCase()
+  await db.collection('bans').doc(uid).set({
+    uid,
+    email,
+    mailbox: email ? mailboxOf(email) : '',
+    devices: [...new Set(devices)],
+    at: new Date().toISOString(),
+  })
+  await ref.update({ blockApplied: true })
+}
+
+async function liftBlock(uid: string): Promise<void> {
+  const { getAuth } = await import('firebase-admin/auth')
+  try {
+    await getAuth(getFirebase()).updateUser(uid, { disabled: false })
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'auth/user-not-found') throw e
+  }
+  await getDb().collection('bans').doc(uid).delete()
+}
+
+/** A block doesn't stop the payments, and whoever is locked out can't stop them. */
+async function tellIfStillPaying(uid: string, email: string): Promise<number> {
+  const snap = await getDb().collection('productKeys').where('redeemedBy', '==', uid).limit(50).get()
+  const live = snap.docs.filter((d) => d.data().subscriptionId && d.data().subscriptionStatus === 'active').length
+  if (live) {
+    await sendTelegramAlert(
+      `⚠️ ${email || uid} נחסם, אבל יש לו מנוי פעיל והחיוב ממשיך.\nהוא כבר לא יכול להיכנס ולבטל בעצמו. לביטול: פאנל הניהול, מנויים.`,
+    )
+  }
+  return live
+}
+
 async function handleAdminSetUserBlocked(
   req: VercelRequest,
   res: VercelResponse,
@@ -12735,11 +12831,63 @@ async function handleAdminSetUserBlocked(
   const body = (req.body || {}) as { uid?: string; blocked?: boolean }
   const uid = String(body.uid || '').trim()
   if (!uid) return res.status(400).json({ ok: false, error: 'uid' })
-  await getDb()
-    .collection('users')
-    .doc(uid)
-    .update({ blocked: body.blocked === true })
-  return res.status(200).json({ ok: true })
+  const ref = getDb().collection('users').doc(uid)
+  const snap = await ref.get()
+  if (!snap.exists) return res.status(404).json({ ok: false, error: 'המשתמש לא נמצא' })
+  const user = snap.data() as Record<string, unknown>
+  const email = String(user.email || '')
+  if (body.blocked !== true) {
+    // The door first: if it fails, the account is still marked as blocked.
+    await liftBlock(uid)
+    await ref.update({ blocked: false, blockApplied: false })
+    return res.status(200).json({ ok: true })
+  }
+  if (isSeatAdmin(email, user)) {
+    return res.status(400).json({ ok: false, error: 'אי אפשר לחסום חשבון מנהל' })
+  }
+  await ref.update({ blocked: true, blockApplied: false, blockedAt: new Date().toISOString() })
+  try {
+    await applyBlock(uid)
+  } catch (e) {
+    console.error('[block] not finished:', uid, e)
+    return res.status(502).json({ ok: false, error: 'המשתמש סומן כחסום, אבל הכניסה שלו עוד לא הושבתה. נסו שוב. אם זה לא יצליח, זה יושלם לבד בלילה.' })
+  }
+  return res.status(200).json({ ok: true, stillPaying: await tellIfStillPaying(uid, email).catch(() => 0) })
+}
+
+/** action=enforce-blocks (the nightly job) → finishes blocks that are only marked, and
+ *  opens what is no longer blocked. */
+async function handleEnforceBlocks(req: VercelRequest, res: VercelResponse) {
+  const secret = process.env.CRON_SECRET || ''
+  const got = Buffer.from(String(req.headers.authorization || ''))
+  const want = Buffer.from(`Bearer ${secret}`)
+  if (!secret || got.length !== want.length || !crypto.timingSafeEqual(got, want)) {
+    return res.status(403).json({ ok: false, error: 'forbidden' })
+  }
+  const db = getDb()
+  const blocked = (await db.collection('users').where('blocked', '==', true).get()).docs
+  let applied = 0
+  let lifted = 0
+  const failed: string[] = []
+  for (const d of blocked) {
+    const u = d.data() as Record<string, unknown>
+    if (u.blockApplied === true || isSeatAdmin(String(u.email || ''), u)) continue
+    try {
+      await applyBlock(d.id)
+      applied++
+      await tellIfStillPaying(d.id, String(u.email || ''))
+    } catch (e) {
+      console.error('[block] nightly:', d.id, e)
+      failed.push(String(u.email || d.id))
+    }
+  }
+  const still = new Set(blocked.map((d) => d.id))
+  for (const b of (await db.collection('bans').get()).docs) {
+    if (still.has(b.id)) continue
+    await liftBlock(b.id).then(() => lifted++, () => failed.push(b.id))
+  }
+  if (failed.length) await sendTelegramAlert(`🚨 חסימה שלא הושלמה עבור: ${failed.join(', ')}`)
+  return res.status(200).json({ ok: true, applied, lifted, failed: failed.length })
 }
 
 async function handleAdminSetUserRole(req: VercelRequest, res: VercelResponse) {
@@ -13472,7 +13620,10 @@ async function seatVerifyUser(body: {
   if (body.sessionToken) {
     const claims = verifySessionToken(String(body.sessionToken).trim())
     if (claims?.uid && claims.email) {
-      return { uid: claims.uid, email: String(claims.email).toLowerCase().trim() }
+      // The session is ours and lives a day, so whether the account is still open is asked.
+      const { getAuth } = await import('firebase-admin/auth')
+      const open = await getAuth(getFirebase()).getUser(claims.uid).then((u) => !u.disabled, () => false)
+      return open ? { uid: claims.uid, email: String(claims.email).toLowerCase().trim() } : null
     }
   }
   if (body.idToken) {
@@ -13729,6 +13880,20 @@ async function handleDeviceClaim(req: VercelRequest, res: VercelResponse) {
   // Admins are exempt from the seat cap entirely.
   if (isSeatAdmin(who.email, user)) {
     return res.status(200).json({ ok: true, exempt: true, seats: null, devices: [] })
+  }
+
+  // A blocked account, or another one on a blocked account's computer or mailbox.
+  // `device_blocked` is what every version of the app already knows to show.
+  if (user.blocked === true) return res.status(403).json({ ok: false, error: 'device_blocked' })
+  const ban = await banOf({ deviceId, email: who.email }, who.uid)
+  if (ban) {
+    if (user.bannedBy !== ban.uid) {
+      await ref.update({ bannedBy: ban.uid })
+      await sendTelegramAlert(
+        `🚫 ${who.email} ניסה להיכנס מהמחשב או מהמייל של ${ban.email || ban.uid}, שחסום. הכניסה נדחתה.\nאם זה אדם אחר, ביטול החסימה של ${ban.email || ban.uid} יפתח גם לו.`,
+      )
+    }
+    return res.status(403).json({ ok: false, error: 'device_blocked' })
   }
 
   const tier = await resolveSeatTier(who.uid, who.email, user)

@@ -1115,6 +1115,23 @@ interface VerifiedUser {
   email: string
 }
 
+/** Whose token this is, when the account was closed since. It gives access to nothing:
+ *  only for telling somebody that their account is blocked. The signature is checked
+ *  before the account is, so these two answers are given only to a genuine token. */
+async function closedUid(idToken: string): Promise<string | null> {
+  if (!idToken) return null
+  const { getAuth } = await import('firebase-admin/auth')
+  try {
+    await getAuth(getFirebase()).verifyIdToken(idToken, true)
+    return null
+  } catch (err) {
+    const code = String((err as { code?: string }).code || '')
+    if (code !== 'auth/user-disabled' && code !== 'auth/id-token-revoked') return null
+    const claims = JSON.parse(b64urlDecode(idToken.split('.')[1]).toString('utf8')) as { sub?: string }
+    return claims.sub || null
+  }
+}
+
 async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedUser | null> {
   if (!idToken) return null
   try {
@@ -1197,7 +1214,13 @@ async function verifyOwnerAuth(req: VercelRequest): Promise<VerifiedUser | null>
   const sessionToken = String(body.sessionToken || req.query.sessionToken || '').trim()
   if (sessionToken) {
     const claims = verifyWebSessionToken(sessionToken)
-    if (claims) return { uid: claims.uid, email: claims.email.toLowerCase() }
+    if (claims) {
+      // The session is ours and lives a day, so whether the account is still open is
+      // asked, as verifyIdToken does above for the other kind. No answer = not open.
+      const { getAuth } = await import('firebase-admin/auth')
+      const open = await getAuth(getFirebase()).getUser(claims.uid).then((u) => !u.disabled, () => false)
+      if (open) return { uid: claims.uid, email: claims.email.toLowerCase() }
+    }
   }
   return null
 }
@@ -2249,7 +2272,13 @@ async function handleOauthStatus(req: VercelRequest, res: VercelResponse) {
  * ────────────────────────────────────────────────────────────── */
 async function handleCheckPro(req: VercelRequest, res: VercelResponse) {
   const verified = await verifyOwnerAuth(req)
-  if (!verified) return res.status(401).json({ ok: false, error: 'unauthorized' })
+  if (!verified) {
+    // A blocked account's token is dead, so it isn't recognised above. The app has to be
+    // told that it is a block and not a fault, and then it stops by itself.
+    const uid = await closedUid(String((req.body || {}).idToken || '').trim())
+    if (uid && (await refusedAsBlocked(res, uid))) return
+    return res.status(401).json({ ok: false, error: 'unauthorized' })
+  }
   if (await refusedAsBlocked(res, verified.uid)) return
   try {
     // Resolve the tier once; isPro is derived from it (tier ≥ pro) so the
@@ -8355,6 +8384,11 @@ async function handleModelKey(req: VercelRequest, res: VercelResponse) {
   }
   // Transcription is in every plan (metered); separation starts at Basic.
   if (!(await requireTier(res, verified, system === 'music' ? 'basic' : 'free'))) return
+  // The computer of a blocked account, with another account on it.
+  if (!SERVER_ADMIN_EMAILS.has(verified.email)) {
+    const ban = await getDb().collection('bans').where('devices', 'array-contains', deviceId).limit(1).get()
+    if (!ban.empty) return res.status(403).json({ ok: false, blocked: true, error: 'המחשב הזה נחסם. פנה למנהל המערכת לבירור.' })
+  }
   const secret = process.env.RENEW_TOKEN_SECRET
   if (!secret) return res.status(503).json({ ok: false, error: 'not-configured' })
   const key = crypto

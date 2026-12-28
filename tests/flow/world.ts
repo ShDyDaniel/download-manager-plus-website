@@ -561,6 +561,11 @@ export async function makeUser(uid: string, email: string) {
   await auth.createUser({ uid, email, emailVerified: true })
   await db.collection('users').doc(uid).set({ email, subscription: 'free' })
 }
+/** What the desktop app sends: a token of Google's sign-in (the emulator takes it unsigned). */
+export const idToken = (uid: string, email: string, ago = 0) =>
+  `${b64(JSON.stringify({ alg: 'none', typ: 'JWT' }))}.${b64(
+    JSON.stringify({ sub: uid, user_id: uid, email, email_verified: true, aud: PROJECT, iss: `https://securetoken.google.com/${PROJECT}`, iat: nowS() - ago, auth_time: nowS() - ago, exp: nowS() - ago + 3600, firebase: { sign_in_provider: 'password', identities: {} } }),
+  )}.`
 /** What the admin panel sends with every action (idToken + 2FA + passkey). */
 export async function adminBody(extra: object) {
   await makeUser('admin-uid', ADMIN)

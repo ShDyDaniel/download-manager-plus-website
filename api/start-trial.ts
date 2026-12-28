@@ -109,7 +109,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // can't be spoofed by manipulating the request body.
     let decoded
     try {
-      decoded = await auth.verifyIdToken(idToken)
+      // true: a blocked account's token is refused at once, not when it runs out.
+      decoded = await auth.verifyIdToken(idToken, true)
     } catch (err) {
       console.warn('start-trial: token verification failed', err)
       return res
@@ -136,6 +137,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ok: false,
         error: 'יש לאמת את כתובת המייל לפני שמתחילים את תקופת הניסיון.',
       })
+    }
+
+    // A blocked account, or a new one on a blocked account's computer.
+    const [account, ban] = await Promise.all([
+      db.collection('users').doc(uid).get(),
+      db.collection('bans').where('devices', 'array-contains', deviceId).limit(1).get(),
+    ])
+    if (account.data()?.blocked === true || !ban.empty) {
+      if (checkOnly) return res.status(200).json({ ok: true, eligible: false, reason: 'blocked' })
+      return res.status(403).json({ ok: false, error: 'החשבון שלך הושבת. פנה למנהל המערכת לבירור.' })
     }
 
     const emailFingerprintId = `email_${sanitizeForDocId(email)}`

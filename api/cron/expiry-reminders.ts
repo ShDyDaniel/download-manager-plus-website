@@ -500,6 +500,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // anyone who bypassed the real-time gates. Skipped during beta.
     const auditResults = await runQuotaAbuseAudit(db)
 
+    // ─── Blocks that are only marked ──────────────────────────
+    // The audit above marks an account as blocked. Closing its sign-in and its
+    // computers is done in one place, by the server's other file.
+    const blocks = await fetch(`${WEBSITE_BASE}/api/paypal?action=enforce-blocks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cronSecret || ''}` },
+      body: '{}',
+      signal: AbortSignal.timeout(15_000),
+    })
+      .then((r) => r.json() as Promise<unknown>)
+      .catch((err: unknown) => {
+        console.error('[cron] enforce-blocks failed', err)
+        return { ok: false }
+      })
+
     // ─── Remote-support purge backstop ────────────────────────
     // Stopped support sessions delete their R2 data ~5 min after stop
     // (lazily / app-driven). This daily sweep guarantees anything that
@@ -530,6 +545,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       deliveries: deliveryResults,
       janitor: janitorResults,
       audit: auditResults,
+      blocks,
       supportPurge,
       historyExpiry,
       ytdlp,

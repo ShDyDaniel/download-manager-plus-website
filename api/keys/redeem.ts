@@ -205,7 +205,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (idToken) {
       let decoded
       try {
-        decoded = await auth.verifyIdToken(idToken)
+        decoded = await auth.verifyIdToken(idToken, true)
       } catch (err) {
         console.warn('keys/redeem: id token verification failed', err)
         return res
@@ -258,6 +258,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ok: false,
         error: 'יש לאמת את כתובת המייל לפני מימוש מפתח.',
       })
+    }
+
+    // A blocked account can't take a key. The website's session lives a day, so it is
+    // checked here for both kinds of sign-in.
+    if ((await db.collection('users').doc(uid).get()).data()?.blocked === true) {
+      return res
+        .status(403)
+        .json({ ok: false, error: 'החשבון שלך הושבת. פנה למנהל המערכת לבירור.' })
     }
 
     // ── Account-key lock: enforce one active key per account ──
