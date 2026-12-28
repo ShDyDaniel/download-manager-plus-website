@@ -17,6 +17,7 @@
 .fl .slices .first .pen g path{stroke:#fff}
 .fl .slices:not(.on) .pen g path{animation-play-state:paused}
 .fl .slices .first p{max-width:25rem;margin:clamp(1.75rem,4.5vh,2.75rem) 0 clamp(1.5rem,4vh,2.25rem);font-size:clamp(1.0625rem,1.3vw,1.25rem);line-height:1.55;font-weight:500;text-wrap:pretty}
+.fl .slices bdi{white-space:nowrap}
 .fl .slices .btn{padding:1.0625rem 2.5rem;border:0;background:#1a1a1c;color:#fff;font-size:1.125rem}
 .fl .slices .btn:hover{background:#2c2c30}
 .fl .slices h3{margin:0;font-size:clamp(1.25rem,1.7vw,1.75rem);line-height:1.2}

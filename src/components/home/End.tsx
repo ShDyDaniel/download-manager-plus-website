@@ -56,7 +56,7 @@ export function End() {
             </span>
           </h2>
           <p>
-            בלי הגבלת זמן, ובעברית. לצד <bdi dir="ltr">DaVinci Resolve</bdi> ו־<bdi dir="ltr">Premiere Pro</bdi>, על <bdi dir="ltr">Mac</bdi> ועל{' '}
+            בלי הגבלת זמן. לצד <bdi dir="ltr">DaVinci Resolve</bdi> ו־<bdi dir="ltr">Premiere Pro</bdi>, על <bdi dir="ltr">Mac</bdi> ועל{' '}
             <bdi dir="ltr">Windows</bdi>.
           </p>
           <button type="button" className="btn btn-lg" onClick={() => requestDownload()}>
