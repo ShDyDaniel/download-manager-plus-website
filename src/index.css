@@ -75,6 +75,12 @@
   --shadow-glow: none;
 }
 
+/* Another site's frame (the payment button and its window) has a light page of its own; under
+   a dark one the browser would paint white behind it. */
+iframe {
+  color-scheme: normal;
+}
+
 /* The admin panel keeps the colours it had (App.tsx puts data-look on <html> there). */
 html[data-look='admin'] {
   --font: 'Rubik', system-ui, -apple-system, 'Segoe UI', sans-serif;
