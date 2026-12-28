@@ -1310,10 +1310,11 @@ async function userHasAccess(
   const keySnap = await db
     .collection('productKeys')
     .where('redeemedBy', '==', uid)
-    .limit(1)
+    .limit(20)
     .get()
-  if (!keySnap.empty) {
-    const k = keySnap.docs[0].data() as Record<string, unknown>
+  // Any live key will do: an old one beside it must never get files deleted.
+  for (const d of keySnap.docs) {
+    const k = d.data() as Record<string, unknown>
     if (!k.expiresAt) return true
     const exp = new Date(String(k.expiresAt)).getTime()
     if (!Number.isFinite(exp)) return true

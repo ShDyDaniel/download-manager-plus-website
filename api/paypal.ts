@@ -9025,6 +9025,9 @@ async function runReceipt(id: string): Promise<string | undefined> {
 async function makeReceipt(id: string): Promise<string | undefined> {
   const ref = receiptRef(id)
   const d = (await ref.get()).data() as ReceiptDoc
+  // Finished by someone else while this one waited for its turn: mailing it again
+  // would send the customer the same receipt twice.
+  if (d.state === 'issued') return d.url
   const failed = async (error: string, more: Partial<ReceiptDoc> = {}) => {
     await ref.update({ error, ...more, ...(d.alertedAt ? {} : { alertedAt: new Date().toISOString() }) })
     if (!d.alertedAt) {
@@ -13416,10 +13419,10 @@ async function resolveSeatTier(
     const keys = await getDb()
       .collection('productKeys')
       .where('redeemedBy', '==', uid)
-      .limit(1)
+      .limit(20)
       .get()
-    if (!keys.empty) {
-      const k = keys.docs[0].data() as { tier?: string; expiresAt?: string; subscriptionStatus?: string }
+    for (const doc of keys.docs) {
+      const k = doc.data() as { tier?: string; expiresAt?: string; subscriptionStatus?: string }
       const exp = k.expiresAt ? Date.parse(k.expiresAt) : NaN
       const live =
         !k.expiresAt ||

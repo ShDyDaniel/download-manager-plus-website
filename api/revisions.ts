@@ -1516,12 +1516,10 @@ async function isUserPro(uid: string, email: string): Promise<boolean> {
   const keySnap = await db
     .collection('productKeys')
     .where('redeemedBy', '==', uid)
-    .limit(1)
+    .limit(20)
     .get()
-  if (!keySnap.empty) {
-    const key = keySnap.docs[0].data() as Record<string, unknown>
-    if (serverIsKeyActive(key)) return true
-  }
+  // An account may still hold an old key beside the live one.
+  if (keySnap.docs.some((d) => serverIsKeyActive(d.data() as Record<string, unknown>))) return true
 
   return false
 }
@@ -1620,13 +1618,27 @@ async function resolveTier(uid: string, email: string): Promise<TierS> {
   const keySnap = await db
     .collection('productKeys')
     .where('redeemedBy', '==', uid)
-    .limit(1)
+    .limit(20)
     .get()
-  if (!keySnap.empty) {
-    const key = keySnap.docs[0].data() as Record<string, unknown>
+  // An account may still hold an old key beside the live one: the best live one counts.
+  for (const d of keySnap.docs) {
+    const key = d.data() as Record<string, unknown>
     if (serverIsKeyActive(key)) t = maxTierS(t, normalizeKeyTierS(key.tier))
   }
   return t
+}
+
+/** Answers a blocked account and returns true. For the actions that check a plan or
+ *  a quota without going through requireTier, which has the same check inside. */
+async function refusedAsBlocked(res: VercelResponse, uid: string): Promise<boolean> {
+  try {
+    const u = await getDb().collection('users').doc(uid).get()
+    if (u.data()?.blocked !== true) return false
+  } catch {
+    return false // the plan check that follows fails closed on the same trouble
+  }
+  res.status(403).json({ ok: false, blocked: true, error: 'החשבון שלך הושבת. פנה למנהל המערכת לבירור.' })
+  return true
 }
 
 /** Gate a handler behind a MINIMUM tier (cumulative). Same 200/403/503
@@ -2232,6 +2244,7 @@ async function handleOauthStatus(req: VercelRequest, res: VercelResponse) {
 async function handleCheckPro(req: VercelRequest, res: VercelResponse) {
   const verified = await verifyOwnerAuth(req)
   if (!verified) return res.status(401).json({ ok: false, error: 'unauthorized' })
+  if (await refusedAsBlocked(res, verified.uid)) return
   try {
     // Resolve the tier once; isPro is derived from it (tier ≥ pro) so the
     // legacy field stays correct while clients gain the richer `tier`.
@@ -8600,6 +8613,7 @@ async function handleTranscriptionQuotaGrant(
   if (requestedSec <= 0) {
     return res.status(400).json({ ok: false, error: 'bad-duration' })
   }
+  if (await refusedAsBlocked(res, verified.uid)) return
   let limitSec: number | null
   try {
     limitSec = await transcriptionLimitFor(verified.uid, verified.email)
@@ -8702,8 +8716,17 @@ async function handleTranscriptionQuotaSettle(
       const qWin = Number(qd.monthStart) || Number(qd.weekStart)
       const gWin = Number(g.monthStart) || Number(g.weekStart)
       if (qWin === gWin) {
+        // Whole returns ("nothing was transcribed") are counted, and end at a
+        // number no one reaches by stopping real runs.
+        const whole = actual === 0
+        const had = Number(qd.returnsMonth) === gWin ? Number(qd.wholeReturns) || 0 : 0
+        if (whole && had >= MAX_RETURNS) return
         const usedSec = Math.max(0, (Number(qd.usedSec) || 0) - refund)
-        tx.set(quotaRef, { usedSec, updatedAt: now }, { merge: true })
+        tx.set(
+          quotaRef,
+          { usedSec, updatedAt: now, ...(whole && { wholeReturns: had + 1, returnsMonth: gWin }) },
+          { merge: true },
+        )
       }
     }
   })
@@ -8720,6 +8743,7 @@ async function handleTranscriptionQuotaSettle(
 async function handleQuoteConsume(req: VercelRequest, res: VercelResponse) {
   const verified = await verifyOwnerAuth(req)
   if (!verified) return res.status(401).json({ ok: false, error: 'unauthorized' })
+  if (await refusedAsBlocked(res, verified.uid)) return
   const cap = await tierNumericQuota(verified.uid, verified.email, 'quotesPerMonth')
   if (cap == null) {
     return res.status(200).json({ ok: true, unlimited: true, remaining: null })
@@ -8775,9 +8799,14 @@ async function handleQuoteUsage(req: VercelRequest, res: VercelResponse) {
 // month's cap is reached the run is blocked (403). Server clock + server
 // counter = immune to client clock changes, cache wipes or reinstalls.
 // ─────────────────────────────────────────────────────────────────────
+/** How many unused runs a month are given back to one account (separations, and
+ *  transcriptions that report that nothing was transcribed). */
+const MAX_RETURNS = 25
+const MUSIC_RETURN_MS = 6 * 60 * 60 * 1000
 async function handleMusicConsume(req: VercelRequest, res: VercelResponse) {
   const verified = await verifyOwnerAuth(req)
   if (!verified) return res.status(401).json({ ok: false, error: 'unauthorized' })
+  if (await refusedAsBlocked(res, verified.uid)) return
   const cap = await tierNumericQuota(verified.uid, verified.email, 'musicSeparationsPerMonth')
   const unlimited = cap == null
   const month = new Date().toISOString().slice(0, 7)
@@ -8793,7 +8822,7 @@ async function handleMusicConsume(req: VercelRequest, res: VercelResponse) {
     if (!unlimited && used >= (cap as number)) return { ok: false as const, used }
     tx.set(
       ref,
-      { months: { [month]: used + 1 }, updatedAt: Date.now() },
+      { months: { [month]: used + 1 }, lastRunAt: Date.now(), updatedAt: Date.now() },
       { merge: true },
     )
     return { ok: true as const, used: used + 1 }
@@ -8828,11 +8857,17 @@ async function handleMusicRefund(req: VercelRequest, res: VercelResponse) {
   try {
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref)
-      const months =
-        (snap.exists ? (snap.data() as { months?: Record<string, number> }).months : {}) || {}
-      const used = Math.round(months[month] || 0)
+      const d = (snap.data() || {}) as { months?: Record<string, number>; returned?: Record<string, number>; lastRunAt?: number }
+      const used = Math.round(d.months?.[month] || 0), returned = Math.round(d.returned?.[month] || 0)
       if (used <= 0) return
-      tx.set(ref, { months: { [month]: used - 1 }, updatedAt: Date.now() }, { merge: true })
+      // One return for one run, soon after it, and not without end: whether a
+      // run really failed is known only to the computer it ran on.
+      if (!d.lastRunAt || Date.now() - d.lastRunAt > MUSIC_RETURN_MS || returned >= MAX_RETURNS) return
+      tx.set(
+        ref,
+        { months: { [month]: used - 1 }, returned: { [month]: returned + 1 }, lastRunAt: 0, updatedAt: Date.now() },
+        { merge: true },
+      )
     })
   } catch {
     /* best-effort — a failed refund just means the run stays counted */
