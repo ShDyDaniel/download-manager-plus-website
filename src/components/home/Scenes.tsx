@@ -175,7 +175,7 @@ export function Synced({ title = 'בלי קלאפר', children }: { title?: stri
           </p>
         </div>
         <div className="line">
-          <img src={before} alt="שלוש מצלמות ושלוש הקלטות לפני הסנכרון, כל קובץ צמוד לקודם" width={2000} height={1333} loading="lazy" />
+          <img src={before} alt="שלוש מצלמות והקלטה לפני הסנכרון, כל קובץ צמוד לקודם" width={2000} height={1333} loading="lazy" />
           <img className="after" src={after} alt="אותו טיימליין אחרי הסנכרון: כל קובץ במקום שבו הוקלט" width={2000} height={1333} loading="lazy" />
           <i />
         </div>
@@ -185,25 +185,20 @@ export function Synced({ title = 'בלי קלאפר', children }: { title?: stri
 }
 
 /* ── a caption that says what captions do ────────────────────────────────── */
-const SAID = ['התמלול רץ על המחשב שלכם,', 'יודע מי מדבר ומתי,', 'ומכניס את הכתוביות', 'ישר לטיימליין.']
+const SAID = ['התמלול רץ על המחשב שלכם,', 'והכתוביות נכנסות לטיימליין,', 'כל אחת בזמן שלה.']
 function Captioned() {
   const [ref, reached] = useReached<HTMLDivElement>()
   const [at, setAt] = useState(0)
-  const words = SAID.flatMap((line, l) => line.split(' ').map((w) => [l, w] as const))
   useEffect(() => {
     if (!reached || quiet()) return
-    const id = window.setInterval(() => !document.hidden && setAt((i) => (i + 1) % (words.length + 3)), 330)
+    const id = window.setInterval(() => !document.hidden && setAt((i) => (i + 1) % SAID.length), 2300)
     return () => window.clearInterval(id)
-  }, [reached, words.length])
-  const now = Math.min(at, words.length - 1)
-  const line = words[now][0]
+  }, [reached])
   return (
     <Scene tool="transcribe" className="wide">
       <Live tool="transcribe" />
       <div className="film" ref={ref} style={{ backgroundImage: `url(${photoUrl('kitchen')})` }}>
-        <p aria-hidden>
-          {words.map(([l, w], i) => l === line && <span key={i} className={i <= now ? 'said' : undefined}>{w} </span>)}
-        </p>
+        <p aria-hidden>{SAID[at]}</p>
       </div>
       <div className="words">
         <h2>כתוביות בעברית, בלי להקליד</h2>
@@ -243,7 +238,7 @@ function Lighter() {
     <Scene tool="convert" className="wide">
       <Live tool="convert" clear={useRef(null)} />
       <div className="words">
-        <h2>אותה תמונה, הרבה פחות משקל</h2>
+        <h2>אותה איכות, הרבה פחות משקל</h2>
         <p>הכיווץ מוצא לבד את המשקל הנמוך ביותר בלי לפגוע במה שרואים. וכל קובץ עובר גם לפורמט אחר.</p>
       </div>
     </Scene>

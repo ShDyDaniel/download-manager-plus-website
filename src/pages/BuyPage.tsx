@@ -21,6 +21,7 @@ import {
   type LivePricing,
 } from '../lib/pricing'
 import TierComparison from '../components/TierComparison'
+import { Marks } from '../components/live/Marks'
 import { FlPage } from '../components/site/FlPage'
 import { useDownload } from '../components/site/DownloadGate'
 import {
@@ -1558,6 +1559,9 @@ export function BuyPage() {
   return (
     <PaymentContext.Provider value={payment}>
     <FlPage name="buy" title="מחירים">
+      <div className="back">
+        <Marks />
+      </div>
       <div className="wrap">
         <header className="phero">
           <h1 className="display">המחירים</h1>

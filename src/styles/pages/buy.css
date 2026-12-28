@@ -2,6 +2,20 @@
 .fl .pg-buy [data-seg-show][hidden]{display:none!important}
 .fl .pg-buy .sr{position:absolute;width:0.0625rem;height:0.0625rem;padding:0;margin:-0.0625rem;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .fl .pg-buy .phero{padding-bottom:1.5rem}
+/* The mark, small and many (components/live/Marks.tsx), strongest at the edges; it stays
+   while the page goes over it. No layer of its own for the page: its windows open over the
+   header. */
+.fl .pg-buy{overflow-x:clip}
+.fl .pg-buy .back{position:sticky;top:4rem;height:calc(100svh - 4rem);margin-bottom:calc(4rem - 100svh);-webkit-mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%);mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%)}
+.fl .pg-buy .back canvas{display:block;width:100%;height:100%}
+.fl .pg-buy>.wrap{position:relative}
+.fl .pg-buy .phero>*{width:fit-content;background:var(--bg);box-shadow:0 0 1.25rem 1rem var(--bg)}
+/* and it ends where the page ends */
+.fl .page.pg-buy{padding-bottom:0}
+.fl .pg-buy .sec:last-of-type{padding-bottom:clamp(3rem,8vw,6rem)}
+.fl:has(.pg-buy) .site-f{position:relative;margin-top:0;background:var(--bg)}
+/* under the plans only its sides are seen: what is read there stands on the page's own grey */
+.fl .pg-buy .sec{margin-inline:-6rem;padding-inline:6rem;background:linear-gradient(90deg,transparent,var(--bg) 6rem,var(--bg) calc(100% - 6rem),transparent)}
 .fl .pg-buy .result{max-width:37.5rem;margin:0 auto}
 .fl .pg-buy .result>.card{margin:0.25rem 0 clamp(2.25rem,5vw,3.5rem)}
 .fl .pg-buy .ret{display:grid;gap:0.875rem;justify-items:center;text-align:center;padding:clamp(1.5rem,3.4vw,2.125rem)}
@@ -128,7 +142,8 @@
 .fl .pg-buy .app-in{display:grid;gap:0.625rem;justify-items:center;text-align:center}
 .fl .pg-buy .app-in p{margin:0}
 .fl .pg-buy .app-in .h3{margin-top:0.625rem;font-size:1.25rem}
-@media (max-width:620px){.fl .pg-buy .cyc .seg button{padding:0.5625rem 0.875rem}
+@media (max-width:620px){.fl .pg-buy .cyc .seg button{padding:0.5625rem 0.75rem;gap:0.375rem}
+.fl .pg-buy .cyc .save{font-size:0.75rem}
 .fl .pg-buy .price{min-height:0}
 .fl .pg-buy .sum-h{flex-direction:column;gap:0.625rem}
 .fl .pg-buy .big{justify-items:start;text-align:start;display:flex;align-items:baseline;gap:0.625rem;flex-wrap:wrap}

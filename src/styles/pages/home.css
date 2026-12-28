@@ -49,8 +49,6 @@
 .fl .pg-home .s-transcribe{justify-content:space-between;flex-direction:row-reverse;gap:clamp(2rem,5vw,5rem)}
 .fl .pg-home .s-transcribe .film{flex:none;width:min(54vw,46rem);aspect-ratio:16/9;border-radius:0.5rem;box-shadow:0 2rem 6rem 3rem var(--bg)}
 .fl .pg-home .s-transcribe .film p{position:absolute;inset:auto 0 7%;margin:0;text-align:center;font-size:clamp(1.25rem,2.5vw,2.125rem);font-weight:700;color:#fff;text-shadow:0 0.0625rem 0.25rem rgba(0,0,0,.9),0 0 1rem rgba(0,0,0,.6)}
-.fl .pg-home .s-transcribe .film span{opacity:.0;transition:opacity .12s}
-.fl .pg-home .s-transcribe .film .said{opacity:1}
 .fl .pg-home .s-transcribe .words{width:23rem;padding:2rem 0}
 .fl .pg-home .s-transcribe .live{-webkit-mask-image:linear-gradient(to left,transparent 30%,#000 60%);mask-image:linear-gradient(to left,transparent 30%,#000 60%)}
 

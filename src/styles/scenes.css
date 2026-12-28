@@ -12,15 +12,18 @@
 
 /* sync: held in place while the playhead passes */
 .fl .s-sync{height:230vh;padding:0}
-.fl .s-sync .hold{position:sticky;top:4rem;display:flex;flex-direction:column;justify-content:flex-end;height:calc(100svh - 4rem - var(--bar,0rem))}
+.fl .s-sync .hold{container-type:inline-size;position:sticky;top:4rem;display:flex;flex-direction:column;justify-content:flex-end;height:calc(100svh - 4rem - var(--bar,0rem))}
 .fl .s-sync .words{display:grid;grid-template-columns:auto minmax(0,31rem);justify-content:space-between;align-items:end;gap:2rem;padding:0 var(--edge) clamp(1.25rem,4vh,2.5rem)}
 .fl .s-sync h2{font-size:clamp(2.25rem,6.4vw,5.5rem);line-height:1;letter-spacing:-.03em}
 .fl .s-sync .words p{margin:0}
-/* the tracks of the screen: from 146 of its 800, and 94 each */
-.fl .s-sync .line{--h:min(46.6vw,100svh - 20rem);position:relative;height:var(--h);overflow:hidden;background:#1b1b1d;direction:ltr;container-type:inline-size}
+/* the tracks of the screen: from 146 of its 800, and 94 each. Four of them, and in a low
+   window as many as are whole */
+.fl .s-sync .line{--h:31.333cqw;position:relative;height:var(--h);overflow:hidden;background:#1b1b1d;direction:ltr;container-type:inline-size}
 .fl .s-sync .line img{position:absolute;left:0;top:-12.17cqw;width:100%;max-width:none;height:auto}
-.fl .s-sync .line{--x:calc(12.5% + 86.5%*var(--at,0))}
-.fl .s-sync .line .after{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.fl .s-sync .line{--w:100cqw;--x:calc(var(--w)*.125 + (99cqw - var(--w)*.125)*var(--at,0))}
+@supports (width:round(down,1px,1px)){.fl .s-sync .line{--h:min(31.333cqw,round(down,100svh - 17.5rem,7.8333cqw))}
+}
+.fl .s-sync .line .after{clip-path:inset(0 calc(var(--w) - var(--x)) 0 0)}
 .fl .s-sync .line i{position:absolute;top:0;bottom:0;left:var(--x);width:0.125rem;margin-left:-0.0625rem;background:var(--cu)}
 
 /* the client's notes */
@@ -58,8 +61,8 @@
 .fl .scene.wide .words{display:block;width:auto;margin-inline:0;padding:0;max-width:34rem}
 .fl .s-sync{height:180vh}
 .fl .s-sync .words{grid-template-columns:minmax(0,1fr);gap:0.75rem}
-.fl .s-sync .line{--h:min(60svh,100vw)}
-.fl .s-sync .line img{width:calc(var(--h)*1200/560);top:calc(var(--h)*-146/560)}
+.fl .s-sync .line{--h:min(48svh,76cqw);--w:calc(var(--h)*1200/376)}
+.fl .s-sync .line img{width:var(--w);top:calc(var(--h)*-146/376)}
 }
 @media (prefers-reduced-motion:reduce){.fl .s-revisions .drawn path{stroke-dashoffset:0}
 }
