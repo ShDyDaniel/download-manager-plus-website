@@ -11,7 +11,8 @@ import '../../styles/pages/end.css'
 /**
  * The end of the home page: the whole window cut into the four ways to work with the app, on
  * the slant that goes through the page. The free one is most of it and the only thing here in
- * full colour. Prices and quantities are the ones of the admin panel, as on /buy.
+ * full colour. Prices and quantities are the ones of the admin panel, as on /buy, and pressing
+ * a plan chooses it there (?choose=).
  * Styles: .slices in src/styles/pages/end.css.
  */
 const PAID: { key: Exclude<Tier, 'free'>; name: string; has: (c: TierConfig) => ReactNode[] }[] = [
@@ -68,7 +69,7 @@ export function End() {
         const c = tiers?.[p.key]
         const cost = c && month(c)
         return (
-          <Link key={p.key} to="/buy" className={`slice ${p.key}`}>
+          <Link key={p.key} to={`/buy?choose=${p.key}`} className={`slice ${p.key}`}>
             <div>
               <h3>
                 <bdi dir="ltr">{p.name}</bdi>

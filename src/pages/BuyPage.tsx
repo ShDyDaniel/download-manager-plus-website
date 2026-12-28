@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   ArrowRight,
   CircleCheck,
@@ -520,6 +521,24 @@ export function BuyPage() {
     if (checkoutScroll) scrollToId('checkout')
   }, [checkoutScroll])
   const { requestDownload } = useDownload()
+  // ?choose=<tier> — a plan that was chosen on the home page, where the yearly
+  // price is shown. The same as pressing its "בחירת המסלול" here: it is selected
+  // and the buyer lands at the checkout, once there are prices to choose by. It
+  // only selects; what is charged is priced by the server as always. A renewal
+  // or a return from a payment has a plan of its own and is left alone.
+  const { search } = useLocation()
+  useEffect(() => {
+    const params = new URLSearchParams(search)
+    const chosen = params.get('choose')
+    if (chosen !== 'basic' && chosen !== 'pro' && chosen !== 'ultra') return
+    if (tiersState !== 'ready' || ['renew', 'payme', 'subscribed', 'cancelled'].some((p) => params.has(p))) return
+    if (tierPrice(tierCfg[chosen], 'yearly').effective <= 0) return
+    setTier(chosen)
+    setPlan('yearly')
+    setCheckoutAfterSuccess(true)
+    const id = window.setTimeout(() => document.getElementById('checkout')?.scrollIntoView({ behavior: 'instant', block: 'start' }), 60)
+    return () => window.clearTimeout(id)
+  }, [search, tiersState, tierCfg])
 
   const planRef = useRef(plan)
   planRef.current = plan
