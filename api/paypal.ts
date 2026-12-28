@@ -14722,6 +14722,40 @@ async function handleAdminYtdlpLatest(req: VercelRequest, res: VercelResponse) {
   return res.status(200).json({ ok: true, latest: await latestYtdlpVersion() })
 }
 
+// ── Offers in the desktop app (appConfig/global `promo`) ─────────────
+const PROMO_TABS = ['sync', 'music-editor', 'revisions', 'deliveries', 'timetrack']
+function cleanSay(v: unknown): { title: string; text: string } | null {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  const title = typeof o.title === 'string' ? o.title.trim() : ''
+  const text = typeof o.text === 'string' ? o.text.trim() : ''
+  return title && text && title.length <= 60 && text.length <= 160 ? { title, text } : null
+}
+/** Only known fields, in range; null when something is wrong. */
+function cleanPromo(raw: unknown): Record<string, unknown> | null {
+  const obj = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  const when = (o: Record<string, unknown>) => {
+    const every = Number(o.every)
+    const after = Number(o.after)
+    if (!(every >= 1 && every <= 365) || !(after >= 0 && after <= 600)) return null
+    if (o.unit !== 'hours' && o.unit !== 'days') return null
+    return { on: o.on === true, every: Math.round(every), unit: o.unit, after: Math.round(after) }
+  }
+  const big = obj(obj(raw).big)
+  const tab = obj(obj(raw).tab)
+  const bigWhen = when(big)
+  const bigSay = cleanSay(big)
+  const tabWhen = when(tab)
+  if (!bigWhen || !bigSay || !tabWhen) return null
+  const tools: Record<string, unknown> = {}
+  for (const id of PROMO_TABS) {
+    const t = obj(obj(tab.tools)[id])
+    const say = cleanSay(t)
+    if (!say) return null
+    tools[id] = { on: t.on === true, ...say }
+  }
+  return { big: { ...bigWhen, ...bigSay }, tab: { ...tabWhen, basicToo: tab.basicToo === true, tools } }
+}
+
 async function handleAdminGetAppConfig(
   req: VercelRequest,
   res: VercelResponse,
@@ -14818,6 +14852,8 @@ async function handleAdminGetAppConfig(
     // The yt-dlp version computers with an older copy should fetch (desktop
     // 1.9.561+). '' = each app uses the copy it was packed with.
     ytdlpApproved: typeof d.ytdlpApproved === 'string' ? d.ytdlpApproved : '',
+    // Offers in the app for whoever has no plan (desktop 1.9.600+); null = never set.
+    promo: cleanPromo((d as { promo?: unknown }).promo),
   })
 }
 
@@ -14849,6 +14885,8 @@ async function handleAdminSetAppConfig(
     rtdbMonthlyCapMb?: number
     rtdbAutoBlock?: boolean
     rtdbBlocked?: boolean
+    promo?: unknown
+    promoShow?: unknown
   }
   const patch: Record<string, unknown> = {}
   // Sensitive fields go to the admin-only adminConfig/global, NOT the
@@ -14901,6 +14939,27 @@ async function handleAdminSetAppConfig(
         .json({ ok: false, error: 'לא נמצאה גירסה רשמית כזאת של רכיב ההורדה' })
     }
     patch.ytdlpApproved = v
+  }
+  if (body.promo !== undefined) {
+    const promo = cleanPromo(body.promo)
+    if (!promo) {
+      return res.status(400).json({
+        ok: false,
+        error: 'הגדרת הפרסומות לא תקינה. צריך תדירות בין 1 ל־365, המתנה עד 600 דקות, וכותרת וטקסט לכל פרסומת.',
+      })
+    }
+    patch.promo = promo
+  }
+  // "Show it on mine now": every open app hears of it, only an admin's account shows it,
+  // and only for two minutes. The time is the server's.
+  if (body.promoShow !== undefined) {
+    const s = (body.promoShow || {}) as Record<string, unknown>
+    const say = cleanSay(s)
+    const kind = s.kind === 'big' || s.kind === 'tab' ? s.kind : null
+    if (!say || !kind || !PROMO_TABS.includes(String(s.tab))) {
+      return res.status(400).json({ ok: false, error: 'חסרים כותרת או טקסט לפרסומת' })
+    }
+    patch.promoShow = { kind, tab: String(s.tab), ...say, at: Date.now() }
   }
   // Logs/DevTools password for the desktop Ctrl+Shift+1 shortcut —
   // admin-only (verified server-side via verify-logs-password).

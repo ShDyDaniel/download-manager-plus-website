@@ -1,3 +1,4 @@
+import PromoCard from './PromoCard'
 import { useEffect, useRef, useState } from 'react'
 import {
   Loader2,
@@ -200,6 +201,7 @@ export default function SettingsTab({
         </div>
       )}
       <AppConfigCard onErr={handleErr} />
+      <PromoCard onErr={handleErr} />
       <PopupCard onErr={handleErr} />
       <PasskeysCard onErr={handleErr} />
       <LegalCard kind="terms" title="תנאי שימוש" onErr={handleErr} />

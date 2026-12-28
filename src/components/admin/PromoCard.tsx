@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { Megaphone } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Loader2, Megaphone } from 'lucide-react'
+import { adminApi } from '../../lib/adminApi'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
@@ -11,11 +12,14 @@ import revisions from '@/assets/promo/revisions.jpg'
 import deliveries from '@/assets/promo/deliveries.jpg'
 import timetrack from '@/assets/promo/timetrack.jpg'
 
-/** The offer that comes up in the app, now and then, for whoever has no plan
- *  (Promo.tsx in the app; kept in appConfig/global as `promo`). */
-export type PromoTool = { on: boolean; title: string; text: string }
+/** Offers inside the desktop app, for whoever has no plan. Kept in appConfig/global as
+ *  `promo`; the app reads it live (desktop: src/lib/promo.ts, same shape and defaults). */
+export type Say = { title: string; text: string }
 type When = { on: boolean; every: number; unit: 'hours' | 'days'; after: number }
-export type PromoConfig = When & { basicToo: boolean; tools: Record<string, PromoTool>; big: When & { title: string; text: string } }
+export type PromoConfig = {
+  big: When & Say
+  tab: When & { basicToo: boolean; tools: Record<string, Say & { on: boolean }> }
+}
 
 const TOOLS = [
   { id: 'sync', name: 'סנכרון אוטומטי', pic: sync },
@@ -25,40 +29,93 @@ const TOOLS = [
   { id: 'timetrack', name: 'זמן עבודה', pic: timetrack },
 ]
 
-export const PROMO_DEFAULT: PromoConfig = {
-  on: true,
-  every: 3,
-  unit: 'days',
-  after: 10,
-  basicToo: false,
-  big: { on: true, every: 14, unit: 'days', after: 10, title: 'פחות עבודה מסביב, יותר עריכה', text: 'פריימליין מרכזת במקום אחד את כל מה שקורה לפני העריכה ואחריה.' },
-  tools: {
-    sync: { on: true, title: 'עדיין מסנכרנים ביד?', text: 'המצלמות והמיקרופונים מסתדרים לבד לפי הסאונד, וחוזרים כטיימליין מוכן.' },
-    'music-editor': { on: true, title: 'צריכים רק את השירה?', text: 'כל שיר מתפרק לשירה, תופים, בס ושאר הכלים, כל אחד בקובץ משלו.' },
-    revisions: { on: true, title: 'עוד תיקון בהודעה קולית?', text: 'הלקוח עוצר את הסרטון ומסמן על הפריים. ההערה מגיעה אליכם עם הזמן המדויק.' },
-    deliveries: { on: true, title: 'הלקוח לא מצליח להוריד?', text: 'שולחים קישור אחד. הוא צופה ומוריד מהטלפון או מהמחשב, בלי להירשם.' },
-    timetrack: { on: true, title: 'כמה שעות עבדתם השבוע?', text: 'השעות נספרות לבד בזמן העריכה, ובסוף יש דוח מוכן ללקוח.' },
+const DEFAULT: PromoConfig = {
+  big: { on: false, every: 14, unit: 'days', after: 10, title: 'פחות עבודה מסביב, יותר עריכה', text: 'פריימליין מרכזת במקום אחד את כל מה שקורה לפני העריכה ואחריה.' },
+  tab: {
+    on: false,
+    every: 3,
+    unit: 'days',
+    after: 10,
+    basicToo: false,
+    tools: {
+      sync: { on: true, title: 'עדיין מסנכרנים ביד?', text: 'המצלמות והמיקרופונים מסתדרים לבד לפי הסאונד, וחוזרים כטיימליין מוכן.' },
+      'music-editor': { on: true, title: 'צריכים רק את השירה?', text: 'כל שיר מתפרק לשירה, תופים, בס ושאר הכלים, כל אחד בקובץ משלו.' },
+      revisions: { on: true, title: 'עוד תיקון בהודעה קולית?', text: 'הלקוח עוצר את הסרטון ומסמן על הפריים. ההערה מגיעה אליכם עם הזמן המדויק.' },
+      deliveries: { on: true, title: 'הלקוח לא מצליח להוריד?', text: 'שולחים קישור אחד. הוא צופה ומוריד מהטלפון או מהמחשב, בלי להירשם.' },
+      timetrack: { on: true, title: 'כמה שעות עבדתם השבוע?', text: 'השעות נספרות לבד בזמן העריכה, ובסוף יש דוח מוכן ללקוח.' },
+    },
   },
 }
+function filled(p?: Partial<PromoConfig> | null): PromoConfig {
+  const tools = p?.tab?.tools ?? {}
+  return {
+    big: { ...DEFAULT.big, ...p?.big },
+    tab: { ...DEFAULT.tab, ...p?.tab, tools: Object.fromEntries(TOOLS.map((t) => [t.id, { ...DEFAULT.tab.tools[t.id], ...tools[t.id] }])) },
+  }
+}
 
-export default function PromoCard() {
-  const [c, setC] = useState(PROMO_DEFAULT)
+export default function PromoCard({ onErr }: { onErr: (e: unknown) => void }) {
+  const [c, setC] = useState<PromoConfig | null>(null)
+  const [kept, setKept] = useState('')
   const [at, setAt] = useState('sync')
-  const set = (p: Partial<PromoConfig>) => setC((x) => ({ ...x, ...p }))
-  const big = (p: Partial<PromoConfig['big']>) => setC((x) => ({ ...x, big: { ...x.big, ...p } }))
-  const tool = (id: string, p: Partial<PromoTool>) => setC((x) => ({ ...x, tools: { ...x.tools, [id]: { ...x.tools[id], ...p } } }))
-  const now = c.tools[at], pic = TOOLS.find((t) => t.id === at)!.pic
+  const [busy, setBusy] = useState('')
+  const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null)
+  useEffect(() => {
+    adminApi<{ promo?: Partial<PromoConfig> | null }>('admin-get-app-config').then((r) => {
+      const now = filled(r.promo)
+      setC(now)
+      setKept(JSON.stringify(now))
+    }, onErr)
+    // Once; onErr is a new function at every draw of the parent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  if (!c)
+    return (
+      <div className="flex justify-center rounded-2xl border border-border bg-card py-8">
+        <Loader2 className="h-5 w-5 animate-spin text-fg-muted" />
+      </div>
+    )
+  const dirty = JSON.stringify(c) !== kept
+  const set = (p: Partial<PromoConfig['tab']>) => change((x) => ({ ...x, tab: { ...x.tab, ...p } }))
+  function change(f: (x: PromoConfig) => PromoConfig) {
+    setMsg(null)
+    setC((x) => x && f(x))
+  }
+  async function send(what: string, body: Record<string, unknown>, done: string) {
+    setBusy(what)
+    setMsg(null)
+    try {
+      await adminApi('admin-set-app-config', body)
+      setMsg({ text: done })
+      return true
+    } catch (e) {
+      const error = e as Error & { code?: string }
+      if (error.code === 'auth') onErr(error)
+      else setMsg({ text: error.message || 'השמירה נכשלה', bad: true })
+      return false
+    } finally {
+      setBusy('')
+    }
+  }
+  const save = async () => (await send('save', { promo: c }, 'נשמר. התוכנות הפתוחות מתעדכנות לבד.')) && setKept(JSON.stringify(c))
+  const show = (kind: 'big' | 'tab') => {
+    const { title, text } = kind === 'big' ? c.big : c.tab.tools[at]
+    void send(kind, { promoShow: { kind, tab: at, title, text } }, 'נשלח. הפרסומת עולה עכשיו בתוכנה הפתוחה שלך.')
+  }
+  const big = (p: Partial<PromoConfig['big']>) => change((x) => ({ ...x, big: { ...x.big, ...p } }))
+  const tool = (id: string, p: Partial<Say & { on: boolean }>) => change((x) => ({ ...x, tab: { ...x.tab, tools: { ...x.tab.tools, [id]: { ...x.tab.tools[id], ...p } } } }))
+  const now = c.tab.tools[at], pic = TOOLS.find((t) => t.id === at)!.pic
   return (
     <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
       <div className="flex items-center gap-3">
         <Megaphone className="h-6 w-6 shrink-0 text-primary" />
         <div className="min-w-0">
           <h3 className="text-lg font-bold font-display text-fg">פרסומות בתוכנה</h3>
-          <p className="text-xs text-fg-muted">רק למי שאין לו מנוי או ניסיון פעיל. אף פעם לא שתיים באותו יום, ולא באמצע עבודה.</p>
+          <p className="text-xs text-fg-muted">רק למי שאין לו מנוי או ניסיון פעיל, ולא באמצע עבודה. הגדולה והקטנה לא עולות באותו יום.</p>
         </div>
       </div>
 
-      <Kind name="על כל החלון" about="מציעה את פריימליין עצמה, וכל הכלים מתחלפים בה" on={c.big.on} onOn={(on) => big({ on })}>
+      <Kind name="על כל החלון" about="מציעה את פריימליין עצמה, וכל הכלים מתחלפים בה" on={c.big.on} onOn={(on) => big({ on })} busy={!!busy} onShow={() => show('big')}>
         <div className="grid items-start gap-5 lg:grid-cols-[1fr_330px]">
           <div className="space-y-3">
             <Pace when={c.big} set={big} />
@@ -79,17 +136,17 @@ export default function PromoCard() {
         </div>
       </Kind>
 
-      <Kind name="מעל טאב" about="הזמנה קטנה להכיר כלי אחד, כל פעם אחר" on={c.on} onOn={(on) => set({ on })}>
+      <Kind name="מעל טאב" about="הזמנה קטנה להכיר כלי אחד, כל פעם אחר" on={c.tab.on} onOn={(on) => set({ on })} busy={!!busy} onShow={() => show('tab')}>
         <div className="grid items-start gap-5 lg:grid-cols-[1fr_330px]">
           <div className="space-y-3">
-            <Pace when={c} set={set} />
+            <Pace when={c.tab} set={set} />
             <label className="flex cursor-pointer items-center gap-2.5 text-sm text-fg">
-              <Switch checked={c.basicToo} onCheckedChange={(basicToo) => set({ basicToo })} />
+              <Switch checked={c.tab.basicToo} onCheckedChange={(basicToo) => set({ basicToo })} />
               גם למסלול Basic, רק על סנכרון
             </label>
             <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
               {TOOLS.map((t) => {
-                const x = c.tools[t.id], open = at === t.id
+                const x = c.tab.tools[t.id], open = at === t.id
                 return (
                   <li key={t.id} className={cn(open && 'bg-bg-elevated')}>
                     <div className="flex items-center gap-3 px-3 py-2.5">
@@ -127,12 +184,22 @@ export default function PromoCard() {
         </div>
       </Kind>
 
-      <Button>שמירה</Button>
+      <div className="flex items-center gap-4">
+        <Button onClick={() => void save()} disabled={!dirty || !!busy} className="gap-2">
+          {busy === 'save' && <Loader2 className="h-4 w-4 animate-spin" />}
+          שמירה
+        </Button>
+        {msg ? (
+          <span role="status" className={cn('text-sm', msg.bad ? 'text-destructive' : 'text-fg-secondary')}>{msg.text}</span>
+        ) : (
+          dirty && <span className="text-sm text-fg-muted">יש שינויים שלא נשמרו</span>
+        )}
+      </div>
     </div>
   )
 }
 
-function Kind({ name, about, on, onOn, children }: { name: string; about: string; on: boolean; onOn: (v: boolean) => void; children: React.ReactNode }) {
+function Kind({ name, about, on, onOn, busy, onShow, children }: { name: string; about: string; on: boolean; onOn: (v: boolean) => void; busy: boolean; onShow: () => void; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border border-border p-4">
       <div className="flex items-center gap-3">
@@ -141,7 +208,7 @@ function Kind({ name, about, on, onOn, children }: { name: string; about: string
           <h4 className="text-sm font-bold text-fg">{name}</h4>
           <p className="text-xs text-fg-muted">{about}</p>
         </div>
-        <Button variant="ghost" className="shrink-0 text-xs">הצגה עכשיו אצלי</Button>
+        <Button variant="ghost" className="shrink-0 text-xs" disabled={busy} onClick={onShow}>הצגה עכשיו אצלי</Button>
       </div>
       <div className={cn('mt-4', !on && 'pointer-events-none opacity-45')}>{children}</div>
     </section>
