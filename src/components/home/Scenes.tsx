@@ -109,6 +109,7 @@ function Quote() {
 function Sorted() {
   return (
     <Scene tool="downloads" className="wide cut">
+      <Marks />
       <Live tool="downloads" />
       <div className="words">
         <h2>כל קובץ הולך למקום שלו</h2>
@@ -306,6 +307,7 @@ export function Marked({ more }: { /** leads to the page of the tool */ more?: b
 export function Handed() {
   return (
     <Scene tool="deliveries" className="wide cut left">
+      <Marks />
       <Live tool="deliveries" />
       <div className="words">
         <h2>קישור אחד, והסרטון אצלו</h2>

@@ -315,7 +315,11 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 .fl .cut .live::after{content:"";position:absolute;inset:0;z-index:1;background:var(--cu);clip-path:polygon(calc(100% - var(--w)) 0,100% 0,var(--b) 100%,calc(var(--b) - var(--w)) 100%)}
 .fl .cut.left .live{inset:0 0 var(--bar,0rem) calc(100% - var(--a));clip-path:polygon(calc(100% - var(--b)) 0,100% 0,100% 100%,0 100%)}
 .fl .cut.left .live::after{clip-path:polygon(calc(100% - var(--b)) 0,calc(100% - var(--b) + var(--w)) 0,var(--w) 100%,0 100%)}
-@media (max-width:1000px){.fl .scene.wide.cut .live{inset:0;bottom:auto;height:54%;clip-path:polygon(0 0,100% 0,100% calc(100% - 4rem),0 100%);-webkit-mask-image:none;mask-image:none}
+/* the marks behind the words, hardly there */
+.fl .cut .marks{position:absolute;z-index:-1;inset:0 0 var(--bar,0rem) 36%;opacity:.3;-webkit-mask-image:none;mask-image:none}
+.fl .cut.left .marks{inset:0 36% var(--bar,0rem) 0}
+@media (max-width:1000px){.fl .scene.wide.cut .marks{inset:42% 0 0}
+.fl .scene.wide.cut .live{inset:0;bottom:auto;height:54%;clip-path:polygon(0 0,100% 0,100% calc(100% - 4rem),0 100%);-webkit-mask-image:none;mask-image:none}
 .fl .scene.wide.cut .live::after{clip-path:polygon(0 calc(100% - var(--w)),100% calc(100% - 4rem - var(--w)),100% calc(100% - 4rem),0 100%)}
 }
 /* the mark, small and many (components/live/Marks.tsx), strongest at the edges */
