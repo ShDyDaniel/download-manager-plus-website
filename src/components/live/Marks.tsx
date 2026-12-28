@@ -1,29 +1,32 @@
 import { useEffect, useRef } from "react";
 import { quiet } from "./quiet";
 
-/** The mark as the app draws behind work: only the outside of its lines. In its own 1024 units. */
-const FILM = (() => {
+/** The mark as the app draws behind work: only its lines. In its own 1024 units. It is
+ *  small here, so its holes and points are dots and not rings, which would run together. */
+const LINES = (() => {
   const p = new Path2D();
-  p.roundRect(51, 130, 922, 765, 69);
-  p.roundRect(102, 286, 820, 452, 41);
-  for (const y of [169, 777]) for (let i = 0; i < 5; i++) p.roundRect(116 + 175 * i, y, 92, 78, 24);
-  for (const x of [234, 415, 597]) {
-    p.moveTo(x + 46, 512);
-    p.arc(x, 512, 46, 0, 7);
+  p.roundRect(51, 130, 922, 765, 80);
+  p.roundRect(102, 306, 820, 412, 30);
+  p.moveTo(220, 512);
+  p.lineTo(690, 512);
+  return p;
+})();
+const DOTS = (() => {
+  const p = new Path2D();
+  for (const y of [184, 784]) for (let i = 0; i < 5; i++) p.rect(130 + 175 * i, y, 64, 56);
+  for (const x of [240, 415, 590]) {
+    p.moveTo(x + 50, 512);
+    p.arc(x, 512, 50, 0, 7);
   }
-  for (const [a, b] of [[280, 369], [461, 551], [643, 701]]) {
-    p.moveTo(a, 512);
-    p.lineTo(b, 512);
-  }
-  p.moveTo(701, 430);
-  p.lineTo(851, 512);
-  p.lineTo(701, 594);
+  p.moveTo(690, 425);
+  p.lineTo(850, 512);
+  p.lineTo(690, 599);
   p.closePath();
   return p;
 })();
-const WIDE = 52, STEP = 92, ROW = 66, TILT = -0.44, PACE = 11;
-/** One in nineteen is lit, far from the next one. */
-const lit = (row: number, n: number) => (((n * 3 + row * 7) % 19) + 19) % 19 === 0;
+const WIDE = 26, STEP = 46, ROW = 33, TILT = -0.44, PACE = 8;
+/** One in fifty three is lit, far from the next one. */
+const lit = (row: number, n: number) => (((n * 5 + row * 14) % 53) + 53) % 53 === 0;
 
 /** Behind the prices: the mark, small and many, going slowly on a slant from the top right
  *  corner to the bottom left one. */
@@ -41,9 +44,10 @@ export function Marks() {
       g.scale(k * d, k * d);
       g.translate(-512, -512);
       g.strokeStyle = ink;
-      g.lineWidth = 1 / k;
-      g.lineJoin = "round";
-      g.stroke(FILM);
+      g.fillStyle = ink;
+      g.lineWidth = 0.9 / k;
+      g.stroke(LINES);
+      g.fill(DOTS);
       return e;
     };
     const draw = (ms: number) => {
