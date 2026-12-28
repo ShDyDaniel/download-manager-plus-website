@@ -250,7 +250,7 @@ export function PayArea({
       )}
       {gate ? (
         <>
-          <p className="gate" role="status">
+          <p className="pay-wait" role="status">
             {gate}
           </p>
           <div className="pp-btn" aria-hidden>
