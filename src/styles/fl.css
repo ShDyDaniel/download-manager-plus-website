@@ -303,6 +303,9 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 .fl .live>.coming{animation:liveIn 1s ease-out}
 .fl .live>.going{animation:liveIn 1s ease-in reverse forwards}
 @keyframes liveIn{from{opacity:0}}
+/* the mark, small and many (components/live/Marks.tsx), strongest at the edges */
+.fl .marks{-webkit-mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%);mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%)}
+.fl .marks canvas{display:block;width:100%;height:100%}
 /* a part of a real screen of the app */
 .fl .part{position:relative;overflow:hidden;border-radius:0.625rem;background:var(--bg);box-shadow:0 0 0 0.0625rem #3f3f45}
 .fl .part img{position:absolute;max-width:none}

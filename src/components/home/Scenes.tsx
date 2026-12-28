@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Link } from 'react-router-dom'
 import { FlipClock } from '../live/Flip'
 import { Live } from '../live/Live'
+import { Marks } from '../live/Marks'
 import { quiet } from '../live/quiet'
 import { photoUrl } from '../live/photos'
 import type { ToolKey } from '../site/tools'
@@ -55,6 +56,7 @@ function Quote() {
   const vat = Math.round(sum * 0.18)
   return (
     <Scene tool="quotes">
+      <Marks />
       <div className="words">
         <h2>הצעת מחיר לפני שהלקוח מתקרר</h2>
         <p>המחירון כבר מכיר את השוק בישראל, ואם לא בטוחים כמה לבקש, יש יועץ. מסמנים מה כולל הפרויקט, והמסמך נכתב לבד. נסו:</p>

@@ -1559,9 +1559,7 @@ export function BuyPage() {
   return (
     <PaymentContext.Provider value={payment}>
     <FlPage name="buy" title="מחירים">
-      <div className="back">
-        <Marks />
-      </div>
+      <Marks />
       <div className="wrap">
         <header className="phero">
           <h1 className="display">המחירים</h1>

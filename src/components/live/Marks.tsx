@@ -28,8 +28,8 @@ const WIDE = 26, STEP = 46, ROW = 33, TILT = -0.44, PACE = 8;
 /** One in fifty three is lit, far from the next one. */
 const lit = (row: number, n: number) => (((n * 5 + row * 14) % 53) + 53) % 53 === 0;
 
-/** Behind the prices: the mark, small and many, going slowly on a slant from the top right
- *  corner to the bottom left one. */
+/** Behind the prices and the quote: the mark, small and many, going slowly on a slant from the
+ *  top right corner to the bottom left one. It goes only while it is on the screen. */
 export function Marks() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -75,12 +75,23 @@ export function Marks() {
       draw(performance.now());
     });
     see.observe(el);
+    let seen = false;
+    const near = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting === seen) return;
+      seen = e.isIntersecting;
+      cancelAnimationFrame(frame);
+      if (seen && !still) frame = requestAnimationFrame(go);
+    });
+    near.observe(el);
     const go = (ms: number) => {
       frame = requestAnimationFrame(go);
       if (ms - last >= 24) draw(ms);
     };
-    if (!still) frame = requestAnimationFrame(go);
-    return () => (cancelAnimationFrame(frame), see.disconnect());
+    return () => (cancelAnimationFrame(frame), see.disconnect(), near.disconnect());
   }, []);
-  return <canvas ref={ref} aria-hidden />;
+  return (
+    <div className="marks" aria-hidden>
+      <canvas ref={ref} />
+    </div>
+  );
 }

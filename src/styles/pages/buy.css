@@ -2,12 +2,10 @@
 .fl .pg-buy [data-seg-show][hidden]{display:none!important}
 .fl .pg-buy .sr{position:absolute;width:0.0625rem;height:0.0625rem;padding:0;margin:-0.0625rem;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .fl .pg-buy .phero{padding-bottom:1.5rem}
-/* The mark, small and many (components/live/Marks.tsx), strongest at the edges; it stays
-   while the page goes over it. No layer of its own for the page: its windows open over the
+/* The mark, small and many (components/live/Marks.tsx); it stays while the page goes over it. No layer of its own for the page: its windows open over the
    header. */
 .fl .pg-buy{overflow-x:clip}
-.fl .pg-buy .back{position:sticky;top:4rem;height:calc(100svh - 4rem);margin-bottom:calc(4rem - 100svh);-webkit-mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%);mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%)}
-.fl .pg-buy .back canvas{display:block;width:100%;height:100%}
+.fl .pg-buy .marks{position:sticky;top:4rem;height:calc(100svh - 4rem);margin-bottom:calc(4rem - 100svh)}
 .fl .pg-buy>.wrap{position:relative}
 .fl .pg-buy .phero>*{width:fit-content;background:var(--bg);box-shadow:0 0 1.25rem 1rem var(--bg)}
 /* and it ends where the page ends */
