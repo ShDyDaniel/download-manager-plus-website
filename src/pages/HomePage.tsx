@@ -6,6 +6,7 @@ import { TOOLS, type ToolKey } from '../components/site/tools'
 import { Scenes } from '../components/home/Scenes'
 import { Underline } from '../components/home/Underline'
 import { Live } from '../components/live/Live'
+import { Marks } from '../components/live/Marks'
 import { quiet } from '../components/live/quiet'
 import { tierPrice, type Tier } from '../lib/tiers'
 import { useLiveTiers } from '../lib/liveTiers'
@@ -69,6 +70,7 @@ export function HomePage() {
     <FlPage name="home">
       <div className="show" id="features" ref={show}>
         <div className="opening cut">
+          <Marks />
           <Live tool={TOOLS[turn].key} />
           <div className="title">
             <h1>
