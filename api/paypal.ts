@@ -12451,6 +12451,14 @@ async function handleAdminListUsers(req: VercelRequest, res: VercelResponse) {
     uid: d.id,
   }))
 
+  // Whoever is only marked as blocked (from before a block also closed the sign-in, or by
+  // the quota audit) is closed as soon as somebody looks at the list.
+  const open = usersSnap.docs.filter((d) => {
+    const u = d.data() as Record<string, unknown>
+    return u.blocked === true && u.blockApplied !== true && !isSeatAdmin(String(u.email || ''), u)
+  })
+  await Promise.all(open.map((d) => applyBlock(d.id).catch((e) => console.error('[block] from the list:', d.id, e))))
+
   // uid → the key they've redeemed (for the Pro badge + key chip).
   const keysByUid: Record<string, unknown> = {}
   for (const k of keysSnap.docs) {
@@ -13896,7 +13904,11 @@ async function handleDeviceClaim(req: VercelRequest, res: VercelResponse) {
 
   // A blocked account, or another one on a blocked account's computer or mailbox.
   // `device_blocked` is what every version of the app already knows to show.
-  if (user.blocked === true) return res.status(403).json({ ok: false, error: 'device_blocked' })
+  if (user.blocked === true) {
+    // Marked before a block closed the sign-in too: closed now, at the first contact.
+    if (user.blockApplied !== true) await applyBlock(who.uid)
+    return res.status(403).json({ ok: false, error: 'device_blocked' })
+  }
   const ban = await banOf({ deviceId, email: who.email }, who.uid)
   if (ban) {
     if (user.bannedBy !== ban.uid) {

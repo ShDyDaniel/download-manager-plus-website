@@ -17,7 +17,7 @@ type R = { status: number; json: Record<string, any> }
 const call = (h: typeof revisions, action: string, body: object): Promise<R> =>
   new Promise((resolve, reject) => {
     const out: R = { status: 200, json: {} }
-    const res: any = { setHeader: () => res, getHeader: () => undefined, status: (n: number) => ((out.status = n), res), json: (j: R['json']) => ((out.json = j), resolve(out), res), send: () => (resolve(out), res), end: () => (resolve(out), res) }
+    const res: any = { statusCode: 200, setHeader: () => res, getHeader: () => undefined, status: (n: number) => ((out.status = res.statusCode = n), res), json: (j: R['json']) => ((out.json = j), resolve(out), res), send: () => (resolve(out), res), end: () => (resolve(out), res) }
     h({ method: 'POST', query: { action }, headers: {}, body }, res).catch(reject)
   })
 const PC = 'a'.repeat(32), PC2 = 'b'.repeat(32), OTHER = 'c'.repeat(32)
@@ -141,6 +141,37 @@ test('at night: what was only marked is closed, and a mark that vanished comes b
   await admin(false)
   assert.deepEqual((await nightly()).json, { ok: true, applied: 0, restored: 0, failed: 0 })
   assert.equal((await auth.getUser(BAD.uid)).disabled, false)
+})
+
+test('whoever was marked before is closed when the panel is opened, or at the first contact', async () => {
+  await db.doc(`users/${BAD.uid}`).update({ blocked: true })
+  assert.equal((await w.api('admin-list-users', await w.adminBody({}))).status, 200)
+  assert.equal((await auth.getUser(BAD.uid)).disabled, true)
+  await db.doc(`users/${GOOD.uid}`).update({ blocked: true })
+  assert.equal((await claim(GOOD, OTHER)).status, 403)
+  assert.equal((await auth.getUser(GOOD.uid)).disabled, true)
+})
+
+test('the app asks if the account is open: yes, blocked, or nobody, and the answer is signed', async () => {
+  const crypto = await import('node:crypto')
+  const key = crypto.createPublicKey({ key: Buffer.from((await call(revisions, 'answer-key', {})).json.key, 'base64'), format: 'der', type: 'spki' })
+  const ask = async (action: string, body: object) => {
+    const nonce = crypto.randomBytes(16).toString('hex'), r = await call(revisions, action, { ...body, nonce })
+    const good = (n = nonce, status = r.status, said = r.json.said) => crypto.verify(null, Buffer.from(`${action}\n${n}\n${status}\n${said}`), key, Buffer.from(r.json.sig, 'base64'))
+    assert.equal(good(), true)
+    assert.deepEqual([good('0'.repeat(32)), good(nonce, 299), good(nonce, r.status, '{"ok":true,"x":1}')], [false, false, false])
+    return [r.status, JSON.parse(r.json.said)]
+  }
+  const t = app(BAD)
+  assert.deepEqual(await ask('account-open', t), [200, { ok: true }])
+  assert.equal((await ask('check-pro', t))[1].tier, 'free')
+  assert.equal((await ask('account-open', { idToken: 'x.y.z' }))[0], 401)
+  assert.equal((await ask('account-open', site(BAD)))[0], 401)
+  await admin(true)
+  const [status, said] = await ask('account-open', t)
+  assert.deepEqual([status, said.blocked], [403, true])
+  // Without the number the answer is as it was, for the versions that are out.
+  assert.equal((await call(revisions, 'check-pro', app(GOOD))).json.tier, 'free')
 })
 
 test('a subscription that goes on charging is said, in the panel and in Telegram', async () => {

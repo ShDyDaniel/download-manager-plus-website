@@ -10558,9 +10558,61 @@ async function handleHistorySync(req: VercelRequest, res: VercelResponse) {
   })
 }
 
+/* ──────────────────────────────────────────────────────────────
+ *  Signed answers
+ *
+ *  The desktop app does nothing without our word that the account is open. On some
+ *  computers every connection is opened on the way by a filter, so the app can't tell
+ *  our server from another by its certificate. It sends a random number, and the answer
+ *  is signed over it: nobody else can write such an answer, nor give an old one again.
+ *  The private key is made from the server's secret; the app holds only the public one
+ *  (action=answer-key). Changing RENEW_TOKEN_SECRET changes it, and then only those
+ *  computers need a new version of the app.
+ * ────────────────────────────────────────────────────────────── */
+const SIGNED_ACTIONS = new Set([
+  'account-open',
+  'check-pro',
+  'quote-consume',
+  'transcription-quota-grant',
+  'transcription-quota-settle',
+  'music-quota-consume',
+  'music-quota-refund',
+])
+let answerKey: crypto.KeyObject | null = null
+function answerSigningKey(): crypto.KeyObject {
+  if (!answerKey) {
+    const seed = crypto.createHmac('sha256', hmacSecret()).update('answer-sign-v1').digest()
+    const der = Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), seed])
+    answerKey = crypto.createPrivateKey({ key: der, format: 'der', type: 'pkcs8' })
+  }
+  return answerKey
+}
+function signAnswers(req: VercelRequest, res: VercelResponse, action: string): void {
+  const nonce = String(((req.body || {}) as { nonce?: unknown }).nonce || '')
+  if (!SIGNED_ACTIONS.has(action) || !/^[0-9a-f]{32}$/.test(nonce)) return
+  const send = res.json.bind(res)
+  res.json = ((body: unknown) => {
+    const text = JSON.stringify(body)
+    const said = `${action}\n${nonce}\n${res.statusCode}\n${text}`
+    return send({ said: text, sig: crypto.sign(null, Buffer.from(said), answerSigningKey()).toString('base64') })
+  }) as typeof res.json
+}
+
+/** action=account-open → is this sign-in still good. Asked every few minutes by every app
+ *  that is open, so it reads nothing from the database: a blocked account is closed at
+ *  Google's sign-in, and that is what is asked. */
+async function handleAccountOpen(req: VercelRequest, res: VercelResponse) {
+  const idToken = String((req.body || {}).idToken || '').trim()
+  if (await verifyFirebaseIdToken(idToken)) return res.status(200).json({ ok: true })
+  const uid = await closedUid(idToken)
+  if (uid && (await refusedAsBlocked(res, uid))) return
+  return res.status(401).json({ ok: false, error: 'unauthorized' })
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   recordVercelInvocation()
   const action = String(req.query.action || '').trim()
+  signAnswers(req, res, action)
   // Maintenance mode: block all revision traffic except the admin
   // dashboard's own status read.
   if (!KILL_ALLOW_REVISIONS.has(action) && (await isSiteKilledRev())) {
@@ -10588,6 +10640,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return await handleAccessToken(req, res)
       case 'oauth-status':
         return await handleOauthStatus(req, res)
+      case 'account-open':
+        return await handleAccountOpen(req, res)
+      case 'answer-key':
+        return res.status(200).json({
+          ok: true,
+          key: crypto.createPublicKey(answerSigningKey()).export({ format: 'der', type: 'spki' }).toString('base64'),
+        })
       case 'check-pro':
         return await handleCheckPro(req, res)
       case 'oauth-disconnect':
