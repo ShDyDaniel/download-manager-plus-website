@@ -260,43 +260,12 @@ async function sendReminderEmail(
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
   })
-  const dateStr = formatExpiryHebrew(expiresAt)
-  const days = daysUntil(expiresAt)
-  const daysWord = days === 1 ? 'יום אחד' : `${days} ימים`
-  // Name the actual plan when we know it (e.g. "מנוי Pro"); fall back to the
-  // generic wording for legacy keys with no tier stamped.
-  const tierName = tier ? TIER_LABEL_REMINDER[String(tier).toLowerCase()] : ''
-  const planPhrase = tierName ? `מנוי ${tierName}` : 'המנוי'
-  const html = renderEmail({
-    heading: `⏳ ${planPhrase} שלך עומד להסתיים`,
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-        ${tierName ? `מפתח <strong>${tierName}</strong>` : 'המפתח'} שלך לתוכנה <strong>פריימליין</strong> פג בעוד <strong>${daysWord}</strong> (${dateStr}).
-      </p>
-      <p style="font-size:14px;line-height:1.7;margin:0 0 24px;color:#C9BFA8;">
-        לחיצה על הכפתור למטה תעביר אותך לעמוד החידוש. המפתח שלך נשאר אותו דבר, אין מה לעדכן באפליקציה, פשוט מאריכים את התוקף.
-      </p>
-      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 24px;">
-        <tr><td align="center">
-          <a href="${renewUrl}" target="_blank" style="display:inline-block;padding:14px 36px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:15px;">חידוש המנוי 👑</a>
-        </td></tr>
-      </table>
-      <p style="font-size:12px;margin:0 0 6px;color:#8B8170;">
-        או העתיקו את הקישור הבא:
-      </p>
-      <p dir="ltr" style="font-size:11px;line-height:1.5;margin:0;color:#5C5444;word-break:break-all;text-align:left;direction:ltr;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;">
-        ${renewUrl}
-      </p>
-      <p style="font-size:11px;margin:22px 0 0;color:#5C5444;">
-        הקישור תקף ל-${REMINDER_TOKEN_TTL_DAYS} ימים. לא רוצים להמשיך? אל תעשו כלום, המנוי פג מעצמו.
-      </p>
-    `,
-  })
+  const mail = mails.reminder({ url: renewUrl, until: formatExpiryHebrew(expiresAt), days: daysUntil(expiresAt), tier, linkDays: REMINDER_TOKEN_TTL_DAYS })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to,
-    subject: `⏳ ${planPhrase} שלך מסתיים בעוד ${daysWord} · חידוש בלחיצה`,
-    html,
+    subject: mail.subject,
+    html: mail.html,
   })
 }
 
@@ -660,16 +629,15 @@ async function sendAnnualReportEmail(args: {
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
   })
-  // Build the table of charges
   const totalByCurrency: Record<string, number> = {}
-  const rows = args.charges
+  const charges = args.charges
     .slice()
     .sort((a, b) => (a.at || '').localeCompare(b.at || ''))
     .map((c) => {
       const amount = c.amount || 0
-      const cur = c.currency || 'ILS'
-      totalByCurrency[cur] = (totalByCurrency[cur] || 0) + amount
-      const dateStr = c.at
+      const currency = c.currency || 'ILS'
+      totalByCurrency[currency] = Math.round(((totalByCurrency[currency] || 0) + amount) * 100) / 100
+      const date = c.at
         ? new Date(c.at).toLocaleDateString('he-IL', {
             day: '2-digit',
             month: '2-digit',
@@ -677,48 +645,18 @@ async function sendAnnualReportEmail(args: {
             timeZone: 'Asia/Jerusalem',
           })
         : '—'
-      const sym = cur === 'ILS' ? '₪' : cur === 'USD' ? '$' : cur
-      return `<tr><td style="padding:6px 12px;border-bottom:1px solid #2a2a3a;color:#F5EFE6;">${dateStr}</td><td style="padding:6px 12px;border-bottom:1px solid #2a2a3a;color:#D4A574;text-align:left;direction:ltr;">${amount} ${sym}</td></tr>`
+      return { date, amount, currency }
     })
-    .join('')
-  const totalsHtml = Object.entries(totalByCurrency)
-    .map(([cur, amt]) => {
-      const sym = cur === 'ILS' ? '₪' : cur === 'USD' ? '$' : cur
-      return `<strong style="color:#D4A574;">${amt} ${sym}</strong>`
-    })
-    .join(' / ')
-  const html = renderEmail({
-    heading: `סיכום חיובים שנתי · ${args.year}`,
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 18px;color:#C9BFA8;">
-        ריכוז כל החיובים שבוצעו על המנוי שלך ל<strong>פריימליין</strong> במהלך ${args.year}.
-        מסמך זה נשלח אליך אחת לשנה לפי דרישת חוק הגנת הצרכן.
-      </p>
-      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 18px;border:1px solid rgba(245,239,230,0.08);border-radius:8px;overflow:hidden;">
-        <thead>
-          <tr style="background:#16110D;">
-            <th style="padding:10px 12px;text-align:right;color:#8B8170;font-weight:500;font-size:12px;">תאריך</th>
-            <th style="padding:10px 12px;text-align:left;color:#8B8170;font-weight:500;font-size:12px;direction:ltr;">סכום</th>
-          </tr>
-        </thead>
-        <tbody style="font-size:13px;">${rows}</tbody>
-      </table>
-      <p style="margin:14px 0;font-size:14px;color:#F5EFE6;">
-        <strong>סה״כ ${args.year}:</strong> ${totalsHtml}
-      </p>
-      <p style="margin:24px 0 0;font-size:11px;color:#5C5444;">
-        שאלות? תשובה ישירה למייל הזה תגיע לתמיכה.
-      </p>
-      <p style="margin:8px 0 0;font-size:11px;color:#5C5444;">
-        לניהול או ביטול המנוי: <a href="${WEBSITE_BASE}/account" style="color:#D4A574;text-decoration:underline;">החשבון שלי</a>
-      </p>
-    `,
+  const mail = mails.yearly({
+    year: args.year,
+    charges,
+    totals: Object.entries(totalByCurrency).map(([currency, amount]) => ({ currency, amount })),
   })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: args.to,
-    subject: `סיכום חיובים שנתי · ${args.year}`,
-    html,
+    subject: mail.subject,
+    html: mail.html,
   })
 }
 
@@ -1608,11 +1546,7 @@ async function sendPurgeWarningEmail(
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
   })
-  const { subject, html } = buildPurgeWarningEmail({
-    kind,
-    isFinal,
-    purgeAt,
-  })
+  const { subject, html } = mails.purge({ trial: kind === 'trial', last: isFinal, days: daysUntil(purgeAt), date: formatExpiryHebrew(purgeAt) })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to,
@@ -1621,85 +1555,166 @@ async function sendPurgeWarningEmail(
   })
 }
 
-/** Builds the purge-warning email — separate copy for an ended
- *  SUBSCRIPTION vs an ended TRIAL, and a more urgent variant for the
- *  final (3-days-out) notice. Exported-style helper so the admin test
- *  panel can render the exact same templates. */
-export function buildPurgeWarningEmail(args: {
-  kind: 'subscription' | 'trial'
-  isFinal: boolean
-  purgeAt: Date
-}): { subject: string; html: string } {
-  const dateStr = formatExpiryHebrew(args.purgeAt)
-  const days = daysUntil(args.purgeAt)
-  const daysWord = days === 1 ? 'יום אחד' : `${days} ימים`
-  const sourceLine =
-    args.kind === 'trial'
-      ? 'תקופת הניסיון שלך ל<strong>פריימליין</strong> הסתיימה, ואין יותר גישה לסבבי התיקונים שהעלית.'
-      : 'המנוי שלך ל<strong>פריימליין</strong> הסתיים, ואין יותר גישה לסבבי התיקונים שהעלית.'
-  const ctaLabel =
-    args.kind === 'trial' ? 'שדרוג ושמירת הסבבים 👑' : 'חידוש ושמירת הסבבים 👑'
-  const heading = args.isFinal
-    ? '🚨 סבבי התיקונים שלך יימחקו בקרוב'
-    : '⚠️ הגישה הסתיימה · סבבי התיקונים יימחקו בקרוב'
-  const subject = args.isFinal
-    ? `🚨 סבבי התיקונים שלך יימחקו בעוד ${daysWord}`
-    : `⚠️ הגישה הסתיימה · סבבי התיקונים יימחקו בעוד ${daysWord}`
-  const html = renderEmail({
-    heading,
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-        ${sourceLine}
-      </p>
-      <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-        סבבי התיקונים שלך (הסרטונים, התמונות וההקלטות) יימחקו לצמיתות בעוד <strong>${daysWord}</strong> (${dateStr}). ${
-          args.kind === 'trial' ? 'שדרוג למנוי' : 'חידוש המנוי'
-        } לפני התאריך הזה ישמור את כל הסבבים.
-      </p>
-      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:18px 0 24px;">
-        <tr><td align="center">
-          <a href="${WEBSITE_BASE}/buy" target="_blank" style="display:inline-block;padding:14px 36px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:15px;">${ctaLabel}</a>
-        </td></tr>
-      </table>
-      <p style="font-size:12px;margin:0;color:#5C5444;">
-        לא רוצים להמשיך? אין צורך לעשות דבר, סבבי התיקונים יימחקו אוטומטית בתאריך הנ"ל.
-      </p>
-    `,
-  })
-  return { subject, html }
-}
+/* mails: a copy of mails/kit.ts, made by scripts/mails.mjs. Edit it there. */
+const mails = (() => {
+const SITE = 'https://www.framelineapp.com'
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif"
+const HEAD = `'IBM Plex Sans Hebrew',${FONT}`
 
-/* ─────────────────────────────────────────────────────────────
- *  Email template helper. Mirror of the same function in
- *  api/paypal.ts, api/capture.ts, api/reset-password.ts.
- *  Duplicated (not shared) because Vercel's per-function bundler
- *  is unreliable with helper-only modules out of api/.
- * ───────────────────────────────────────────────────────────── */
-function renderEmail(args: { heading: string; contentHtml: string }): string {
-  // Brand palette — kept in sync with api/paypal.ts. See that
-  // file's renderEmail for the rationale.
+const esc = (s: unknown) =>
+  String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const ltr = (s: unknown) => `<span dir="ltr" style="unicode-bidi:isolate;">${s}</span>`
+/** ₪499, $9.5 */
+const money = (n: number | string, currency = 'ILS') =>
+  ltr(`${currency === 'ILS' ? '₪' : currency === 'USD' ? '$' : `${esc(currency)} `}${esc(n)}`)
+
+/* ── what a mail is made of ── */
+const text = (html: string) => `<p class="tx" style="margin:0 0 20px;font-size:17px;line-height:1.65;color:#2b2b30;">${html}</p>`
+const small = (html: string) => `<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#6c6c74;">${html}</p>`
+const title = (html: string) =>
+  `<h2 class="tx" style="margin:32px 0 10px;font-family:${HEAD};font-size:19px;line-height:1.3;font-weight:700;color:#161619;">${html}</h2>`
+const link = (url: string, label: string) => `<a class="ln" href="${url}" target="_blank" style="color:#9a5b1c;text-decoration:underline;">${label}</a>`
+
+/** Questions go to the page of the site, not to the mailbox the mails come from. */
+const ask = (question = 'יש שאלה?') => `${question} ${link(`${SITE}/contact`, 'לחצו כאן')} ונחזור אליכם.`
+
+/** Lines of a document: what it is on the right, and what it says on the left. */
+const rows = (list: (readonly [label: string, value: string] | false | null | undefined)[]) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-collapse:collapse;">${list
+    .filter((r) => !!r)
+    .map(
+      ([label, value]) =>
+        `<tr><td class="mu hr" valign="top" style="padding:12px 0 12px 16px;border-top:1px solid #e4e4e8;font-size:16px;line-height:1.5;color:#6c6c74;">${label}</td><td class="tx hr" valign="top" align="left" style="padding:12px 0;border-top:1px solid #e4e4e8;font-size:16px;line-height:1.5;font-weight:600;color:#161619;text-align:left;">${value}</td></tr>`,
+    )
+    .join('')}</table>`
+
+/** The line under all the others: a heavy rule and one large figure. */
+const sum = (label: string, value: string, note = '') =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;border-collapse:collapse;"><tr><td class="tx rl" valign="middle" style="padding:16px 0 0 16px;border-top:2px solid #161619;font-size:17px;line-height:1.4;font-weight:700;color:#161619;">${label}${
+    note ? `<br><span class="mu" style="font-size:14px;font-weight:400;color:#6c6c74;">${note}</span>` : ''
+  }</td><td class="tx rl big" valign="middle" align="left" style="padding:16px 0 0;border-top:2px solid #161619;font-family:${HEAD};font-size:32px;line-height:1.1;font-weight:700;color:#161619;text-align:left;white-space:nowrap;">${value}</td></tr></table>`
+
+/** What is copied or typed elsewhere: a code, or the key of the product. */
+const slab = (value: string, size: number, space: string, label = '') =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;"><tr><td class="sl" align="center" bgcolor="#f2f2f4" style="padding:22px 12px;border-radius:8px;background-color:#f2f2f4;text-align:center;">${
+    label ? `<div class="mu" style="margin:0 0 8px;font-size:14px;line-height:1.4;color:#6c6c74;">${label}</div>` : ''
+  }<div class="tx" dir="ltr" style="font-family:${size > 30 ? HEAD : "ui-monospace,'SF Mono',Menlo,Consolas,monospace"};font-size:${size}px;line-height:1.2;font-weight:700;letter-spacing:${space};color:#161619;">${value}</div></td></tr></table>`
+const code = (value: string) => slab(esc(value), 42, '8px')
+const key = (value: string, label = 'מפתח המוצר') => slab(esc(value), 19, '1px', label)
+
+const button = (url: string, label: string) =>
+  `<table role="presentation" class="bt" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 28px;"><tr><td align="center" bgcolor="#e8a15d" style="border-radius:8px;background-color:#e8a15d;"><a href="${url}" target="_blank" style="display:block;padding:15px 34px;font-size:17px;line-height:1.3;font-weight:700;color:#1d1509;text-decoration:none;border-radius:8px;">${label}</a></td></tr></table>`
+
+const list = (items: string[]) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">${items
+    .map((t) => `<tr><td width="24" valign="top" style="padding:5px 0;font-size:16px;line-height:1.5;color:#c07a34;">✓</td><td class="tx" valign="top" style="padding:5px 0;font-size:16px;line-height:1.5;color:#2b2b30;">${t}</td></tr>`)
+    .join('')}</table>`
+
+/** The whole mail. `dark`: the sheet is dark too, for the newsletter, whose colours are chosen in the panel. */
+function frame(args: { title: string; body: string; /** what an inbox shows after the subject */ peek?: string; foot?: string; dark?: boolean; extraHead?: string }): string {
+  const paper = args.dark ? '#29292c' : '#ffffff'
+  const strong = args.dark ? '#f4f4f5' : '#2b2b30'
   return `<!doctype html>
 <html dir="rtl" lang="he">
 <head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="color-scheme" content="only dark"/>
-  <meta name="supported-color-schemes" content="only dark"/>
-  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet"/>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<title>${args.title}</title>
+<style>
+@font-face{font-family:'IBM Plex Sans Hebrew';font-weight:700;src:url(${SITE}/fonts/plex-hebrew-700.woff2) format('woff2')}
+u+.b .gs{background:#000;mix-blend-mode:screen}
+u+.b .gd{background:#000;mix-blend-mode:difference}
+@media (max-width:620px){
+.out{padding:0!important}
+.in{padding-left:22px!important;padding-right:22px!important}
+.h1{font-size:29px!important}
+.bt,.bt td{width:100%!important}
+.big{font-size:28px!important}
+}
+</style>
+${args.extraHead ?? ''}
 </head>
-<body style="margin:0;padding:0;background:#16110D;font-family:'Rubik',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;color:#F5EFE6;direction:rtl;-webkit-font-smoothing:antialiased;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#16110D;padding:48px 20px;">
-<tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:540px;background:#2A211A;border-radius:10px;border:1px solid rgba(245,239,230,0.08);box-shadow:0 24px 48px rgba(13,8,4,0.55);">
-<tr><td style="padding:40px 36px;text-align:right;direction:rtl;">
-  <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#8B8170;margin:0 0 14px;font-weight:500;direction:rtl;text-align:right;">— פריימליין</div>
-  <h1 style="font-size:28px;margin:0 0 22px;color:#F5EFE6;font-weight:500;line-height:1.18;letter-spacing:-0.015em;direction:rtl;text-align:right;">${args.heading}</h1>
-  ${args.contentHtml}
+<body class="b" style="margin:0;padding:0;background-color:#e9e9ec;-webkit-text-size-adjust:100%;">
+${args.peek ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#1f1f22;">${args.peek}${'&#847;&zwnj;&nbsp;'.repeat(60)}</div>` : ''}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9e9ec" style="background-color:#e9e9ec;"><tr><td class="out" align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="max-width:600px;font-family:${FONT};">
+<tr><td class="in" bgcolor="#1f1f22" align="right" style="padding:28px 40px 20px;background-color:#1f1f22;background-image:url(${SITE}/mail/marks.png);background-position:center bottom;background-size:100% auto;text-align:right;">
+<a href="${SITE}" target="_blank" style="text-decoration:none;"><img src="${SITE}/mail/logo.png" width="136" height="30" alt="פריימליין" style="display:block;border:0;font-size:20px;font-weight:700;color:#ffffff;"></a>
+<div class="gs"><div class="gd"><h1 class="h1" style="margin:40px 0 0;font-family:${HEAD};font-size:34px;line-height:1.16;font-weight:700;letter-spacing:-.3px;color:#ffffff;">${args.title}</h1></div></div>
+</td></tr>
+<tr><td class="pp" bgcolor="${paper}" style="background-color:${paper};font-size:0;line-height:0;"><img src="${SITE}/mail/cut.png" width="600" alt="" style="display:block;width:100%;height:auto;border:0;"></td></tr>
+<tr><td class="in pp" bgcolor="${paper}" align="right" style="padding:14px 40px 12px;background-color:${paper};color:${strong};text-align:right;">
+${args.body}
+</td></tr>
+<tr><td class="in pp" bgcolor="${paper}" align="right" style="padding:0 40px 32px;background-color:${paper};text-align:right;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="mu hr" style="padding:18px 0 0;border-top:1px solid ${args.dark ? '#3f3f45' : '#e4e4e8'};font-size:13px;line-height:1.7;color:${args.dark ? '#a9a9b0' : '#6c6c74'};">
+${args.foot ?? `${ask()}<br>${link(`${SITE}/account`, 'החשבון שלי')} &nbsp;&nbsp; ${link(SITE, 'framelineapp.com')}`}
+</td></tr></table>
 </td></tr>
 </table>
-<div style="margin:24px auto 0;font-size:10px;letter-spacing:0.18em;color:#5C5444;text-align:center;">— פריימליין —</div>
-</td></tr>
-</table>
+</td></tr></table>
 </body>
 </html>`
 }
+
+interface Mail {
+  subject: string
+  html: string
+  text?: string
+}
+const PLAN: Record<string, string> = { free: 'חינם', basic: 'Basic', pro: 'Pro', ultra: 'Ultra' }
+const plan = (tier?: string | null) => ltr(PLAN[String(tier || 'pro').toLowerCase()] ?? 'Pro')
+const planPlain = (tier?: string | null) => PLAN[String(tier || 'pro').toLowerCase()] ?? 'Pro'
+const cycle = (days: number) => (days >= 360 ? 'שנתי' : 'חודשי')
+
+const reminder = (a: { url: string; until: string; days: number; tier?: string | null; linkDays: number }): Mail => {
+  const left = a.days === 1 ? 'יום אחד' : `${a.days} ימים`
+  const name = a.tier && PLAN[String(a.tier).toLowerCase()] ? `מנוי ${planPlain(a.tier)}` : 'המנוי'
+  const shown = a.tier && PLAN[String(a.tier).toLowerCase()] ? `מנוי ${plan(a.tier)}` : 'המנוי'
+  return {
+    subject: `${name} שלכם מסתיים בעוד ${left} · פריימליין`,
+    html: frame({
+      title: `${shown} שלכם מסתיים בעוד ${left}`,
+      peek: 'חידוש בלחיצה אחת, והמפתח נשאר אותו דבר.',
+      body:
+        text('חידוש מאריך את התוקף של המפתח שכבר יש לכם. אין מה לעדכן בתוכנה.') +
+        sum('בתוקף עד', ltr(esc(a.until))) +
+        button(esc(a.url), 'חידוש המנוי') +
+        small('לא רוצים להמשיך? אין צורך לעשות שום דבר, המנוי מסתיים מעצמו.') +
+        small(`הקישור תקף ל־${esc(a.linkDays)} ימים. הכפתור לא עובד? העתיקו אותו לדפדפן:<br><span dir="ltr" style="display:block;margin-top:6px;font-size:12px;line-height:1.5;word-break:break-all;text-align:left;">${esc(a.url)}</span>`),
+    }),
+  }
+}
+const yearly = (a: { year: number; charges: { date: string; amount: number; currency: string }[]; totals: { amount: number; currency: string }[] }): Mail => ({
+  subject: `סיכום החיובים שלכם לשנת ${a.year} · פריימליין`,
+  html: frame({
+    title: `סיכום החיובים לשנת ${ltr(esc(a.year))}`,
+    body:
+      text(`אלה כל החיובים על המנוי שלכם לפריימליין במהלך ${ltr(esc(a.year))}. אנחנו שולחים את הסיכום פעם בשנה, לפי חוק הגנת הצרכן.`) +
+      rows(a.charges.map((c) => [ltr(esc(c.date)), money(c.amount, c.currency)] as const)) +
+      sum('סה״כ', a.totals.map((t) => money(t.amount, t.currency)).join(' + ')) +
+      small(`לניהול או לביטול המנוי: ${link(`${SITE}/account`, 'החשבון שלי')}.`),
+  }),
+})
+const purge = (a: { trial: boolean; last: boolean; days: number; date: string }): Mail => {
+  const left = a.days === 1 ? 'יום אחד' : `${a.days} ימים`
+  return {
+    subject: a.last ? `סבבי התיקונים שלכם יימחקו בעוד ${left} · פריימליין` : `הגישה הסתיימה, והסבבים יימחקו בעוד ${left} · פריימליין`,
+    html: frame({
+      title: `סבבי התיקונים שלכם יימחקו בעוד ${left}`,
+      peek: `${a.trial ? 'שדרוג' : 'חידוש'} לפני ${esc(a.date)} שומר את הכול.`,
+      body:
+        text(`${a.trial ? 'שבוע הניסיון שלכם בפריימליין הסתיים' : 'המנוי שלכם לפריימליין הסתיים'}, ואין יותר גישה לסבבים שהעליתם.`) +
+        sum('תאריך המחיקה', ltr(esc(a.date)), 'הסרטונים, התמונות וההקלטות, לצמיתות') +
+        text(`${a.trial ? 'שדרוג למנוי' : 'חידוש המנוי'} לפני התאריך הזה שומר את כל הסבבים.`) +
+        button(`${SITE}/buy`, a.trial ? 'שדרוג ושמירת הסבבים' : 'חידוש ושמירת הסבבים') +
+        small('לא רוצים להמשיך? אין צורך לעשות שום דבר, הסבבים יימחקו לבד בתאריך הזה.'),
+    }),
+  }
+}
+return { reminder, yearly, purge }
+})()
+/* /mails */

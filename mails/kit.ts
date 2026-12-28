@@ -27,6 +27,9 @@ const title = (html: string) =>
   `<h2 class="tx" style="margin:32px 0 10px;font-family:${HEAD};font-size:19px;line-height:1.3;font-weight:700;color:#161619;">${html}</h2>`
 const link = (url: string, label: string) => `<a class="ln" href="${url}" target="_blank" style="color:#9a5b1c;text-decoration:underline;">${label}</a>`
 
+/** Questions go to the page of the site, not to the mailbox the mails come from. */
+const ask = (question = 'יש שאלה?') => `${question} ${link(`${SITE}/contact`, 'לחצו כאן')} ונחזור אליכם.`
+
 /** Lines of a document: what it is on the right, and what it says on the left. */
 const rows = (list: (readonly [label: string, value: string] | false | null | undefined)[]) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-collapse:collapse;">${list
@@ -100,7 +103,7 @@ ${args.body}
 </td></tr>
 <tr><td class="in pp" bgcolor="${paper}" align="right" style="padding:0 40px 32px;background-color:${paper};text-align:right;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="mu hr" style="padding:18px 0 0;border-top:1px solid ${args.dark ? '#3f3f45' : '#e4e4e8'};font-size:13px;line-height:1.7;color:${args.dark ? '#a9a9b0' : '#6c6c74'};">
-${args.foot ?? `יש שאלה? אפשר להשיב ישר למייל הזה, והתשובה תגיע אלינו.<br>${link(`${SITE}/account`, 'החשבון שלי')} &nbsp;&nbsp; ${link(SITE, 'framelineapp.com')}`}
+${args.foot ?? `${ask()}<br>${link(`${SITE}/account`, 'החשבון שלי')} &nbsp;&nbsp; ${link(SITE, 'framelineapp.com')}`}
 </td></tr></table>
 </td></tr>
 </table>
@@ -139,7 +142,7 @@ export const accountCode = (value: string): Mail => ({
       text('הוספנו דרישה לאמת את כתובת המייל לכל המשתמשים. הזינו את הקוד בתוכנה כדי להמשיך:') +
       code(value) +
       small('הקוד תקף ל־15 דקות.') +
-      small('לא ביקשתם אותו? השיבו למייל הזה, ייתכן שמישהו מנסה להיכנס לחשבון שלכם.'),
+      small(`לא ביקשתם אותו? ייתכן שמישהו מנסה להיכנס לחשבון שלכם. ${link(`${SITE}/contact`, 'לחצו כאן')} כדי לספר לנו.`),
   }),
 })
 export const releaseCode = (value: string): Mail => ({
@@ -429,7 +432,7 @@ export const partnerWelcome = (a: { name: string; email: string; code: string; p
         ]) +
         button(`${SITE}/partner`, 'כניסה לדשבורד השותפים') +
         small('בכניסה הראשונה תתבקשו להחליף את הסיסמה הזמנית ולאשר את תקנון השותפות. שמרו על פרטי הכניסה לעצמכם.'),
-      foot: `יש שאלה? אפשר להשיב ישר למייל הזה, והתשובה תגיע אלינו.<br>${link(`${SITE}/partner`, 'דשבורד השותפים')} &nbsp;&nbsp; ${link(SITE, 'framelineapp.com')}`,
+      foot: `${ask()}<br>${link(`${SITE}/partner`, 'דשבורד השותפים')} &nbsp;&nbsp; ${link(SITE, 'framelineapp.com')}`,
     }),
   }
 }
@@ -445,7 +448,7 @@ export const partnerTerms = (a: { name: string; before: string; after: string })
       ]) +
       text('כל מה שצברתם עד היום נשמר במלואו בדשבורד.') +
       button(`${SITE}/partner`, 'לדשבורד השותפים'),
-    foot: `יש שאלה על השינוי? השיבו למייל הזה ונבהיר.<br>${link(`${SITE}/partner`, 'דשבורד השותפים')} &nbsp;&nbsp; ${link(SITE, 'framelineapp.com')}`,
+    foot: `${ask('יש שאלה על השינוי?')}<br>${link(`${SITE}/partner`, 'דשבורד השותפים')} &nbsp;&nbsp; ${link(SITE, 'framelineapp.com')}`,
   }),
 })
 

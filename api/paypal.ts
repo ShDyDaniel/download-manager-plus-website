@@ -8743,17 +8743,11 @@ async function sendReceiptEmail(args: {
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
   })
-  const sym = args.currency === 'USD' ? '$' : '₪'
-  const draftNote = args.draft
-    ? `<p style="font-size:11px;margin:0 0 14px;color:#8B8170;">[מסמך טיוטה · לבדיקה בלבד]</p>`
-    : ''
-
   // Try to fetch the actual receipt PDF and attach it, so the customer
   // gets the real document in OUR email — not a link to SUMIT's portal.
   // SUMIT serves a finalized document's PDF from the download URL; a
   // DRAFT has no official PDF (the URL returns the portal HTML), so we
   // fall back to a link in that case.
-  const doc = args.credit ? 'מסמך הזיכוי' : 'מסמך הקבלה'
   let pdf: Buffer | null = null
   try {
     const r = await fetch(args.url)
@@ -8765,30 +8759,12 @@ async function sendReceiptEmail(args: {
     /* fall back to link */
   }
 
-  const ctaHtml = pdf
-    ? `<p style="font-size:13px;line-height:1.7;margin:0 0 8px;color:#C9BFA8;">${doc} מצורף למייל זה כקובץ PDF.</p>`
-    : `<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:18px 0 24px;">
-        <tr><td align="center">
-          <a href="${args.url}" target="_blank" style="display:inline-block;padding:14px 36px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:15px;">צפייה והורדה</a>
-        </td></tr>
-      </table>`
-
-  const html = renderEmail({
-    heading: args.credit ? 'זיכוי על החזר כספי' : 'הקבלה שלך 🧾',
-    contentHtml: `
-      ${draftNote}
-      <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-        ${args.credit ? 'החזרנו לך כסף על' : 'תודה על התשלום. הקבלה הרשמית עבור'} ${args.description}: <strong dir="ltr">${args.amount} ${sym}</strong>.
-      </p>
-      ${ctaHtml}
-      <p style="font-size:11px;margin:0;color:#5C5444;">המסמך הופק דרך מערכת SUMIT.</p>
-    `,
-  })
+  const mail = mails.receipt({ ...args, url: pdf ? null : args.url })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: args.to,
-    subject: args.credit ? 'זיכוי על החזר כספי · פריימליין' : 'הקבלה שלך · פריימליין',
-    html,
+    subject: mail.subject,
+    html: mail.html,
     attachments: pdf
       ? [{ filename: args.credit ? 'זיכוי.pdf' : 'קבלה.pdf', content: pdf, contentType: 'application/pdf' }]
       : undefined,
@@ -8829,45 +8805,12 @@ async function sendPartnerWelcomeEmail(args: {
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
   })
-  const dashUrl = `${REFERRAL_LINK_BASE}/partner`
-  const refLink = `${REFERRAL_LINK_BASE}/?ref=${encodeURIComponent(args.code)}`
-  const esc = (s: string) =>
-    String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  const row = (label: string, value: string) =>
-    `<tr><td style="padding:6px 0;color:#8B8170;font-size:12px;">${label}</td><td style="padding:6px 0;color:#F5EFE6;font-size:13px;font-weight:600;" dir="ltr" align="left">${value}</td></tr>`
-  const html = renderEmail({
-    heading: 'ברוכים הבאים לתוכנית השותפים 🤝',
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-        שלום ${esc(args.name)}, צירפנו אתכם כשותפים של <strong>פריימליין</strong>.
-      </p>
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 16px;border-top:1px solid #2a2520;border-bottom:1px solid #2a2520;">
-        ${row('קוד שותף', esc(args.code))}
-        ${row('קישור ההפניה שלכם', esc(refLink))}
-        ${row('ההסכם', esc(args.commissionLabel))}
-      </table>
-      <p style="font-size:13px;line-height:1.7;margin:0 0 8px;color:#C9BFA8;"><strong>פרטי הכניסה לדשבורד:</strong></p>
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 16px;border-top:1px solid #2a2520;border-bottom:1px solid #2a2520;">
-        ${row('כתובת הדשבורד', esc(dashUrl))}
-        ${row('אימייל', esc(args.to))}
-        ${row('סיסמה זמנית', esc(args.password))}
-      </table>
-      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:18px 0 22px;">
-        <tr><td align="center">
-          <a href="${dashUrl}" target="_blank" style="display:inline-block;padding:14px 36px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:15px;">כניסה לדשבורד השותפים</a>
-        </td></tr>
-      </table>
-      <p style="font-size:12px;line-height:1.7;margin:0;color:#8B8170;">
-        בכניסה הראשונה תתבקשו להחליף את הסיסמה הזמנית בסיסמה קבועה משלכם,
-        ולאשר את תקנון השותפות. שמרו על פרטי הכניסה בסוד.
-      </p>
-    `,
-  })
+  const mail = mails.partnerWelcome({ name: args.name, email: args.to, code: args.code, password: args.password, terms: args.commissionLabel })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: args.to,
-    subject: 'הצטרפתם כשותפים · פריימליין',
-    html,
+    subject: mail.subject,
+    html: mail.html,
   })
 }
 
@@ -8886,39 +8829,12 @@ async function sendPartnerCommissionChangeEmail(args: {
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
   })
-  const esc = (s: string) =>
-    String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  const dashUrl = `${REFERRAL_LINK_BASE}/partner`
-  const row = (label: string, value: string, strike: boolean) =>
-    `<tr><td style="padding:6px 0;color:#8B8170;font-size:12px;">${label}</td><td style="padding:6px 0;color:${strike ? '#8B8170' : '#F5EFE6'};font-size:13px;font-weight:600;${strike ? 'text-decoration:line-through;' : ''}">${esc(value)}</td></tr>`
-  const html = renderEmail({
-    heading: 'עודכן הסכם העמלה שלכם',
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-        שלום ${esc(args.name)}, עדכנו את תנאי התגמול שלכם בתוכנית השותפים. הנה הפירוט:
-      </p>
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 16px;border-top:1px solid #2a2520;border-bottom:1px solid #2a2520;">
-        ${row('הסכם קודם', args.oldLabel, true)}
-        ${row('הסכם חדש', args.newLabel, false)}
-      </table>
-      <p style="font-size:13px;line-height:1.7;margin:0 0 16px;color:#C9BFA8;">
-        התנאים החדשים חלים מעכשיו. כל הנתונים והרווחים שצברתם עד כה נשמרים במלואם בדשבורד.
-      </p>
-      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:6px 0 18px;">
-        <tr><td align="center">
-          <a href="${dashUrl}" target="_blank" style="display:inline-block;padding:12px 32px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:14px;">לדשבורד השותפים</a>
-        </td></tr>
-      </table>
-      <p style="font-size:12px;line-height:1.7;margin:0;color:#8B8170;">
-        אם יש שאלה לגבי השינוי, השיבו למייל הזה ונשמח להבהיר.
-      </p>
-    `,
-  })
+  const mail = mails.partnerTerms({ name: args.name, before: args.oldLabel, after: args.newLabel })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: args.to,
-    subject: 'עודכן הסכם העמלה שלכם · פריימליין',
-    html,
+    subject: mail.subject,
+    html: mail.html,
   })
 }
 
@@ -9121,63 +9037,28 @@ async function sendSubscriptionWelcomeEmail(args: {
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
   })
-  const symbol =
-    args.currency === 'ILS' ? '₪' : args.currency === 'USD' ? '$' : args.currency
   const nextDate = args.nextBillingAt.toLocaleDateString('he-IL', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
     timeZone: 'Asia/Jerusalem',
   })
-  const couponCode = args.coupon
-    ? args.coupon.code.replace(/[<>&]/g, '')
-    : ''
-  const isFirstPeriodCoupon = !!args.coupon && args.coupon.duration === 'first'
-  // Did the buyer actually pay LESS now than the recurring price?
-  const firstIsDiscounted =
-    typeof args.firstChargePrice === 'number' &&
-    args.firstChargePrice < args.price
-  const tierName = tierLabelS(args.tier)
-  const html = renderEmail({
-    heading: `ברוך הבא ל-${tierName} 🎉`,
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 16px;color:#C9BFA8;">
-        המנוי שלך פעיל! מצורף מפתח ${tierName} לתוכנה <strong>פריימליין</strong>.
-      </p>
-      <div style="text-align:center;background:#16110D;border:1px solid rgba(212,165,116,0.45);border-radius:8px;padding:20px;margin:0 0 24px;">
-        <div style="font-size:11px;color:#8B8170;margin-bottom:8px;">מפתח המוצר</div>
-        <div dir="ltr" style="font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:22px;color:#D4A574;letter-spacing:0.08em;font-weight:700;">${args.key}</div>
-      </div>
-      <h3 style="font-size:14px;margin:24px 0 8px;color:#F5EFE6;font-weight:600;">פרטי המנוי</h3>
-      <div style="font-size:13px;line-height:1.9;color:#C9BFA8;">
-        <div>• מסלול: ${tierName}</div>
-        <div>• תדירות חיוב: ${args.planLabel === 'שנה' ? 'שנתי' : 'חודשי'}</div>
-        ${
-          args.coupon && firstIsDiscounted
-            ? `<div>• שולם עכשיו: <strong>${args.firstChargePrice} ${symbol}</strong> (קופון ${couponCode} · ${args.coupon.pct}% הנחה)</div>`
-            : args.coupon
-              ? `<div>• מחיר: ${args.price} ${symbol} (קופון ${couponCode} · ${args.coupon.pct}% הנחה)</div>`
-              : `<div>• מחיר: ${args.price} ${symbol}</div>`
-        }
-        ${
-          isFirstPeriodCoupon
-            ? `<div style="color:#D4A574;">• מהחיוב הבא ואילך: <strong>${args.price} ${symbol}</strong> ל${args.planLabel} (המחיר המלא)</div>`
-            : ``
-        }
-        <div>• חיוב הבא: ${nextDate}</div>
-        <div>• מתחדש אוטומטית עד שתבטל</div>
-        <div>• ניהול / ביטול: <a href="${WEBSITE_BASE}/account" style="color:#D4A574;text-decoration:underline;">${WEBSITE_BASE}/account</a></div>
-      </div>
-      <p style="margin:24px 0 0;font-size:11px;color:#5C5444;">
-        מנוי ID: <span dir="ltr">${args.subscriptionId}</span>
-      </p>
-    `,
+  const mail = mails.welcome({
+    key: args.key,
+    tier: normTier(args.tier),
+    yearly: args.planLabel === 'שנה',
+    price: args.price,
+    firstPrice: args.firstChargePrice,
+    coupon: args.coupon,
+    currency: args.currency,
+    nextCharge: nextDate,
+    subscriptionId: args.subscriptionId,
   })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: args.to,
-    subject: `המנוי שלך פעיל · פריימליין ${tierName}`,
-    html,
+    subject: mail.subject,
+    html: mail.html,
   })
 }
 
@@ -9224,17 +9105,6 @@ async function sendPlanSwitchEmail(args: {
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
   })
-  const symbol =
-    args.currency === 'ILS' ? '₪' : args.currency === 'USD' ? '$' : args.currency
-
-  const oldPlanLabel = args.oldPlanDays === 30 ? 'חודשי' : 'שנתי'
-  const newPlanLabel = args.newPlanDays === 30 ? 'חודשי' : 'שנתי'
-  const newPlanLabelLong =
-    args.newPlanDays === 30 ? 'מסלול חודשי' : 'מסלול שנתי'
-  const newCycleWord = args.newPlanDays === 30 ? 'חודש' : 'שנה'
-  const isUpgrade = args.newPlanDays > args.oldPlanDays
-  const titleEmoji = isUpgrade ? '⬆️' : '⬇️'
-
   // Carried-forward days = days that were left on the old plan
   // at switch time. Computed as (previousExpiresAt - now), clamped
   // to >=0 because a switch right after the old plan expired
@@ -9267,55 +9137,22 @@ async function sendPlanSwitchEmail(args: {
     timeZone: 'Asia/Jerusalem',
   })
 
-  const html = renderEmail({
-    heading: `${titleEmoji} עברת ל${newPlanLabelLong}`,
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 18px;color:#C9BFA8;">
-        המעבר ממסלול <strong>${oldPlanLabel}</strong> ל<strong>${newPlanLabel}</strong> בוצע בהצלחה. הנה מה שקרה:
-      </p>
-      <div style="background:#16110D;border:1px solid rgba(245,239,230,0.08);border-radius:8px;padding:18px;margin:0 0 22px;">
-        <div style="font-size:13px;line-height:1.85;color:#C9BFA8;">
-          <div style="margin-bottom:8px;">
-            ✓ <strong>חויבת ב-${args.price} ${symbol}</strong> עבור המסלול ה${newPlanLabel}
-          </div>
-          <div style="margin-bottom:8px;">
-            ✓ <strong>המנוי ה${oldPlanLabel} הקודם בוטל</strong> אוטומטית, לא תחויב עליו שוב
-          </div>
-          ${
-            carriedDays > 0
-              ? `<div style="margin-bottom:8px;">
-                  ✓ <strong>${carriedDays} ימים</strong> שנותרו לך מהמסלול ה${oldPlanLabel} <strong>נשמרו כבונוס</strong>, נוספים על גבי ה${newCycleWord} החדש
-                </div>`
-              : ''
-          }
-        </div>
-      </div>
-      <h3 style="font-size:14px;margin:24px 0 8px;color:#F5EFE6;font-weight:600;">מה התוקף החדש?</h3>
-      <div style="background:#2A211A;border:1px solid rgba(212,165,116,0.35);border-radius:8px;padding:16px;margin:0 0 22px;">
-        <div style="font-size:11px;color:#8B8170;margin-bottom:6px;">הגישה תקפה עד</div>
-        <div style="font-size:20px;color:#D4A574;font-weight:700;">${newExpiresStr}</div>
-      </div>
-      <h3 style="font-size:14px;margin:0 0 8px;color:#F5EFE6;font-weight:600;">חיוב הבא</h3>
-      <div style="font-size:13px;line-height:1.85;margin:0 0 22px;color:#C9BFA8;">
-        החיוב הבא יתבצע ב-<strong>${nextChargeStr}</strong>: ${args.price} ${symbol} עבור ה${newCycleWord} הבא. תוכל לבטל בכל עת מ-<a href="${WEBSITE_BASE}/account" style="color:#D4A574;text-decoration:underline;">${WEBSITE_BASE}/account</a>.
-      </div>
-      <h3 style="font-size:14px;margin:0 0 8px;color:#F5EFE6;font-weight:600;">המפתח שלך</h3>
-      <p style="font-size:12px;line-height:1.6;margin:0 0 10px;color:#8B8170;">
-        אותו מפתח נשאר, אין צורך להזין משהו חדש בתוכנה.
-      </p>
-      <div style="text-align:center;background:#16110D;border:1px solid rgba(212,165,116,0.45);border-radius:8px;padding:16px;margin:0 0 22px;">
-        <div dir="ltr" style="font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:18px;color:#D4A574;letter-spacing:0.08em;font-weight:700;">${args.key}</div>
-      </div>
-      <p style="margin:0;font-size:11px;color:#5C5444;">
-        מנוי ID חדש: <span dir="ltr">${args.subscriptionId}</span>
-      </p>
-    `,
+  const mail = mails.switched({
+    key: args.key,
+    oldDays: args.oldPlanDays,
+    newDays: args.newPlanDays,
+    kept: carriedDays,
+    until: newExpiresStr,
+    nextCharge: nextChargeStr,
+    price: args.price,
+    currency: args.currency,
+    subscriptionId: args.subscriptionId,
   })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: args.to,
-    subject: `${titleEmoji} עברת ל${newPlanLabelLong} · פריימליין`,
-    html,
+    subject: mail.subject,
+    html: mail.html,
   })
 }
 
@@ -9345,7 +9182,6 @@ async function sendProActivatedEmail(args: {
   const user = process.env.GMAIL_USER
   const pass = process.env.GMAIL_APP_PASSWORD
   if (!user || !pass) throw new Error('GMAIL credentials not set')
-  const tierName = tierLabelS(args.tier)
   const transporter = makeCountedTransport({
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
@@ -9357,50 +9193,13 @@ async function sendProActivatedEmail(args: {
         year: 'numeric',
         timeZone: 'Asia/Jerusalem',
       })
-    : 'ללא תפוגה'
-  const keyLast8 = args.key.length >= 8 ? args.key.slice(-8) : args.key
-  const html = renderEmail({
-    heading: `✓ החשבון שלך עכשיו ${tierName}`,
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 16px;color:#C9BFA8;">
-        המפתח הופעל בהצלחה, וכעת יש לך גישה מלאה לכל היכולות של מנוי ${tierName} בתוכנה <strong>פריימליין</strong>.
-      </p>
-      <div style="background:#16110D;border:1px solid rgba(245,239,230,0.08);border-radius:8px;padding:20px;margin:0 0 24px;">
-        <div style="display:flex;justify-content:space-between;font-size:13px;line-height:1.8;color:#C9BFA8;">
-          <div>
-            <div style="color:#8B8170;font-size:11px;margin-bottom:4px;">מפתח</div>
-            <div dir="ltr" style="font-family:ui-monospace,'SF Mono',monospace;color:#D4A574;font-size:14px;font-weight:600;">…${keyLast8}</div>
-          </div>
-          <div style="text-align:left;">
-            <div style="color:#8B8170;font-size:11px;margin-bottom:4px;">בתוקף עד</div>
-            <div style="color:#F5EFE6;font-size:14px;font-weight:600;">${validUntilStr}</div>
-          </div>
-        </div>
-      </div>
-      <h3 style="font-size:14px;margin:24px 0 8px;color:#F5EFE6;font-weight:600;">מה אפשר עכשיו</h3>
-      <div style="font-size:13px;line-height:1.9;color:#C9BFA8;">
-        <div>• מיון אוטומטי + חוקי ניתוב מותאמים אישית</div>
-        <div>• הורדה מסרטוני וידאו ב-MP3 / 1080p / 4K</div>
-        <div>• המרת קבצים בין כל הפורמטים</div>
-        <div>• דחיסת וידאו לגודל יעד</div>
-        <div>• הצעות מחיר עם יועץ AI ופלט PDF</div>
-        <div>• ניהול תשלומים והכנסות</div>
-        <div>• עדכונים אוטומטיים ותמיכה מועדפת</div>
-      </div>
-      <p style="font-size:12px;line-height:1.7;margin:24px 0 0;color:#8B8170;">
-        אפשר לראות את פרטי החשבון ולנהל את המנוי בכל עת ב-
-        <a href="${WEBSITE_BASE}/account" style="color:#D4A574;text-decoration:underline;">${WEBSITE_BASE}/account</a>.
-      </p>
-      <p style="font-size:11px;line-height:1.6;margin:14px 0 0;color:#5C5444;">
-        בכל בעיה אפשר להשיב ישירות למייל הזה, וההודעה תגיע לתמיכה.
-      </p>
-    `,
-  })
+    : null
+  const mail = mails.activated({ key: args.key, until: validUntilStr, tier: normTier(args.tier) })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: args.to,
-    subject: `✓ החשבון שלך פעיל · פריימליין ${tierName}`,
-    html,
+    subject: mail.subject,
+    html: mail.html,
   })
 }
 
@@ -9434,8 +9233,6 @@ async function sendCancellationEmail(args: {
   const user = process.env.GMAIL_USER
   const pass = process.env.GMAIL_APP_PASSWORD
   if (!user || !pass) throw new Error('GMAIL credentials not set')
-  const tierName = tierLabelS(args.tier)
-  const refund = args.refund
   const transporter = makeCountedTransport({
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
@@ -9447,56 +9244,13 @@ async function sendCancellationEmail(args: {
         year: 'numeric',
         timeZone: 'Asia/Jerusalem',
       })
-    : '—'
-  const sourceLine =
-    args.cancelledFrom === 'account'
-      ? 'הביטול בוצע מתוך דף החשבון באתר.'
-      : args.cancelledFrom === 'admin'
-        ? 'הביטול בוצע על ידי צוות התמיכה של פריימליין.'
-        : args.cancelledFrom === 'payme-direct'
-          ? 'הביטול בוצע דרך חברת הסליקה.'
-          : 'הביטול בוצע ישירות מתוך חשבון PayPal שלך.'
-  const html = renderEmail({
-    heading: 'המנוי שלך בוטל',
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 16px;color:#C9BFA8;">
-        קיבלנו את בקשת הביטול שלך למנוי <strong>פריימליין ${tierName}</strong>. ${sourceLine} לא תחויב שוב.
-      </p>
-      ${
-        refund?.status === 'done'
-          ? `<div style="background:#16110D;border:1px solid rgba(245,239,230,0.08);border-radius:8px;padding:20px;margin:0 0 24px;">
-        <div style="font-size:11px;color:#8B8170;margin-bottom:6px;">החזר על החלק שלא נוצל</div>
-        <div style="font-size:18px;color:#F5EFE6;font-weight:600;" dir="ltr">${refund.currency === 'ILS' ? '₪' : refund.currency + ' '}${refund.amount.toFixed(2)}</div>
-        <div style="margin-top:10px;font-size:11px;line-height:1.6;color:#8B8170;">
-          ההחזר נשלח לאמצעי התשלום שבו שילמת. בכרטיס אשראי הוא מופיע בדרך כלל תוך כמה ימי עסקים, ולפעמים רק בחיוב החודשי הבא. הגישה ל-${tierName} הסתיימה, והחשבון חזר למסלול החינמי.
-        </div>
-      </div>`
-          : `<div style="background:#16110D;border:1px solid rgba(245,239,230,0.08);border-radius:8px;padding:20px;margin:0 0 24px;">
-        <div style="font-size:11px;color:#8B8170;margin-bottom:6px;">הגישה ל-${tierName} תפעל עד</div>
-        <div style="font-size:18px;color:#F5EFE6;font-weight:600;">${validUntilStr}</div>
-        <div style="margin-top:10px;font-size:11px;line-height:1.6;color:#8B8170;">
-          ${
-            refund?.status === 'manual'
-              ? 'את ההחזר על החלק שלא נוצל נחשב ונשלח אליך ידנית תוך שלושה ימי עסקים.'
-              : 'קיבלת את התקופה ששילמת עליה במלואה. לאחר מכן החשבון יחזור לחינם.'
-          }
-        </div>
-      </div>`
-      }
-      <p style="font-size:12px;line-height:1.7;margin:18px 0 0;color:#C9BFA8;">
-        משנים את דעתכם? אפשר להירשם מחדש בכל עת ב-
-        <a href="${WEBSITE_BASE}/buy" style="color:#D4A574;text-decoration:underline;">${WEBSITE_BASE}/buy</a>.
-      </p>
-      <p style="font-size:11px;line-height:1.6;margin:14px 0 0;color:#5C5444;">
-        בכל בעיה אפשר להשיב ישירות למייל הזה, וההודעה תגיע לתמיכה.
-      </p>
-    `,
-  })
+    : null
+  const mail = mails.cancelled({ until: validUntilStr, from: args.cancelledFrom, tier: normTier(args.tier), refund: args.refund })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: args.to,
-    subject: 'אישור ביטול מנוי · פריימליין',
-    html,
+    subject: mail.subject,
+    html: mail.html,
   })
 }
 
@@ -9523,8 +9277,6 @@ async function sendPaymentFailedEmail(args: {
   const user = process.env.GMAIL_USER
   const pass = process.env.GMAIL_APP_PASSWORD
   if (!user || !pass) throw new Error('GMAIL credentials not set')
-  const viaPayme = isPaymeSub(args.subscriptionId)
-  const tierName = tierLabelS(args.tier)
   const transporter = makeCountedTransport({
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
@@ -9536,42 +9288,13 @@ async function sendPaymentFailedEmail(args: {
         year: 'numeric',
         timeZone: 'Asia/Jerusalem',
       })
-    : '—'
-  const html = renderEmail({
-    heading: '⚠ התשלום שלך נכשל',
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 16px;color:#C9BFA8;">
-        ניסינו לחייב את אמצעי התשלום שלך לחידוש המנוי ב<strong>פריימליין ${tierName}</strong>, אבל החיוב נדחה (כרטיס פג תוקף, יתרה לא מספיקה, או חסום).
-      </p>
-      <div style="background:#16110D;border:1px solid rgba(245,239,230,0.08);border-radius:8px;padding:20px;margin:0 0 24px;">
-        <div style="font-size:11px;color:#8B8170;margin-bottom:6px;">הגישה ל-${tierName} פעילה עד</div>
-        <div style="font-size:18px;color:#F5EFE6;font-weight:600;">${validUntilStr}</div>
-        <div style="margin-top:10px;font-size:11px;line-height:1.6;color:#8B8170;">
-          ננסה לחייב שוב באופן אוטומטי בימים הקרובים. אם גם הניסיונות הבאים ייכשלו, המנוי ייעצר והגישה תיפסק.
-        </div>
-      </div>
-      <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-        ${viaPayme ? 'כדי להמשיך ברצף, היכנסו לחשבון שלכם באתר ולחצו על חידוש המנוי. שם מזינים כרטיס אחר, והחיוב הקודם נעצר לבד:' : 'כדי להמשיך ברצף, עדכן את אמצעי התשלום ישירות ב-PayPal:'}
-      </p>
-      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 24px;">
-        <tr><td align="center">
-          <a href="${viaPayme ? `${WEBSITE_BASE}/account` : 'https://www.paypal.com/myaccount/autopay/'}" target="_blank" style="display:inline-block;padding:14px 36px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:15px;">${viaPayme ? 'תשלום בכרטיס אחר' : 'עדכון אמצעי תשלום ב-PayPal'}</a>
-        </td></tr>
-      </table>
-      <p style="font-size:12px;line-height:1.7;margin:0 0 12px;color:#8B8170;">
-        אפשר גם לראות את סטטוס המנוי ולנהל אותו דרך
-        <a href="${WEBSITE_BASE}/account" style="color:#D4A574;text-decoration:underline;">${WEBSITE_BASE}/account</a>.
-      </p>
-      <p style="font-size:11px;line-height:1.6;margin:18px 0 0;color:#5C5444;">
-        בעיה? תשובה למייל הזה תגיע ישירות לתמיכה.
-      </p>
-    `,
-  })
+    : null
+  const mail = mails.failedCharge({ until: validUntilStr, tier: normTier(args.tier), payme: isPaymeSub(args.subscriptionId) })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: args.to,
-    subject: '⚠ עדכון אמצעי תשלום נדרש · פריימליין',
-    html,
+    subject: mail.subject,
+    html: mail.html,
   })
 }
 
@@ -9597,63 +9320,30 @@ async function sendRenewalEmail(args: {
   const user = process.env.GMAIL_USER
   const pass = process.env.GMAIL_APP_PASSWORD
   if (!user || !pass) throw new Error('GMAIL credentials not set')
-  const tierName = tierLabelS(args.tier)
   const transporter = makeCountedTransport({
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
   })
-  const symbol =
-    args.currency === 'ILS' ? '₪' : args.currency === 'USD' ? '$' : args.currency
-  const isYearly = args.planDays >= 360
-  const planLabel = isYearly ? 'שנתי' : 'חודשי'
-  const cycleWord = isYearly ? 'שנה' : 'חודש'
   const newExpiresStr = args.newExpiresAt.toLocaleDateString('he-IL', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
     timeZone: 'Asia/Jerusalem',
   })
-  const html = renderEmail({
-    heading: '✓ המנוי שלך חודש',
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 18px;color:#C9BFA8;">
-        החיוב התקופתי עבור <strong>פריימליין ${tierName}</strong> בוצע בהצלחה, והמנוי ה${planLabel} שלך חודש אוטומטית. אין צורך לעשות דבר, הגישה ממשיכה ברצף מלא.
-      </p>
-      <div style="background:#16110D;border:1px solid rgba(245,239,230,0.08);border-radius:8px;padding:18px;margin:0 0 22px;">
-        <div style="font-size:13px;line-height:1.85;color:#C9BFA8;">
-          <div style="margin-bottom:8px;">
-            ✓ <strong>חויבת ב-${args.price} ${symbol}</strong> עבור ה${cycleWord} הקרוב
-          </div>
-          <div>
-            ✓ <strong>המנוי ה${planLabel} חודש</strong>, הגישה נמשכת ללא הפסקה
-          </div>
-        </div>
-      </div>
-      <h3 style="font-size:14px;margin:24px 0 8px;color:#F5EFE6;font-weight:600;">הגישה תקפה עד</h3>
-      <div style="background:#2A211A;border:1px solid rgba(212,165,116,0.35);border-radius:8px;padding:16px;margin:0 0 22px;">
-        <div style="font-size:20px;color:#D4A574;font-weight:700;">${newExpiresStr}</div>
-        <div style="margin-top:6px;font-size:11px;color:#8B8170;">החיוב ה${planLabel} הבא יתבצע אוטומטית בסמוך לתאריך זה.</div>
-      </div>
-      <h3 style="font-size:14px;margin:0 0 8px;color:#F5EFE6;font-weight:600;">המפתח שלך</h3>
-      <p style="font-size:12px;line-height:1.6;margin:0 0 10px;color:#8B8170;">
-        אותו מפתח נשאר, אין צורך להזין משהו חדש בתוכנה.
-      </p>
-      <div style="text-align:center;background:#16110D;border:1px solid rgba(212,165,116,0.45);border-radius:8px;padding:16px;margin:0 0 22px;">
-        <div dir="ltr" style="font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:18px;color:#D4A574;letter-spacing:0.08em;font-weight:700;">${args.key}</div>
-      </div>
-      <p style="font-size:12px;line-height:1.7;margin:0 0 12px;color:#8B8170;">
-        אפשר לנהל או לבטל את המנוי בכל עת מ-<a href="${WEBSITE_BASE}/account" style="color:#D4A574;text-decoration:underline;">${WEBSITE_BASE}/account</a>.
-      </p>
-      <p style="margin:0;font-size:11px;color:#5C5444;">
-        מנוי ID: <span dir="ltr">${args.subscriptionId}</span>
-      </p>
-    `,
+  const mail = mails.renewed({
+    key: args.key,
+    days: args.planDays,
+    until: newExpiresStr,
+    price: args.price,
+    currency: args.currency,
+    subscriptionId: args.subscriptionId,
+    tier: normTier(args.tier),
   })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: args.to,
-    subject: `✓ המנוי ה${planLabel} שלך חודש · פריימליין`,
-    html,
+    subject: mail.subject,
+    html: mail.html,
   })
 }
 
@@ -9801,29 +9491,13 @@ async function handleSignupRequestCode(req: VercelRequest, res: VercelResponse) 
     secure: true,
     auth: { user, pass },
   })
-  const html = renderEmail({
-    heading: 'קוד האימות שלך',
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 24px;color:#C9BFA8;">
-        הזן את הקוד הזה בתוכנה כדי לסיים את ההרשמה:
-      </p>
-      <div style="text-align:center;background:#16110D;border:1px solid rgba(212,165,116,0.45);border-radius:8px;padding:20px;margin:0 0 24px;">
-        <div style="font-size:36px;letter-spacing:8px;font-weight:700;font-family:ui-monospace,monospace;color:#D4A574;">${code}</div>
-      </div>
-      <p style="font-size:12px;line-height:1.7;margin:0 0 12px;color:#8B8170;">
-        הקוד תקף ל-15 דקות. אם לא ביקשת אותו, אפשר להתעלם מהמייל הזה.
-      </p>
-      <p style="font-size:11px;margin:0;color:#5C5444;">
-        אל תשתף את הקוד הזה עם אף אחד.
-      </p>
-    `,
-  })
+  const mail = mails.signupCode(code)
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: email,
-    subject: `קוד אימות: ${code} · פריימליין`,
-    html,
-    text: `קוד האימות שלך: ${code}\nתקף ל-15 דקות.`,
+    subject: mail.subject,
+    html: mail.html,
+    text: mail.text,
   })
 
   return res.status(200).json({ ok: true })
@@ -10080,26 +9754,13 @@ async function handleVerifyExistingRequestCode(
     secure: true,
     auth: { user, pass },
   })
-  const html = renderEmail({
-    heading: 'אימות כתובת המייל',
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 24px;color:#C9BFA8;">
-        הוספנו דרישה לאמת את כתובת המייל לכל המשתמשים. הזן את הקוד הבא בתוכנה כדי להמשיך:
-      </p>
-      <div style="text-align:center;background:#16110D;border:1px solid rgba(212,165,116,0.45);border-radius:8px;padding:20px;margin:0 0 24px;">
-        <div style="font-size:36px;letter-spacing:8px;font-weight:700;font-family:ui-monospace,monospace;color:#D4A574;">${code}</div>
-      </div>
-      <p style="font-size:12px;line-height:1.7;margin:0 0 12px;color:#8B8170;">
-        הקוד תקף ל-15 דקות. אם לא ביקשת אותו, יש לפנות לתמיכה, ייתכן שמישהו מנסה להיכנס לחשבון שלך.
-      </p>
-    `,
-  })
+  const mail = mails.accountCode(code)
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: email,
-    subject: `קוד אימות: ${code} · פריימליין`,
-    html,
-    text: `קוד אימות לחשבון שלך: ${code}\nתקף ל-15 דקות.`,
+    subject: mail.subject,
+    html: mail.html,
+    text: mail.text,
   })
 
   return res.status(200).json({ ok: true, email })
@@ -10251,56 +9912,439 @@ async function handleAdminMigrateEmailVerified(
   return res.status(200).json({ ok: true, updated })
 }
 
-/* ─────────────────────────────────────────────────────────────
- *  Unified email-template helper. Inlined per file (NOT shared
- *  from one module) because Vercel's per-function bundler has
- *  proven flaky with helper-only imports out of api/. Every file
- *  that sends mail keeps its own copy — keep them in sync if you
- *  change the chrome.
- *
- *  Style: dark-mode-only with gold accents, matches the desktop
- *  app's UI palette. Body content goes between the brand wordmark
- *  and the closing card border. Each caller writes only its
- *  variable content (heading text + body HTML) and gets the
- *  consistent dark frame for free.
- * ───────────────────────────────────────────────────────────── */
-function renderEmail(args: {
-  heading: string
-  contentHtml: string
-  extraHead?: string
-}): string {
-  // Brand palette mirroring src/index.css — warm espresso bg, copper
-  // accent, cream foreground. Replaces the earlier "generic dark +
-  // bright yellow" Material-look that didn't match the desktop app
-  // or the website at all. Rubik is the website's display font; we
-  // request it from Google Fonts but fall back gracefully because
-  // most email clients strip remote stylesheets.
+/* mails: a copy of mails/kit.ts, made by scripts/mails.mjs. Edit it there. */
+const mails = (() => {
+const SITE = 'https://www.framelineapp.com'
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif"
+const HEAD = `'IBM Plex Sans Hebrew',${FONT}`
+
+const esc = (s: unknown) =>
+  String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const ltr = (s: unknown) => `<span dir="ltr" style="unicode-bidi:isolate;">${s}</span>`
+/** ₪499, $9.5 */
+const money = (n: number | string, currency = 'ILS') =>
+  ltr(`${currency === 'ILS' ? '₪' : currency === 'USD' ? '$' : `${esc(currency)} `}${esc(n)}`)
+
+/* ── what a mail is made of ── */
+const text = (html: string) => `<p class="tx" style="margin:0 0 20px;font-size:17px;line-height:1.65;color:#2b2b30;">${html}</p>`
+const small = (html: string) => `<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#6c6c74;">${html}</p>`
+const title = (html: string) =>
+  `<h2 class="tx" style="margin:32px 0 10px;font-family:${HEAD};font-size:19px;line-height:1.3;font-weight:700;color:#161619;">${html}</h2>`
+const link = (url: string, label: string) => `<a class="ln" href="${url}" target="_blank" style="color:#9a5b1c;text-decoration:underline;">${label}</a>`
+
+/** Questions go to the page of the site, not to the mailbox the mails come from. */
+const ask = (question = 'יש שאלה?') => `${question} ${link(`${SITE}/contact`, 'לחצו כאן')} ונחזור אליכם.`
+
+/** Lines of a document: what it is on the right, and what it says on the left. */
+const rows = (list: (readonly [label: string, value: string] | false | null | undefined)[]) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-collapse:collapse;">${list
+    .filter((r) => !!r)
+    .map(
+      ([label, value]) =>
+        `<tr><td class="mu hr" valign="top" style="padding:12px 0 12px 16px;border-top:1px solid #e4e4e8;font-size:16px;line-height:1.5;color:#6c6c74;">${label}</td><td class="tx hr" valign="top" align="left" style="padding:12px 0;border-top:1px solid #e4e4e8;font-size:16px;line-height:1.5;font-weight:600;color:#161619;text-align:left;">${value}</td></tr>`,
+    )
+    .join('')}</table>`
+
+/** The line under all the others: a heavy rule and one large figure. */
+const sum = (label: string, value: string, note = '') =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;border-collapse:collapse;"><tr><td class="tx rl" valign="middle" style="padding:16px 0 0 16px;border-top:2px solid #161619;font-size:17px;line-height:1.4;font-weight:700;color:#161619;">${label}${
+    note ? `<br><span class="mu" style="font-size:14px;font-weight:400;color:#6c6c74;">${note}</span>` : ''
+  }</td><td class="tx rl big" valign="middle" align="left" style="padding:16px 0 0;border-top:2px solid #161619;font-family:${HEAD};font-size:32px;line-height:1.1;font-weight:700;color:#161619;text-align:left;white-space:nowrap;">${value}</td></tr></table>`
+
+/** What is copied or typed elsewhere: a code, or the key of the product. */
+const slab = (value: string, size: number, space: string, label = '') =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;"><tr><td class="sl" align="center" bgcolor="#f2f2f4" style="padding:22px 12px;border-radius:8px;background-color:#f2f2f4;text-align:center;">${
+    label ? `<div class="mu" style="margin:0 0 8px;font-size:14px;line-height:1.4;color:#6c6c74;">${label}</div>` : ''
+  }<div class="tx" dir="ltr" style="font-family:${size > 30 ? HEAD : "ui-monospace,'SF Mono',Menlo,Consolas,monospace"};font-size:${size}px;line-height:1.2;font-weight:700;letter-spacing:${space};color:#161619;">${value}</div></td></tr></table>`
+const code = (value: string) => slab(esc(value), 42, '8px')
+const key = (value: string, label = 'מפתח המוצר') => slab(esc(value), 19, '1px', label)
+
+const button = (url: string, label: string) =>
+  `<table role="presentation" class="bt" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 28px;"><tr><td align="center" bgcolor="#e8a15d" style="border-radius:8px;background-color:#e8a15d;"><a href="${url}" target="_blank" style="display:block;padding:15px 34px;font-size:17px;line-height:1.3;font-weight:700;color:#1d1509;text-decoration:none;border-radius:8px;">${label}</a></td></tr></table>`
+
+const list = (items: string[]) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">${items
+    .map((t) => `<tr><td width="24" valign="top" style="padding:5px 0;font-size:16px;line-height:1.5;color:#c07a34;">✓</td><td class="tx" valign="top" style="padding:5px 0;font-size:16px;line-height:1.5;color:#2b2b30;">${t}</td></tr>`)
+    .join('')}</table>`
+
+/** The whole mail. `dark`: the sheet is dark too, for the newsletter, whose colours are chosen in the panel. */
+function frame(args: { title: string; body: string; /** what an inbox shows after the subject */ peek?: string; foot?: string; dark?: boolean; extraHead?: string }): string {
+  const paper = args.dark ? '#29292c' : '#ffffff'
+  const strong = args.dark ? '#f4f4f5' : '#2b2b30'
   return `<!doctype html>
 <html dir="rtl" lang="he">
 <head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="color-scheme" content="only dark"/>
-  <meta name="supported-color-schemes" content="only dark"/>
-  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet"/>
-  ${args.extraHead ?? ''}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<title>${args.title}</title>
+<style>
+@font-face{font-family:'IBM Plex Sans Hebrew';font-weight:700;src:url(${SITE}/fonts/plex-hebrew-700.woff2) format('woff2')}
+u+.b .gs{background:#000;mix-blend-mode:screen}
+u+.b .gd{background:#000;mix-blend-mode:difference}
+@media (max-width:620px){
+.out{padding:0!important}
+.in{padding-left:22px!important;padding-right:22px!important}
+.h1{font-size:29px!important}
+.bt,.bt td{width:100%!important}
+.big{font-size:28px!important}
+}
+</style>
+${args.extraHead ?? ''}
 </head>
-<body style="margin:0;padding:0;background:#16110D;font-family:'Rubik',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;color:#F5EFE6;direction:rtl;-webkit-font-smoothing:antialiased;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#16110D;padding:48px 20px;">
-<tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:540px;background:#2A211A;border-radius:10px;border:1px solid rgba(245,239,230,0.08);box-shadow:0 24px 48px rgba(13,8,4,0.55);">
-<tr><td style="padding:40px 36px;text-align:right;direction:rtl;">
-  <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#8B8170;margin:0 0 14px;font-weight:500;direction:rtl;text-align:right;">— פריימליין</div>
-  <h1 style="font-size:28px;margin:0 0 22px;color:#F5EFE6;font-weight:500;line-height:1.18;letter-spacing:-0.015em;direction:rtl;text-align:right;">${args.heading}</h1>
-  ${args.contentHtml}
+<body class="b" style="margin:0;padding:0;background-color:#e9e9ec;-webkit-text-size-adjust:100%;">
+${args.peek ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#1f1f22;">${args.peek}${'&#847;&zwnj;&nbsp;'.repeat(60)}</div>` : ''}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9e9ec" style="background-color:#e9e9ec;"><tr><td class="out" align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="max-width:600px;font-family:${FONT};">
+<tr><td class="in" bgcolor="#1f1f22" align="right" style="padding:28px 40px 20px;background-color:#1f1f22;background-image:url(${SITE}/mail/marks.png);background-position:center bottom;background-size:100% auto;text-align:right;">
+<a href="${SITE}" target="_blank" style="text-decoration:none;"><img src="${SITE}/mail/logo.png" width="136" height="30" alt="פריימליין" style="display:block;border:0;font-size:20px;font-weight:700;color:#ffffff;"></a>
+<div class="gs"><div class="gd"><h1 class="h1" style="margin:40px 0 0;font-family:${HEAD};font-size:34px;line-height:1.16;font-weight:700;letter-spacing:-.3px;color:#ffffff;">${args.title}</h1></div></div>
+</td></tr>
+<tr><td class="pp" bgcolor="${paper}" style="background-color:${paper};font-size:0;line-height:0;"><img src="${SITE}/mail/cut.png" width="600" alt="" style="display:block;width:100%;height:auto;border:0;"></td></tr>
+<tr><td class="in pp" bgcolor="${paper}" align="right" style="padding:14px 40px 12px;background-color:${paper};color:${strong};text-align:right;">
+${args.body}
+</td></tr>
+<tr><td class="in pp" bgcolor="${paper}" align="right" style="padding:0 40px 32px;background-color:${paper};text-align:right;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="mu hr" style="padding:18px 0 0;border-top:1px solid ${args.dark ? '#3f3f45' : '#e4e4e8'};font-size:13px;line-height:1.7;color:${args.dark ? '#a9a9b0' : '#6c6c74'};">
+${args.foot ?? `${ask()}<br>${link(`${SITE}/account`, 'החשבון שלי')} &nbsp;&nbsp; ${link(SITE, 'framelineapp.com')}`}
+</td></tr></table>
 </td></tr>
 </table>
-<div style="margin:24px auto 0;font-size:10px;letter-spacing:0.18em;color:#5C5444;text-align:center;">— פריימליין —</div>
-</td></tr>
-</table>
+</td></tr></table>
 </body>
 </html>`
 }
+
+interface Mail {
+  subject: string
+  html: string
+  text?: string
+}
+const PLAN: Record<string, string> = { free: 'חינם', basic: 'Basic', pro: 'Pro', ultra: 'Ultra' }
+const plan = (tier?: string | null) => ltr(PLAN[String(tier || 'pro').toLowerCase()] ?? 'Pro')
+const planPlain = (tier?: string | null) => PLAN[String(tier || 'pro').toLowerCase()] ?? 'Pro'
+const cycle = (days: number) => (days >= 360 ? 'שנתי' : 'חודשי')
+
+const signupCode = (value: string): Mail => ({
+  subject: `קוד אימות: ${value} · פריימליין`,
+  text: `קוד האימות שלכם: ${value}\nתקף ל-15 דקות.`,
+  html: frame({
+    title: 'קוד האימות שלכם',
+    peek: `הקוד: ${esc(value)}. תקף ל־15 דקות.`,
+    body: text('הזינו את הקוד בתוכנה כדי לסיים את ההרשמה:') + code(value) + small('הקוד תקף ל־15 דקות. אל תשתפו אותו עם אף אחד.') + small('לא ביקשתם אותו? אפשר להתעלם מהמייל הזה.'),
+  }),
+})
+const accountCode = (value: string): Mail => ({
+  subject: `קוד אימות: ${value} · פריימליין`,
+  text: `קוד אימות לחשבון שלכם: ${value}\nתקף ל-15 דקות.`,
+  html: frame({
+    title: 'אימות כתובת המייל',
+    peek: `הקוד: ${esc(value)}. תקף ל־15 דקות.`,
+    body:
+      text('הוספנו דרישה לאמת את כתובת המייל לכל המשתמשים. הזינו את הקוד בתוכנה כדי להמשיך:') +
+      code(value) +
+      small('הקוד תקף ל־15 דקות.') +
+      small(`לא ביקשתם אותו? ייתכן שמישהו מנסה להיכנס לחשבון שלכם. ${link(`${SITE}/contact`, 'לחצו כאן')} כדי לספר לנו.`),
+  }),
+})
+const releaseCode = (value: string): Mail => ({
+  subject: `קוד לשחרור מחשב: ${value} · פריימליין`,
+  text: `הקוד לשחרור מחשב מהחשבון: ${value}\nתקף ל-15 דקות.`,
+  html: frame({
+    title: 'שחרור מחשב מהחשבון',
+    peek: `הקוד: ${esc(value)}. תקף ל־15 דקות.`,
+    body: text('ביקשתם לשחרר מחשב מהחשבון שלכם. זה הקוד לאישור:') + code(value) + small('הקוד תקף ל־15 דקות.') + small('לא ביקשתם? אפשר להתעלם מהמייל הזה. לא בוצע שום שינוי.'),
+  }),
+})
+const panelCode = (value: string): Mail => ({
+  subject: `קוד כניסה לאדמין: ${value} · פריימליין`,
+  text: `קוד הכניסה לפאנל הניהול: ${value}\nתקף ל-10 דקות.`,
+  html: frame({
+    title: 'קוד כניסה לפאנל הניהול',
+    body: text('מישהו מנסה להיכנס לפאנל הניהול. הקוד לאישור הכניסה:') + code(value) + small('הקוד תקף ל־10 דקות. אם זה לא אתה, מישהו יודע את הסיסמה שלך. החלף אותה מיד.'),
+    foot: 'נשלח רק למנהל המערכת.',
+  }),
+})
+const resetPassword = (url: string): Mail => ({
+  subject: 'איפוס סיסמה · פריימליין',
+  html: frame({
+    title: 'איפוס סיסמה',
+    peek: 'הקישור תקף לשעה אחת.',
+    body:
+      text('קיבלנו בקשה לאפס את הסיסמה לחשבון שלכם בפריימליין. לחצו על הכפתור כדי לקבוע סיסמה חדשה.') +
+      button(esc(url), 'קביעת סיסמה חדשה') +
+      small('הקישור תקף לשעה אחת בלבד.') +
+      small('לא ביקשתם לאפס? אפשר להתעלם מהמייל הזה. אי אפשר להחליף לכם את הסיסמה בלי הלחיצה על הכפתור.') +
+      small(`הכפתור לא עובד? העתיקו את הקישור לדפדפן:<br><span dir="ltr" style="display:block;margin-top:6px;font-size:12px;line-height:1.5;word-break:break-all;text-align:left;">${esc(url)}</span>`),
+  }),
+})
+const welcome = (a: {
+  key: string
+  tier?: string
+  yearly: boolean
+  price: number
+  firstPrice?: number
+  coupon?: { code: string; pct: number; duration: 'forever' | 'first' } | null
+  currency: string
+  nextCharge: string
+  subscriptionId: string
+}): Mail => {
+  const now = typeof a.firstPrice === 'number' && a.firstPrice < a.price ? a.firstPrice : a.price
+  return {
+    subject: `המנוי שלכם פעיל · פריימליין ${planPlain(a.tier)}`,
+    html: frame({
+      title: `מנוי ${plan(a.tier)} פעיל`,
+      peek: 'כאן המפתח שלכם ופרטי המנוי.',
+      body:
+        text(`תודה שהצטרפתם לפריימליין. זה המפתח שלכם:`) +
+        key(a.key) +
+        title('פרטי המנוי') +
+        rows([
+          ['המסלול', `${plan(a.tier)}, ${a.yearly ? 'שנתי' : 'חודשי'}`],
+          a.coupon && ['קופון', `${ltr(esc(a.coupon.code))}, ${ltr(`${esc(a.coupon.pct)}%`)} הנחה`],
+          a.coupon?.duration === 'first' && ['מהחיוב הבא', `${money(a.price, a.currency)} ל${a.yearly ? 'שנה' : 'חודש'}, המחיר המלא`],
+          ['החיוב הבא', ltr(esc(a.nextCharge))],
+          ['חידוש', 'אוטומטי, עד שמבטלים'],
+        ]) +
+        sum('שולם עכשיו', money(now, a.currency)) +
+        button(`${SITE}/account`, 'ניהול המנוי') +
+        small(`בדף החשבון רואים את החיובים ומבטלים בכל רגע.<br>מספר המנוי: ${ltr(esc(a.subscriptionId))}`),
+    }),
+  }
+}
+const OPENS: Record<string, string[]> = {
+  basic: ['הצעות מחיר ומעקב זמן עבודה', 'סבבי תיקונים ומסירה ללקוח', 'כיווץ וידאו', 'חוקי מיון משלכם בהורדות'],
+  pro: ['סנכרון אוטומטי של מצלמות והקלטות', 'תמלול וכתוביות', 'סבבי תיקונים ומסירה ללקוח', 'הצעות מחיר ומעקב זמן עבודה', 'כיווץ וידאו וחוקי מיון בהורדות'],
+}
+const activated = (a: { key: string; until: string | null; tier?: string }): Mail => ({
+  subject: `החשבון שלכם פעיל · פריימליין ${planPlain(a.tier)}`,
+  html: frame({
+    title: `החשבון שלכם עכשיו ${plan(a.tier)}`,
+    peek: 'המפתח הופעל, ואפשר להתחיל לעבוד.',
+    body:
+      text('המפתח הופעל, ואפשר להתחיל לעבוד. אין צורך לעשות שום דבר נוסף.') +
+      rows([
+        ['המפתח', `<span dir="ltr" style="font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;">…${esc(a.key.slice(-8))}</span>`],
+        ['בתוקף עד', a.until ? ltr(esc(a.until)) : 'ללא תפוגה'],
+      ]) +
+      title('מה פתוח לכם עכשיו') +
+      list(OPENS[String(a.tier || 'pro').toLowerCase()] ?? OPENS.pro) +
+      button(`${SITE}/account`, 'החשבון שלי'),
+  }),
+})
+const switched = (a: { key: string; oldDays: number; newDays: number; kept: number; until: string; nextCharge: string; price: number; currency: string; subscriptionId: string }): Mail => ({
+  subject: `עברתם למסלול ${cycle(a.newDays)} · פריימליין`,
+  html: frame({
+    title: `עברתם למסלול ${cycle(a.newDays)}`,
+    peek: `הגישה שלכם תקפה עד ${esc(a.until)}.`,
+    body:
+      text(`המעבר מהמסלול ה${cycle(a.oldDays)} למסלול ה${cycle(a.newDays)} הושלם. המנוי הקודם בוטל, ולא תחויבו עליו שוב.`) +
+      rows([
+        ['שולם עכשיו', money(a.price, a.currency)],
+        a.kept > 0 && ['ימים שנשמרו לכם', `${ltr(esc(a.kept))} ימים מהמסלול הקודם, נוספו לחדש`],
+        ['החיוב הבא', `${ltr(esc(a.nextCharge))}, ${money(a.price, a.currency)}`],
+      ]) +
+      sum('הגישה תקפה עד', ltr(esc(a.until))) +
+      key(a.key, 'המפתח שלכם נשאר אותו דבר') +
+      small(`אין צורך להזין שום דבר בתוכנה. לביטול בכל רגע: ${link(`${SITE}/account`, 'החשבון שלי')}.<br>מספר המנוי החדש: ${ltr(esc(a.subscriptionId))}`),
+  }),
+})
+const renewed = (a: { key: string; days: number; until: string; price: number; currency: string; subscriptionId: string; tier?: string }): Mail => ({
+  subject: `המנוי ה${cycle(a.days)} שלכם חודש · פריימליין`,
+  html: frame({
+    title: 'המנוי שלכם חודש',
+    peek: `הגישה שלכם תקפה עד ${esc(a.until)}.`,
+    body:
+      text(`החיוב על פריימליין ${plan(a.tier)} עבר, והמנוי ה${cycle(a.days)} חודש. אין צורך לעשות שום דבר, העבודה ממשיכה כרגיל.`) +
+      rows([
+        ['שולם', `${money(a.price, a.currency)} ל${a.days >= 360 ? 'שנה' : 'חודש'} הקרוב${a.days >= 360 ? 'ה' : ''}`],
+        ['החיוב הבא', 'אוטומטי, סמוך לסיום התוקף'],
+      ]) +
+      sum('הגישה תקפה עד', ltr(esc(a.until))) +
+      key(a.key, 'המפתח שלכם נשאר אותו דבר') +
+      small(`לניהול או לביטול בכל רגע: ${link(`${SITE}/account`, 'החשבון שלי')}.<br>מספר המנוי: ${ltr(esc(a.subscriptionId))}`),
+  }),
+})
+const cancelled = (a: {
+  until: string | null
+  from: 'account' | 'paypal-direct' | 'payme-direct' | 'admin'
+  tier?: string
+  refund?: { status: 'done'; amount: number; currency: string } | { status: 'manual' }
+}): Mail => {
+  const where = {
+    account: 'הביטול נעשה בדף החשבון באתר.',
+    admin: 'הביטול נעשה על ידי צוות התמיכה של פריימליין.',
+    'payme-direct': 'הביטול נעשה דרך חברת הסליקה.',
+    'paypal-direct': `הביטול נעשה מתוך חשבון ${ltr('PayPal')} שלכם.`,
+  }[a.from]
+  return {
+    subject: 'אישור ביטול מנוי · פריימליין',
+    html: frame({
+      title: 'המנוי שלכם בוטל',
+      peek: 'לא תחויבו שוב.',
+      body:
+        text(`קיבלנו את הבקשה לבטל את מנוי פריימליין ${plan(a.tier)}. ${where} לא תחויבו שוב.`) +
+        (a.refund?.status === 'done'
+          ? sum('החזר על החלק שלא נוצל', money(a.refund.amount.toFixed(2), a.refund.currency)) +
+            small('ההחזר נשלח לאמצעי התשלום שבו שילמתם. בכרטיס אשראי הוא מופיע בדרך כלל תוך כמה ימי עסקים, ולפעמים רק בחיוב החודשי הבא.') +
+            small(`הגישה ל־${plan(a.tier)} הסתיימה, והחשבון חזר למסלול החינמי.`)
+          : sum(`הגישה ל־${plan(a.tier)} פעילה עד`, a.until ? ltr(esc(a.until)) : '—') +
+            small(
+              a.refund?.status === 'manual'
+                ? 'את ההחזר על החלק שלא נוצל נחשב ונשלח אליכם ידנית תוך שלושה ימי עסקים.'
+                : 'התקופה ששילמתם עליה נשארת שלכם עד סופה. אחריה החשבון חוזר למסלול החינמי.',
+            )) +
+        small(`שיניתם את דעתכם? אפשר להירשם מחדש בכל רגע ב${link(`${SITE}/buy`, 'דף המחירים')}.`),
+    }),
+  }
+}
+const failedCharge = (a: { until: string | null; tier?: string; payme: boolean }): Mail => ({
+  subject: 'התשלום על המנוי לא עבר · פריימליין',
+  html: frame({
+    title: 'התשלום על המנוי לא עבר',
+    peek: 'צריך לעדכן את אמצעי התשלום כדי להמשיך ברצף.',
+    body:
+      text(`ניסינו לחייב את אמצעי התשלום שלכם על פריימליין ${plan(a.tier)}, והחיוב נדחה. זה קורה כשהכרטיס פג תוקף, חסום, או שאין בו יתרה מספיקה.`) +
+      sum(`הגישה ל־${plan(a.tier)} פעילה עד`, a.until ? ltr(esc(a.until)) : '—') +
+      text(
+        a.payme
+          ? 'כדי להמשיך ברצף, היכנסו לחשבון שלכם באתר ולחצו על חידוש המנוי. שם מזינים כרטיס אחר, והחיוב הקודם נעצר לבד.'
+          : `כדי להמשיך ברצף, עדכנו את אמצעי התשלום ב־${ltr('PayPal')}.`,
+      ) +
+      button(a.payme ? `${SITE}/account` : 'https://www.paypal.com/myaccount/autopay/', a.payme ? 'תשלום בכרטיס אחר' : 'עדכון אמצעי התשלום') +
+      small('ננסה לחייב שוב לבד בימים הקרובים. אם גם הניסיונות הבאים לא יעברו, המנוי ייעצר והגישה תיפסק.'),
+  }),
+})
+const reminder = (a: { url: string; until: string; days: number; tier?: string | null; linkDays: number }): Mail => {
+  const left = a.days === 1 ? 'יום אחד' : `${a.days} ימים`
+  const name = a.tier && PLAN[String(a.tier).toLowerCase()] ? `מנוי ${planPlain(a.tier)}` : 'המנוי'
+  const shown = a.tier && PLAN[String(a.tier).toLowerCase()] ? `מנוי ${plan(a.tier)}` : 'המנוי'
+  return {
+    subject: `${name} שלכם מסתיים בעוד ${left} · פריימליין`,
+    html: frame({
+      title: `${shown} שלכם מסתיים בעוד ${left}`,
+      peek: 'חידוש בלחיצה אחת, והמפתח נשאר אותו דבר.',
+      body:
+        text('חידוש מאריך את התוקף של המפתח שכבר יש לכם. אין מה לעדכן בתוכנה.') +
+        sum('בתוקף עד', ltr(esc(a.until))) +
+        button(esc(a.url), 'חידוש המנוי') +
+        small('לא רוצים להמשיך? אין צורך לעשות שום דבר, המנוי מסתיים מעצמו.') +
+        small(`הקישור תקף ל־${esc(a.linkDays)} ימים. הכפתור לא עובד? העתיקו אותו לדפדפן:<br><span dir="ltr" style="display:block;margin-top:6px;font-size:12px;line-height:1.5;word-break:break-all;text-align:left;">${esc(a.url)}</span>`),
+    }),
+  }
+}
+const receipt = (a: { amount: number; currency: string; description: string; draft: boolean; credit?: boolean; /** where to read it, when it isn't attached */ url?: string | null }): Mail => {
+  const doc = a.credit ? 'מסמך הזיכוי' : 'הקבלה'
+  return {
+    subject: a.credit ? 'זיכוי על החזר כספי · פריימליין' : 'הקבלה שלכם · פריימליין',
+    html: frame({
+      title: a.credit ? 'זיכוי על החזר כספי' : 'הקבלה שלכם',
+      peek: a.url ? `${doc} מחכה לכם כאן.` : `${doc} מצורפת למייל.`,
+      body:
+        (a.draft ? small('מסמך טיוטה, לבדיקה בלבד.') : '') +
+        text(a.credit ? 'החזרנו לכם כסף, וזה המסמך על כך.' : 'תודה על התשלום.') +
+        rows([['עבור', esc(a.description)]]) +
+        sum(a.credit ? 'הוחזר' : 'שולם', money(a.amount, a.currency)) +
+        (a.url ? button(esc(a.url), a.credit ? 'צפייה בזיכוי' : 'צפייה בקבלה') : text(`${doc} ${a.credit ? 'מצורף' : 'מצורפת'} למייל הזה כקובץ ${ltr('PDF')}.`)) +
+        small(`המסמך הופק במערכת ${ltr('SUMIT')}.`),
+    }),
+  }
+}
+const yearly = (a: { year: number; charges: { date: string; amount: number; currency: string }[]; totals: { amount: number; currency: string }[] }): Mail => ({
+  subject: `סיכום החיובים שלכם לשנת ${a.year} · פריימליין`,
+  html: frame({
+    title: `סיכום החיובים לשנת ${ltr(esc(a.year))}`,
+    body:
+      text(`אלה כל החיובים על המנוי שלכם לפריימליין במהלך ${ltr(esc(a.year))}. אנחנו שולחים את הסיכום פעם בשנה, לפי חוק הגנת הצרכן.`) +
+      rows(a.charges.map((c) => [ltr(esc(c.date)), money(c.amount, c.currency)] as const)) +
+      sum('סה״כ', a.totals.map((t) => money(t.amount, t.currency)).join(' + ')) +
+      small(`לניהול או לביטול המנוי: ${link(`${SITE}/account`, 'החשבון שלי')}.`),
+  }),
+})
+const purge = (a: { trial: boolean; last: boolean; days: number; date: string }): Mail => {
+  const left = a.days === 1 ? 'יום אחד' : `${a.days} ימים`
+  return {
+    subject: a.last ? `סבבי התיקונים שלכם יימחקו בעוד ${left} · פריימליין` : `הגישה הסתיימה, והסבבים יימחקו בעוד ${left} · פריימליין`,
+    html: frame({
+      title: `סבבי התיקונים שלכם יימחקו בעוד ${left}`,
+      peek: `${a.trial ? 'שדרוג' : 'חידוש'} לפני ${esc(a.date)} שומר את הכול.`,
+      body:
+        text(`${a.trial ? 'שבוע הניסיון שלכם בפריימליין הסתיים' : 'המנוי שלכם לפריימליין הסתיים'}, ואין יותר גישה לסבבים שהעליתם.`) +
+        sum('תאריך המחיקה', ltr(esc(a.date)), 'הסרטונים, התמונות וההקלטות, לצמיתות') +
+        text(`${a.trial ? 'שדרוג למנוי' : 'חידוש המנוי'} לפני התאריך הזה שומר את כל הסבבים.`) +
+        button(`${SITE}/buy`, a.trial ? 'שדרוג ושמירת הסבבים' : 'חידוש ושמירת הסבבים') +
+        small('לא רוצים להמשיך? אין צורך לעשות שום דבר, הסבבים יימחקו לבד בתאריך הזה.'),
+    }),
+  }
+}
+const reply = (a: { name: string; subject: string; message: string; reply: string }): Mail => ({
+  subject: `תשובה לפנייה שלכם · פריימליין${a.subject ? ` · ${a.subject}` : ''}`,
+  html: frame({
+    title: 'תשובה לפנייה שלכם',
+    peek: esc(a.reply.slice(0, 110)),
+    body:
+      text(`${a.name ? `${esc(a.name)}, ` : ''}תודה שכתבתם לנו.`) +
+      text(esc(a.reply).replace(/\n/g, '<br>')) +
+      (a.message
+        ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;"><tr><td class="sl mu" bgcolor="#f2f2f4" style="padding:18px 20px;border-radius:8px;background-color:#f2f2f4;font-size:15px;line-height:1.65;color:#5c5c64;"><b class="tx" style="color:#161619;">הפנייה שלכם${a.subject ? `: ${esc(a.subject)}` : ''}</b><br>${esc(a.message).replace(/\n/g, '<br>')}</td></tr></table>`
+        : ''),
+  }),
+})
+const partnerWelcome = (a: { name: string; email: string; code: string; password: string; terms: string }): Mail => {
+  const ref = `${SITE}/?ref=${encodeURIComponent(a.code)}`
+  return {
+    subject: 'הצטרפתם כשותפים · פריימליין',
+    html: frame({
+      title: 'ברוכים הבאים לתוכנית השותפים',
+      peek: 'כאן הקישור שלכם ופרטי הכניסה.',
+      body:
+        text(`שלום ${esc(a.name)}, צירפנו אתכם כשותפים של פריימליין.`) +
+        rows([
+          ['קוד השותף', ltr(esc(a.code))],
+          ['קישור ההפניה', `<span dir="ltr" style="word-break:break-all;">${esc(ref)}</span>`],
+          ['ההסכם', esc(a.terms)],
+        ]) +
+        title('הכניסה לדשבורד') +
+        rows([
+          ['אימייל', `<span dir="ltr" style="word-break:break-all;">${esc(a.email)}</span>`],
+          ['סיסמה זמנית', `<span dir="ltr" style="font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;">${esc(a.password)}</span>`],
+        ]) +
+        button(`${SITE}/partner`, 'כניסה לדשבורד השותפים') +
+        small('בכניסה הראשונה תתבקשו להחליף את הסיסמה הזמנית ולאשר את תקנון השותפות. שמרו על פרטי הכניסה לעצמכם.'),
+      foot: `${ask()}<br>${link(`${SITE}/partner`, 'דשבורד השותפים')} &nbsp;&nbsp; ${link(SITE, 'framelineapp.com')}`,
+    }),
+  }
+}
+const partnerTerms = (a: { name: string; before: string; after: string }): Mail => ({
+  subject: 'עודכן הסכם העמלה שלכם · פריימליין',
+  html: frame({
+    title: 'עודכן הסכם העמלה שלכם',
+    body:
+      text(`שלום ${esc(a.name)}, עדכנו את תנאי התגמול שלכם בתוכנית השותפים. התנאים החדשים חלים מעכשיו.`) +
+      rows([
+        ['עד עכשיו', `<span class="mu" style="font-weight:400;color:#6c6c74;">${esc(a.before)}</span>`],
+        ['מעכשיו', esc(a.after)],
+      ]) +
+      text('כל מה שצברתם עד היום נשמר במלואו בדשבורד.') +
+      button(`${SITE}/partner`, 'לדשבורד השותפים'),
+    foot: `${ask('יש שאלה על השינוי?')}<br>${link(`${SITE}/partner`, 'דשבורד השותפים')} &nbsp;&nbsp; ${link(SITE, 'framelineapp.com')}`,
+  }),
+})
+const newsletter = (a: { subject: string; heading: string; body: string; unsubscribe: string; extraHead?: string }): Mail => ({
+  subject: a.subject,
+  html: frame({
+    title: esc(a.heading),
+    dark: true,
+    extraHead: a.extraHead,
+    body: a.body,
+    foot: `המייל הזה נשלח אליכם כי ביקשתם לקבל עדכונים ומבצעים. <a href="${esc(a.unsubscribe)}" target="_blank" style="color:#e8a15d;text-decoration:underline;">להסרה מרשימת התפוצה</a>`,
+  }),
+})
+return { signupCode, accountCode, releaseCode, panelCode, resetPassword, welcome, activated, switched, renewed, cancelled, failedCharge, reminder, receipt, yearly, purge, reply, partnerWelcome, partnerTerms, newsletter }
+})()
+/* /mails */
 
 /* ─────────────────────────────────────────────────────────────
  *  Admin: send a test email of any template to a target inbox.
@@ -10333,335 +10377,37 @@ type TestEmailKind =
   | 'purge-warning-trial'
 
 function buildTestEmail(kind: TestEmailKind): { subject: string; html: string } {
-  // Mock data — deliberately recognisable so the recipient can
-  // tell "yep this is the test version" at a glance. All values
-  // are static strings; no real PII leaks.
-  const mockKey = 'TEST-XXXX-YYYY-ZZZZ'
-  const mockExpiry = '01.06.2026'
-  const mockSubId = 'I-TESTSUBSCRIPTION'
-
-  switch (kind) {
-    case 'welcome-subscription':
-      return {
-        subject: '[בדיקה] המנוי שלך פעיל · פריימליין Pro',
-        html: renderEmail({
-          heading: 'ברוך הבא ל-Pro 🎉',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 16px;color:#C9BFA8;">
-              [תצוגת בדיקה] המנוי שלך פעיל! מצורף מפתח Pro לתוכנה <strong>פריימליין</strong>.
-            </p>
-            <div style="text-align:center;background:#16110D;border:1px solid rgba(212,165,116,0.45);border-radius:8px;padding:20px;margin:0 0 24px;">
-              <div style="font-size:11px;color:#8B8170;margin-bottom:8px;">מפתח המוצר</div>
-              <div dir="ltr" style="font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:22px;color:#D4A574;letter-spacing:0.08em;font-weight:700;">${mockKey}</div>
-            </div>
-            <h3 style="font-size:14px;margin:24px 0 8px;color:#F5EFE6;font-weight:600;">פרטי המנוי</h3>
-            <div style="font-size:13px;line-height:1.9;color:#C9BFA8;">
-              <div>• תוכנית: חודשי (9 ₪)</div>
-              <div>• חיוב הבא: ${mockExpiry}</div>
-              <div>• מתחדש אוטומטית עד שתבטל</div>
-              <div>• ניהול / ביטול: <a href="${WEBSITE_BASE}/account" style="color:#D4A574;text-decoration:underline;">${WEBSITE_BASE}/account</a></div>
-            </div>
-            <p style="margin:24px 0 0;font-size:11px;color:#5C5444;">
-              מנוי ID: <span dir="ltr">${mockSubId}</span>
-            </p>
-          `,
-        }),
-      }
-    case 'pro-activated':
-      return {
-        subject: '[בדיקה] ✓ החשבון שלך פעיל · פריימליין Pro',
-        html: renderEmail({
-          heading: '✓ החשבון שלך עכשיו Pro',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 16px;color:#C9BFA8;">
-              [תצוגת בדיקה] המפתח הופעל בהצלחה, וכעת יש לך גישה מלאה לכל היכולות של מנוי Pro בתוכנה <strong>פריימליין</strong>.
-            </p>
-            <div style="background:#16110D;border:1px solid rgba(245,239,230,0.08);border-radius:8px;padding:20px;margin:0 0 24px;">
-              <div style="display:flex;justify-content:space-between;font-size:13px;line-height:1.8;color:#C9BFA8;">
-                <div>
-                  <div style="color:#8B8170;font-size:11px;margin-bottom:4px;">מפתח</div>
-                  <div dir="ltr" style="font-family:ui-monospace,'SF Mono',monospace;color:#D4A574;font-size:14px;font-weight:600;">…${mockKey.slice(-8)}</div>
-                </div>
-                <div style="text-align:left;">
-                  <div style="color:#8B8170;font-size:11px;margin-bottom:4px;">בתוקף עד</div>
-                  <div style="color:#F5EFE6;font-size:14px;font-weight:600;">${mockExpiry}</div>
-                </div>
-              </div>
-            </div>
-            <h3 style="font-size:14px;margin:24px 0 8px;color:#F5EFE6;font-weight:600;">מה אפשר עכשיו</h3>
-            <div style="font-size:13px;line-height:1.9;color:#C9BFA8;">
-              <div>• מיון אוטומטי + חוקי ניתוב מותאמים אישית</div>
-              <div>• הורדה מסרטוני וידאו ב-MP3 / 1080p / 4K</div>
-              <div>• המרת קבצים בין כל הפורמטים</div>
-              <div>• דחיסת וידאו לגודל יעד</div>
-              <div>• הצעות מחיר עם יועץ AI ופלט PDF</div>
-              <div>• ניהול תשלומים והכנסות</div>
-              <div>• עדכונים אוטומטיים ותמיכה מועדפת</div>
-            </div>
-          `,
-        }),
-      }
-    case 'cancellation':
-      return {
-        subject: '[בדיקה] אישור ביטול מנוי · פריימליין',
-        html: renderEmail({
-          heading: 'המנוי שלך בוטל',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 16px;color:#C9BFA8;">
-              [תצוגת בדיקה] קיבלנו את בקשת הביטול שלך למנוי <strong>פריימליין Pro</strong>. הביטול בוצע מתוך דף החשבון באתר. לא תחויב שוב.
-            </p>
-            <div style="background:#16110D;border:1px solid rgba(245,239,230,0.08);border-radius:8px;padding:20px;margin:0 0 24px;">
-              <div style="font-size:11px;color:#8B8170;margin-bottom:6px;">הגישה ל-Pro תפעל עד</div>
-              <div style="font-size:18px;color:#F5EFE6;font-weight:600;">${mockExpiry}</div>
-              <div style="margin-top:10px;font-size:11px;line-height:1.6;color:#8B8170;">
-                קיבלת את התקופה ששילמת עליה במלואה. לאחר מכן החשבון יחזור לחינם.
-              </div>
-            </div>
-            <p style="font-size:12px;line-height:1.7;margin:0 0 12px;color:#8B8170;">
-              [בתצוגה: ביטול בלי החזר.] כשמגיע החזר יחסי — בתוך ארבעה עשר יום מהרכישה, או במנוי שנתי — במקום התיבה למעלה מופיע סכום ההחזר, והגישה מסתיימת מיד.
-            </p>
-            <p style="font-size:12px;line-height:1.7;margin:18px 0 0;color:#C9BFA8;">
-              משנים את דעתכם? אפשר להירשם מחדש בכל עת ב-
-              <a href="${WEBSITE_BASE}/buy" style="color:#D4A574;text-decoration:underline;">${WEBSITE_BASE}/buy</a>.
-            </p>
-          `,
-        }),
-      }
-    case 'verify-signup':
-      return {
-        subject: '[בדיקה] קוד אימות: 123456 · פריימליין',
-        html: renderEmail({
-          heading: 'קוד האימות שלך',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 24px;color:#C9BFA8;">
-              [תצוגת בדיקה] הזן את הקוד הזה בתוכנה כדי לסיים את ההרשמה:
-            </p>
-            <div style="text-align:center;background:#16110D;border:1px solid rgba(212,165,116,0.45);border-radius:8px;padding:20px;margin:0 0 24px;">
-              <div style="font-size:36px;letter-spacing:8px;font-weight:700;font-family:ui-monospace,monospace;color:#D4A574;">123456</div>
-            </div>
-            <p style="font-size:12px;line-height:1.7;margin:0 0 12px;color:#8B8170;">
-              הקוד תקף ל-15 דקות.
-            </p>
-          `,
-        }),
-      }
-    case 'verify-existing':
-      return {
-        subject: '[בדיקה] קוד אימות לחשבון שלך',
-        html: renderEmail({
-          heading: 'אימות כתובת המייל',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 24px;color:#C9BFA8;">
-              [תצוגת בדיקה] הוספנו דרישה לאמת את כתובת המייל לכל המשתמשים. הזן את הקוד הבא:
-            </p>
-            <div style="text-align:center;background:#16110D;border:1px solid rgba(212,165,116,0.45);border-radius:8px;padding:20px;margin:0 0 24px;">
-              <div style="font-size:36px;letter-spacing:8px;font-weight:700;font-family:ui-monospace,monospace;color:#D4A574;">654321</div>
-            </div>
-            <p style="font-size:12px;line-height:1.7;margin:0 0 12px;color:#8B8170;">
-              הקוד תקף ל-15 דקות.
-            </p>
-          `,
-        }),
-      }
-    case 'reset-password':
-      return {
-        subject: '[בדיקה] איפוס סיסמה · פריימליין',
-        html: renderEmail({
-          heading: 'איפוס סיסמה',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-              [תצוגת בדיקה] קיבלנו בקשה לאיפוס הסיסמה לחשבון שלך ב<strong>פריימליין</strong>.
-            </p>
-            <p style="font-size:14px;line-height:1.7;margin:0 0 24px;color:#C9BFA8;">
-              לחץ על הכפתור כדי לקבוע סיסמה חדשה:
-            </p>
-            <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 24px;">
-              <tr><td align="center">
-                <a href="https://example.com/reset?token=test" target="_blank" style="display:inline-block;background:#B8794F;color:#F5EFE6;padding:14px 36px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px;">לאיפוס הסיסמה</a>
-              </td></tr>
-            </table>
-            <p style="font-size:12px;line-height:1.6;margin:0 0 14px;color:#8B8170;">
-              ⚠️ הקישור תקף לשעה אחת בלבד.
-            </p>
-          `,
-        }),
-      }
-    case 'capture-key':
-      return {
-        subject: '[בדיקה] מפתח פריימליין Pro שלך',
-        html: renderEmail({
-          heading: 'תודה על הרכישה 🎉',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 16px;color:#C9BFA8;">
-              [תצוגת בדיקה] מצורף מפתח <span style="color:#D4A574;">Pro</span> לתוכנה <strong>פריימליין</strong> לתקופה של שנה מהיום (תוקף עד ${mockExpiry}).
-            </p>
-            <div style="text-align:center;background:#16110D;border:1px solid rgba(212,165,116,0.45);border-radius:8px;padding:20px;margin:0 0 24px;">
-              <div style="font-size:11px;color:#8B8170;margin-bottom:8px;">מפתח המוצר</div>
-              <div dir="ltr" style="font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:22px;color:#D4A574;letter-spacing:0.08em;font-weight:700;">${mockKey}</div>
-            </div>
-            <h3 style="font-size:14px;margin:24px 0 8px;color:#F5EFE6;font-weight:600;">איך מממשים?</h3>
-            <div style="font-size:13px;line-height:1.9;color:#C9BFA8;">
-              <div>1. פותחים את התוכנה ונכנסים לחשבון.</div>
-              <div>2. לוחצים על השם בצד שמאל למטה ← <strong>מימוש מפתח מוצר</strong>.</div>
-              <div>3. מדביקים את המפתח ולוחצים <strong>אישור</strong>.</div>
-            </div>
-          `,
-        }),
-      }
-    case 'renewal-extension':
-      return {
-        subject: '[בדיקה] חידוש מנוי פריימליין',
-        html: renderEmail({
-          heading: 'המנוי שלך הוארך ✓',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 20px;color:#C9BFA8;">
-              [תצוגת בדיקה] הוספנו <strong>שנה</strong> נוסף למפתח Pro שלך.
-            </p>
-            <div style="background:#16110D;border:1px solid rgba(245,239,230,0.08);border-radius:8px;padding:18px;margin:0 0 24px;text-align:center;">
-              <div style="font-size:11px;color:#8B8170;margin-bottom:6px;">תוקף קודם</div>
-              <div style="font-size:14px;color:#5C5444;text-decoration:line-through;margin-bottom:14px;">01.06.2025</div>
-              <div style="font-size:11px;color:#8B8170;margin-bottom:6px;">תוקף חדש</div>
-              <div style="font-size:20px;color:#7DAA6B;font-weight:700;">${mockExpiry}</div>
-            </div>
-          `,
-        }),
-      }
-    case 'expiry-reminder':
-      return {
-        subject: '[בדיקה] ⏳ המנוי שלך מסתיים בעוד 2 ימים',
-        html: renderEmail({
-          heading: '⏳ המנוי שלך עומד להסתיים',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-              [תצוגת בדיקה] המפתח שלך לתוכנה <strong>פריימליין</strong> פג בעוד <strong>2 ימים</strong> (${mockExpiry}).
-            </p>
-            <p style="font-size:14px;line-height:1.7;margin:0 0 24px;color:#C9BFA8;">
-              לחיצה על הכפתור למטה תעביר אותך לעמוד החידוש. המפתח שלך נשאר אותו דבר.
-            </p>
-            <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 24px;">
-              <tr><td align="center">
-                <a href="https://example.com/buy?renew=test" target="_blank" style="display:inline-block;padding:14px 36px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:15px;">חידוש המנוי 👑</a>
-              </td></tr>
-            </table>
-          `,
-        }),
-      }
-    case 'annual-report':
-      return {
-        subject: '[בדיקה] סיכום חיובים שנתי · 2025',
-        html: renderEmail({
-          heading: 'סיכום חיובים שנתי · 2025',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 18px;color:#C9BFA8;">
-              [תצוגת בדיקה] ריכוז כל החיובים שבוצעו על המנוי שלך במהלך 2025.
-            </p>
-            <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 18px;border:1px solid rgba(245,239,230,0.08);border-radius:8px;overflow:hidden;">
-              <thead>
-                <tr style="background:#16110D;">
-                  <th style="padding:10px 12px;text-align:right;color:#8B8170;font-weight:500;font-size:12px;">תאריך</th>
-                  <th style="padding:10px 12px;text-align:left;color:#8B8170;font-weight:500;font-size:12px;direction:ltr;">סכום</th>
-                </tr>
-              </thead>
-              <tbody style="font-size:13px;">
-                <tr><td style="padding:6px 12px;border-bottom:1px solid rgba(245,239,230,0.08);color:#F5EFE6;">15.03.2025</td><td style="padding:6px 12px;border-bottom:1px solid rgba(245,239,230,0.08);color:#D4A574;text-align:left;direction:ltr;">9 ₪</td></tr>
-                <tr><td style="padding:6px 12px;border-bottom:1px solid rgba(245,239,230,0.08);color:#F5EFE6;">15.06.2025</td><td style="padding:6px 12px;border-bottom:1px solid rgba(245,239,230,0.08);color:#D4A574;text-align:left;direction:ltr;">9 ₪</td></tr>
-                <tr><td style="padding:6px 12px;color:#F5EFE6;">15.09.2025</td><td style="padding:6px 12px;color:#D4A574;text-align:left;direction:ltr;">9 ₪</td></tr>
-              </tbody>
-            </table>
-            <p style="margin:14px 0;font-size:14px;color:#F5EFE6;">
-              <strong>סה״כ 2025:</strong> <strong style="color:#D4A574;">27 ₪</strong>
-            </p>
-          `,
-        }),
-      }
-    case 'payment-failed':
-      return {
-        subject: '[בדיקה] ⚠️ חיוב המנוי נכשל · נדרשת פעולה',
-        html: renderEmail({
-          heading: '⚠️ לא הצלחנו לחייב את המנוי',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-              [תצוגת בדיקה] ניסינו לחדש את המנוי שלך ל<strong>פריימליין Pro</strong>, אבל החיוב נכשל (כרטיס שפג תוקף / אין כיסוי).
-            </p>
-            <p style="font-size:14px;line-height:1.7;margin:0 0 24px;color:#C9BFA8;">
-              PayPal ינסה שוב בימים הקרובים. כדי לא לאבד את הגישה, מומלץ לעדכן את אמצעי התשלום עכשיו.
-            </p>
-            <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 24px;">
-              <tr><td align="center">
-                <a href="${WEBSITE_BASE}/account" target="_blank" style="display:inline-block;padding:14px 36px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:15px;">עדכון אמצעי תשלום</a>
-              </td></tr>
-            </table>
-          `,
-        }),
-      }
-    case 'plan-switch':
-      return {
-        subject: '[בדיקה] ⬆️ עברת למסלול שנתי · פריימליין',
-        html: renderEmail({
-          heading: '⬆️ עברת למסלול שנתי',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 16px;color:#C9BFA8;">
-              [תצוגת בדיקה] המנוי שלך עודכן בהצלחה ממסלול חודשי למסלול שנתי. הימים שנותרו במסלול הקודם נשמרו והתווספו.
-            </p>
-            <div style="background:#16110D;border:1px solid rgba(245,239,230,0.08);border-radius:8px;padding:20px;margin:0 0 24px;font-size:13px;line-height:1.9;color:#C9BFA8;">
-              <div>• מסלול חדש: שנתי</div>
-              <div>• בתוקף עד: ${mockExpiry}</div>
-              <div>• חיוב הבא: ${mockExpiry}</div>
-              <div>• מתחדש אוטומטית עד שתבטל</div>
-            </div>
-            <p style="font-size:12px;line-height:1.7;margin:0;color:#8B8170;">
-              ניהול המנוי: <a href="${WEBSITE_BASE}/account" style="color:#D4A574;text-decoration:underline;">${WEBSITE_BASE}/account</a>
-            </p>
-          `,
-        }),
-      }
-    case 'purge-warning-subscription':
-      return {
-        subject: '[בדיקה] ⚠️ הגישה הסתיימה · סבבי התיקונים יימחקו בעוד 14 ימים',
-        html: renderEmail({
-          heading: '⚠️ הגישה הסתיימה · סבבי התיקונים יימחקו בקרוב',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-              [תצוגת בדיקה] המנוי שלך ל<strong>פריימליין</strong> הסתיים, ואין יותר גישה לסבבי התיקונים שהעלית.
-            </p>
-            <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-              סבבי התיקונים שלך (הסרטונים, התמונות וההקלטות) יימחקו לצמיתות בעוד <strong>14 ימים</strong> (${mockExpiry}). חידוש המנוי לפני התאריך הזה ישמור את כל הסבבים.
-            </p>
-            <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:18px 0 24px;">
-              <tr><td align="center">
-                <a href="${WEBSITE_BASE}/buy" target="_blank" style="display:inline-block;padding:14px 36px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:15px;">חידוש ושמירת הסבבים 👑</a>
-              </td></tr>
-            </table>
-            <p style="font-size:12px;margin:0;color:#5C5444;">
-              לא רוצים להמשיך? אין צורך לעשות דבר, סבבי התיקונים יימחקו אוטומטית בתאריך הנ"ל.
-            </p>
-          `,
-        }),
-      }
-    case 'purge-warning-trial':
-      return {
-        subject: '[בדיקה] ⚠️ הניסיון הסתיים · סבבי התיקונים יימחקו בעוד 14 ימים',
-        html: renderEmail({
-          heading: '⚠️ הגישה הסתיימה · סבבי התיקונים יימחקו בקרוב',
-          contentHtml: `
-            <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-              [תצוגת בדיקה] תקופת הניסיון שלך ל<strong>פריימליין</strong> הסתיימה, ואין יותר גישה לסבבי התיקונים שהעלית.
-            </p>
-            <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-              סבבי התיקונים שלך (הסרטונים, התמונות וההקלטות) יימחקו לצמיתות בעוד <strong>14 ימים</strong> (${mockExpiry}). שדרוג למנוי לפני התאריך הזה ישמור את כל הסבבים.
-            </p>
-            <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:18px 0 24px;">
-              <tr><td align="center">
-                <a href="${WEBSITE_BASE}/buy" target="_blank" style="display:inline-block;padding:14px 36px;border-radius:8px;background:#B8794F;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:15px;">שדרוג ושמירת הסבבים 👑</a>
-              </td></tr>
-            </table>
-            <p style="font-size:12px;margin:0;color:#5C5444;">
-              לא רוצים להמשיך? אין צורך לעשות דבר, סבבי התיקונים יימחקו אוטומטית בתאריך הנ"ל.
-            </p>
-          `,
-        }),
-      }
+  // Made-up data only. The mails themselves are the real ones.
+  const key = 'TEST-XXXX-YYYY-ZZZZ'
+  const until = '01.06.2027'
+  const sub = { price: 499, currency: 'ILS', subscriptionId: 'I-TESTSUBSCRIPTION' }
+  const make: Record<TestEmailKind, () => { subject: string; html: string }> = {
+    'welcome-subscription': () => mails.welcome({ ...sub, key, tier: 'pro', yearly: true, nextCharge: until }),
+    'pro-activated': () => mails.activated({ key, until, tier: 'pro' }),
+    cancellation: () => mails.cancelled({ until, from: 'account', tier: 'pro' }),
+    'verify-signup': () => mails.signupCode('123456'),
+    'verify-existing': () => mails.accountCode('123456'),
+    'reset-password': () => mails.resetPassword(`${WEBSITE_BASE}/auth-action?mode=resetPassword&oobCode=TEST`),
+    // Two mails that are not sent any more; what is sent today in their place.
+    'capture-key': () => mails.welcome({ ...sub, key, tier: 'pro', yearly: true, nextCharge: until }),
+    'renewal-extension': () => mails.renewed({ ...sub, key, days: 365, until, tier: 'pro' }),
+    'expiry-reminder': () => mails.reminder({ url: `${WEBSITE_BASE}/buy?renew=TEST`, until, days: 5, tier: 'pro', linkDays: 14 }),
+    'annual-report': () =>
+      mails.yearly({
+        year: 2026,
+        charges: [
+          { date: '01.05.2026', amount: 55, currency: 'ILS' },
+          { date: '01.06.2026', amount: 55, currency: 'ILS' },
+        ],
+        totals: [{ amount: 110, currency: 'ILS' }],
+      }),
+    'payment-failed': () => mails.failedCharge({ until, tier: 'pro', payme: false }),
+    'plan-switch': () => mails.switched({ ...sub, key, oldDays: 30, newDays: 365, kept: 12, until, nextCharge: until }),
+    'purge-warning-subscription': () => mails.purge({ trial: false, last: false, days: 14, date: until }),
+    'purge-warning-trial': () => mails.purge({ trial: true, last: true, days: 3, date: until }),
   }
+  const { subject, html } = make[kind]()
+  return { subject: `[בדיקה] ${subject}`, html }
 }
 
 async function handleAdminSendTestEmail(req: VercelRequest, res: VercelResponse) {
@@ -11115,19 +10861,13 @@ async function handleAdminSendMarketingEmail(
     const unsubUrl = `${WEBSITE_BASE}/api/paypal?action=unsubscribe&uid=${encodeURIComponent(
       r.uid,
     )}&token=${unsubscribeToken(r.uid)}`
-    const footerHtml = `
-      <hr style="border:0;border-top:1px solid rgba(245,239,230,0.08);margin:28px 0 16px;"/>
-      <p style="font-size:11px;color:#5C5444;line-height:1.6;margin:0;">
-        אתה מקבל את המייל הזה כי בחרת לקבל עדכוני מוצר ומבצעים. <a href="${unsubUrl}" style="color:#D4A574;text-decoration:underline;">להסרה מרשימת התפוצה</a>.
-      </p>
-    `
-    const html = renderEmail({
+    const { html } = mails.newsletter({
+      subject,
       heading,
-      contentHtml: `${contentHtml}\n${footerHtml}`,
-      // טוען את הפונטים היפים שנבחרו בבנאי הניוזלטר (Gmail/Apple Mail
-      // מכבדים <link> לפונטים; לקוחות שלא — נופלים חזרה יפה ל-sans-serif).
-      extraHead:
-        '<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Assistant:wght@400;600;700&family=Heebo:wght@400;700&family=Varela+Round&family=Secular+One&family=Frank+Ruhl+Libre:wght@400;500;700&family=Suez+One&family=Bellefair&family=Miriam+Libre:wght@400;700&family=Alef:wght@400;700&display=swap" rel="stylesheet"/>',
+      body: contentHtml,
+      unsubscribe: unsubUrl,
+      // The typefaces that can be chosen in the panel's builder.
+      extraHead: '<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Assistant:wght@400;600;700&family=Heebo:wght@400;700&family=Varela+Round&family=Secular+One&family=Frank+Ruhl+Libre:wght@400;500;700&family=Suez+One&family=Bellefair&family=Miriam+Libre:wght@400;700&family=Alef:wght@400;700&display=swap" rel="stylesheet"/>',
     })
     try {
       await transporter.sendMail({
@@ -14036,18 +13776,7 @@ async function handleDeviceReleaseRequestCode(req: VercelRequest, res: VercelRes
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: who.email,
-    subject: `${code} — קוד לשחרור מחשב`,
-    html: renderEmail({
-      heading: 'שחרור מחשב מהחשבון',
-      contentHtml: `
-        <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-          ביקשת לשחרר מחשב מהחשבון שלך. הקוד לאישור:
-        </p>
-        <p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:0 0 14px;color:#E8DCC0;" dir="ltr">${code}</p>
-        <p style="font-size:12px;margin:0;color:#5C5444;">
-          הקוד תקף ל-15 דקות. אם לא ביקשת זאת — אפשר להתעלם מהמייל, ולא בוצע שום שינוי.
-        </p>`,
-    }),
+    ...mails.releaseCode(code),
   })
   return res.status(200).json({ ok: true })
 }
@@ -17543,38 +17272,13 @@ async function sendContactReplyEmail(args: {
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
   })
-  const esc = (t: string) =>
-    t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  const replyHtml = esc(args.reply).replace(/\n/g, '<br>')
-  const origHtml = esc(args.originalMessage).replace(/\n/g, '<br>')
-  const html = renderEmail({
-    heading: 'תשובה לפנייה שלך',
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 16px;color:#C9BFA8;">
-        ${args.name ? esc(args.name) + ', ' : ''}תודה שפנית אלינו. הנה התשובה שלנו:
-      </p>
-      <div style="background:#16110D;border-right:3px solid #D4A574;border-radius:8px;padding:16px 18px;margin:0 0 24px;font-size:14px;line-height:1.8;color:#F5EFE6;">
-        ${replyHtml}
-      </div>
-      ${
-        args.originalMessage
-          ? `<div style="font-size:12px;color:#8B8170;border-top:1px solid rgba(139,129,112,0.25);padding-top:14px;">
-               <div style="margin-bottom:6px;">הפנייה המקורית שלך${args.originalSubject ? ': ' + esc(args.originalSubject) : ''}:</div>
-               <div style="color:#9A8F7A;line-height:1.7;">${origHtml}</div>
-             </div>`
-          : ''
-      }
-      <p style="margin:24px 0 0;font-size:12px;color:#8B8170;">
-        אפשר להשיב ישירות למייל הזה אם יש עוד שאלה.
-      </p>
-    `,
-  })
+  const mail = mails.reply({ name: args.name, subject: args.originalSubject, message: args.originalMessage, reply: args.reply })
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: args.to,
     replyTo: user,
-    subject: `תשובה לפנייתך · פריימליין${args.originalSubject ? ' · ' + args.originalSubject : ''}`,
-    html,
+    subject: mail.subject,
+    html: mail.html,
   })
 }
 
@@ -17669,26 +17373,13 @@ async function handleAdmin2faRequest(req: VercelRequest, res: VercelResponse) {
     secure: true,
     auth: { user, pass },
   })
-  const html = renderEmail({
-    heading: 'קוד כניסה לפאנל הניהול',
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 24px;color:#C9BFA8;">
-        מישהו מנסה להיכנס לפאנל הניהול. הזן את הקוד הזה כדי לאשר את הכניסה:
-      </p>
-      <div style="text-align:center;background:#16110D;border:1px solid rgba(212,165,116,0.45);border-radius:8px;padding:20px;margin:0 0 24px;">
-        <div style="font-size:36px;letter-spacing:8px;font-weight:700;font-family:ui-monospace,monospace;color:#D4A574;">${code}</div>
-      </div>
-      <p style="font-size:12px;line-height:1.7;margin:0 0 12px;color:#8B8170;">
-        הקוד תקף ל-10 דקות. אם זה לא אתה, מישהו יודע את הסיסמה שלך; החלף אותה מיד.
-      </p>
-    `,
-  })
+  const mail = mails.panelCode(code)
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to: email,
-    subject: `קוד כניסה לאדמין: ${code} · פריימליין`,
-    html,
-    text: `קוד הכניסה לפאנל הניהול: ${code}\nתקף ל-10 דקות.`,
+    subject: mail.subject,
+    html: mail.html,
+    text: mail.text,
   })
 
   return res.status(200).json({ ok: true })

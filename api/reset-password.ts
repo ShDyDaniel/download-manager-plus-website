@@ -105,39 +105,12 @@ async function sendResetEmail(to: string, resetUrl: string): Promise<void> {
     service: 'gmail',
     auth: { user, pass: pass.replace(/\s+/g, '') },
   })
-  const html = renderEmail({
-    heading: 'איפוס סיסמה',
-    contentHtml: `
-      <p style="font-size:14px;line-height:1.7;margin:0 0 14px;color:#C9BFA8;">
-        קיבלנו בקשה לאיפוס הסיסמה לחשבון שלך ב<strong>פריימליין</strong>.
-      </p>
-      <p style="font-size:14px;line-height:1.7;margin:0 0 24px;color:#C9BFA8;">
-        לחץ על הכפתור כדי לקבוע סיסמה חדשה:
-      </p>
-      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 24px;">
-        <tr><td align="center">
-          <a href="${resetUrl}" target="_blank" style="display:inline-block;background:#B8794F;color:#F5EFE6;padding:14px 36px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px;">לאיפוס הסיסמה</a>
-        </td></tr>
-      </table>
-      <p style="font-size:12px;line-height:1.6;margin:0 0 6px;color:#8B8170;">
-        או הדבק את הקישור הבא לדפדפן:
-      </p>
-      <p dir="ltr" style="font-size:11px;line-height:1.5;margin:0 0 22px;color:#C9BFA8;word-break:break-all;text-align:left;direction:ltr;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;">
-        ${resetUrl}
-      </p>
-      <p style="font-size:12px;line-height:1.6;margin:0 0 14px;color:#8B8170;">
-        ⚠️ הקישור תקף לשעה אחת בלבד.
-      </p>
-      <p style="font-size:11px;line-height:1.6;margin:24px 0 0;color:#5C5444;">
-        לא ביקשת לאפס סיסמה? פשוט התעלם מהמייל הזה. אף אחד לא יכול להחליף לך את הסיסמה בלי לחיצה על הקישור למעלה.
-      </p>
-    `,
-  })
+  const mail = mails.resetPassword(resetUrl)
   await transporter.sendMail({
     from: `"פריימליין" <${user}>`,
     to,
-    subject: 'איפוס סיסמה · פריימליין',
-    html,
+    subject: mail.subject,
+    html: mail.html,
   })
 }
 
@@ -207,39 +180,134 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 }
 
-/* ─────────────────────────────────────────────────────────────
- *  Email template helper. Mirror of the same function inlined in
- *  api/paypal.ts, api/capture.ts, and api/cron/expiry-reminders
- *  .ts. Kept duplicated rather than shared because Vercel's
- *  per-function bundler is unreliable with helper-only modules
- *  out of api/. If you change the chrome here, change it in the
- *  other three too.
- * ───────────────────────────────────────────────────────────── */
-function renderEmail(args: { heading: string; contentHtml: string }): string {
-  // Brand palette — kept in sync with api/paypal.ts. See that
-  // file's renderEmail for the rationale.
+/* mails: a copy of mails/kit.ts, made by scripts/mails.mjs. Edit it there. */
+const mails = (() => {
+const SITE = 'https://www.framelineapp.com'
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif"
+const HEAD = `'IBM Plex Sans Hebrew',${FONT}`
+
+const esc = (s: unknown) =>
+  String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const ltr = (s: unknown) => `<span dir="ltr" style="unicode-bidi:isolate;">${s}</span>`
+/** ₪499, $9.5 */
+const money = (n: number | string, currency = 'ILS') =>
+  ltr(`${currency === 'ILS' ? '₪' : currency === 'USD' ? '$' : `${esc(currency)} `}${esc(n)}`)
+
+/* ── what a mail is made of ── */
+const text = (html: string) => `<p class="tx" style="margin:0 0 20px;font-size:17px;line-height:1.65;color:#2b2b30;">${html}</p>`
+const small = (html: string) => `<p class="mu" style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#6c6c74;">${html}</p>`
+const title = (html: string) =>
+  `<h2 class="tx" style="margin:32px 0 10px;font-family:${HEAD};font-size:19px;line-height:1.3;font-weight:700;color:#161619;">${html}</h2>`
+const link = (url: string, label: string) => `<a class="ln" href="${url}" target="_blank" style="color:#9a5b1c;text-decoration:underline;">${label}</a>`
+
+/** Questions go to the page of the site, not to the mailbox the mails come from. */
+const ask = (question = 'יש שאלה?') => `${question} ${link(`${SITE}/contact`, 'לחצו כאן')} ונחזור אליכם.`
+
+/** Lines of a document: what it is on the right, and what it says on the left. */
+const rows = (list: (readonly [label: string, value: string] | false | null | undefined)[]) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-collapse:collapse;">${list
+    .filter((r) => !!r)
+    .map(
+      ([label, value]) =>
+        `<tr><td class="mu hr" valign="top" style="padding:12px 0 12px 16px;border-top:1px solid #e4e4e8;font-size:16px;line-height:1.5;color:#6c6c74;">${label}</td><td class="tx hr" valign="top" align="left" style="padding:12px 0;border-top:1px solid #e4e4e8;font-size:16px;line-height:1.5;font-weight:600;color:#161619;text-align:left;">${value}</td></tr>`,
+    )
+    .join('')}</table>`
+
+/** The line under all the others: a heavy rule and one large figure. */
+const sum = (label: string, value: string, note = '') =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;border-collapse:collapse;"><tr><td class="tx rl" valign="middle" style="padding:16px 0 0 16px;border-top:2px solid #161619;font-size:17px;line-height:1.4;font-weight:700;color:#161619;">${label}${
+    note ? `<br><span class="mu" style="font-size:14px;font-weight:400;color:#6c6c74;">${note}</span>` : ''
+  }</td><td class="tx rl big" valign="middle" align="left" style="padding:16px 0 0;border-top:2px solid #161619;font-family:${HEAD};font-size:32px;line-height:1.1;font-weight:700;color:#161619;text-align:left;white-space:nowrap;">${value}</td></tr></table>`
+
+/** What is copied or typed elsewhere: a code, or the key of the product. */
+const slab = (value: string, size: number, space: string, label = '') =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;"><tr><td class="sl" align="center" bgcolor="#f2f2f4" style="padding:22px 12px;border-radius:8px;background-color:#f2f2f4;text-align:center;">${
+    label ? `<div class="mu" style="margin:0 0 8px;font-size:14px;line-height:1.4;color:#6c6c74;">${label}</div>` : ''
+  }<div class="tx" dir="ltr" style="font-family:${size > 30 ? HEAD : "ui-monospace,'SF Mono',Menlo,Consolas,monospace"};font-size:${size}px;line-height:1.2;font-weight:700;letter-spacing:${space};color:#161619;">${value}</div></td></tr></table>`
+const code = (value: string) => slab(esc(value), 42, '8px')
+const key = (value: string, label = 'מפתח המוצר') => slab(esc(value), 19, '1px', label)
+
+const button = (url: string, label: string) =>
+  `<table role="presentation" class="bt" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 28px;"><tr><td align="center" bgcolor="#e8a15d" style="border-radius:8px;background-color:#e8a15d;"><a href="${url}" target="_blank" style="display:block;padding:15px 34px;font-size:17px;line-height:1.3;font-weight:700;color:#1d1509;text-decoration:none;border-radius:8px;">${label}</a></td></tr></table>`
+
+const list = (items: string[]) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">${items
+    .map((t) => `<tr><td width="24" valign="top" style="padding:5px 0;font-size:16px;line-height:1.5;color:#c07a34;">✓</td><td class="tx" valign="top" style="padding:5px 0;font-size:16px;line-height:1.5;color:#2b2b30;">${t}</td></tr>`)
+    .join('')}</table>`
+
+/** The whole mail. `dark`: the sheet is dark too, for the newsletter, whose colours are chosen in the panel. */
+function frame(args: { title: string; body: string; /** what an inbox shows after the subject */ peek?: string; foot?: string; dark?: boolean; extraHead?: string }): string {
+  const paper = args.dark ? '#29292c' : '#ffffff'
+  const strong = args.dark ? '#f4f4f5' : '#2b2b30'
   return `<!doctype html>
 <html dir="rtl" lang="he">
 <head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="color-scheme" content="only dark"/>
-  <meta name="supported-color-schemes" content="only dark"/>
-  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet"/>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<title>${args.title}</title>
+<style>
+@font-face{font-family:'IBM Plex Sans Hebrew';font-weight:700;src:url(${SITE}/fonts/plex-hebrew-700.woff2) format('woff2')}
+u+.b .gs{background:#000;mix-blend-mode:screen}
+u+.b .gd{background:#000;mix-blend-mode:difference}
+@media (max-width:620px){
+.out{padding:0!important}
+.in{padding-left:22px!important;padding-right:22px!important}
+.h1{font-size:29px!important}
+.bt,.bt td{width:100%!important}
+.big{font-size:28px!important}
+}
+</style>
+${args.extraHead ?? ''}
 </head>
-<body style="margin:0;padding:0;background:#16110D;font-family:'Rubik',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;color:#F5EFE6;direction:rtl;-webkit-font-smoothing:antialiased;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#16110D;padding:48px 20px;">
-<tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:540px;background:#2A211A;border-radius:10px;border:1px solid rgba(245,239,230,0.08);box-shadow:0 24px 48px rgba(13,8,4,0.55);">
-<tr><td style="padding:40px 36px;text-align:right;direction:rtl;">
-  <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#8B8170;margin:0 0 14px;font-weight:500;direction:rtl;text-align:right;">— פריימליין</div>
-  <h1 style="font-size:28px;margin:0 0 22px;color:#F5EFE6;font-weight:500;line-height:1.18;letter-spacing:-0.015em;direction:rtl;text-align:right;">${args.heading}</h1>
-  ${args.contentHtml}
+<body class="b" style="margin:0;padding:0;background-color:#e9e9ec;-webkit-text-size-adjust:100%;">
+${args.peek ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#1f1f22;">${args.peek}${'&#847;&zwnj;&nbsp;'.repeat(60)}</div>` : ''}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9e9ec" style="background-color:#e9e9ec;"><tr><td class="out" align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="max-width:600px;font-family:${FONT};">
+<tr><td class="in" bgcolor="#1f1f22" align="right" style="padding:28px 40px 20px;background-color:#1f1f22;background-image:url(${SITE}/mail/marks.png);background-position:center bottom;background-size:100% auto;text-align:right;">
+<a href="${SITE}" target="_blank" style="text-decoration:none;"><img src="${SITE}/mail/logo.png" width="136" height="30" alt="פריימליין" style="display:block;border:0;font-size:20px;font-weight:700;color:#ffffff;"></a>
+<div class="gs"><div class="gd"><h1 class="h1" style="margin:40px 0 0;font-family:${HEAD};font-size:34px;line-height:1.16;font-weight:700;letter-spacing:-.3px;color:#ffffff;">${args.title}</h1></div></div>
+</td></tr>
+<tr><td class="pp" bgcolor="${paper}" style="background-color:${paper};font-size:0;line-height:0;"><img src="${SITE}/mail/cut.png" width="600" alt="" style="display:block;width:100%;height:auto;border:0;"></td></tr>
+<tr><td class="in pp" bgcolor="${paper}" align="right" style="padding:14px 40px 12px;background-color:${paper};color:${strong};text-align:right;">
+${args.body}
+</td></tr>
+<tr><td class="in pp" bgcolor="${paper}" align="right" style="padding:0 40px 32px;background-color:${paper};text-align:right;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="mu hr" style="padding:18px 0 0;border-top:1px solid ${args.dark ? '#3f3f45' : '#e4e4e8'};font-size:13px;line-height:1.7;color:${args.dark ? '#a9a9b0' : '#6c6c74'};">
+${args.foot ?? `${ask()}<br>${link(`${SITE}/account`, 'החשבון שלי')} &nbsp;&nbsp; ${link(SITE, 'framelineapp.com')}`}
+</td></tr></table>
 </td></tr>
 </table>
-<div style="margin:24px auto 0;font-size:10px;letter-spacing:0.18em;color:#5C5444;text-align:center;">— פריימליין —</div>
-</td></tr>
-</table>
+</td></tr></table>
 </body>
 </html>`
 }
+
+interface Mail {
+  subject: string
+  html: string
+  text?: string
+}
+const PLAN: Record<string, string> = { free: 'חינם', basic: 'Basic', pro: 'Pro', ultra: 'Ultra' }
+const plan = (tier?: string | null) => ltr(PLAN[String(tier || 'pro').toLowerCase()] ?? 'Pro')
+const planPlain = (tier?: string | null) => PLAN[String(tier || 'pro').toLowerCase()] ?? 'Pro'
+const cycle = (days: number) => (days >= 360 ? 'שנתי' : 'חודשי')
+
+const resetPassword = (url: string): Mail => ({
+  subject: 'איפוס סיסמה · פריימליין',
+  html: frame({
+    title: 'איפוס סיסמה',
+    peek: 'הקישור תקף לשעה אחת.',
+    body:
+      text('קיבלנו בקשה לאפס את הסיסמה לחשבון שלכם בפריימליין. לחצו על הכפתור כדי לקבוע סיסמה חדשה.') +
+      button(esc(url), 'קביעת סיסמה חדשה') +
+      small('הקישור תקף לשעה אחת בלבד.') +
+      small('לא ביקשתם לאפס? אפשר להתעלם מהמייל הזה. אי אפשר להחליף לכם את הסיסמה בלי הלחיצה על הכפתור.') +
+      small(`הכפתור לא עובד? העתיקו את הקישור לדפדפן:<br><span dir="ltr" style="display:block;margin-top:6px;font-size:12px;line-height:1.5;word-break:break-all;text-align:left;">${esc(url)}</span>`),
+  }),
+})
+return { resetPassword }
+})()
+/* /mails */
