@@ -142,15 +142,13 @@
 /* the bar ends where the accessibility button stands, so that it is over none of the tabs */
 .fl .pg-home .bar{justify-content:flex-start;overflow-x:auto;border:solid var(--card);border-width:0 4rem 0 0;box-shadow:0 -0.0625rem #131315}
 .fl .pg-home .bar button{flex:0 0 5.875rem;font-size:0.8125rem}
-.fl .pg-home .low{align-items:stretch;padding-bottom:calc(var(--bar) + var(--skirt) + 1.75rem)}
-.fl .pg-home :is(.s-music,.s-transcribe,.s-downloads) .words{display:block;width:auto;max-width:34rem;padding:0}
-.fl .pg-home .s-music .words p{margin-top:0.75rem}
-/* (its width is said: Safari gives a box that has only a shape no height here) */
-.fl .pg-home .s-transcribe .film{align-self:start;justify-self:start;width:calc(100% + 2*var(--edge));aspect-ratio:3/2;box-shadow:none;border-radius:0}
+.fl .pg-home .low{align-items:stretch;padding-bottom:calc(var(--bar) + var(--skirt))}
+.fl .pg-home :is(.s-music,.s-transcribe,.s-downloads) .words{display:block;align-self:center;width:auto;max-width:34rem;padding:1rem 0}
+.fl .pg-home .s-music .words p{margin-top:0.875rem}
+.fl .pg-home .s-transcribe .film{width:auto;aspect-ratio:auto;box-shadow:none;border-radius:0}
 .fl .pg-home .s-transcribe .film p{bottom:4.25rem;font-size:1.375rem}
 .fl .pg-home .s-transcribe{gap:0}
-.fl .pg-home .s-transcribe .words{align-self:center}
-.fl .pg-home .s-convert{align-items:stretch;justify-content:stretch;padding-bottom:calc(var(--bar) + var(--skirt) + 1.75rem);text-align:start}
+.fl .pg-home .s-convert{align-items:stretch;justify-content:stretch;padding-bottom:calc(var(--bar) + var(--skirt));text-align:start}
 .fl .pg-home .s-convert .words{width:auto}
 .fl .pg-home .s-timetrack{display:flex;align-items:center;justify-content:center;padding-bottom:calc(var(--bar) + var(--skirt))}
 .fl .pg-home .s-timetrack .flipclock{transform:translateX(-0.75rem)}
@@ -158,10 +156,10 @@
 }
 @media (max-width:760px){
 /* the quote: one white sheet from side to side, down to the bar, and it is ticked itself */
-.fl .pg-home .s-quotes{grid-template:auto minmax(0,1fr)/minmax(0,1fr);align-items:stretch;gap:0;padding-top:1.25rem;padding-bottom:0}
+.fl .pg-home .s-quotes{grid-template:auto minmax(0,1fr)/minmax(0,1fr);align-items:stretch;gap:0;padding-top:1.875rem;padding-bottom:0}
 .fl .pg-home .s-quotes .marks{bottom:auto;height:20rem;opacity:.3}
 .fl .pg-home .s-quotes .words{background:none;box-shadow:none}
-.fl .pg-home .sheet{--drop:3.25rem;position:relative;display:flex;flex-direction:column;margin:0.625rem calc(-1*var(--edge)) 0;padding:1.375rem var(--edge) calc(var(--skirt) + 1rem);background:#fff;color:#161619;clip-path:polygon(0 var(--drop),100% 0,100% 100%,0 100%)}
+.fl .pg-home .sheet{--drop:3.25rem;position:relative;display:flex;flex-direction:column;margin:1.25rem calc(-1*var(--edge)) 0;padding:1.375rem var(--edge) calc(var(--skirt) + 1rem);background:#fff;color:#161619;clip-path:polygon(0 var(--drop),100% 0,100% 100%,0 100%)}
 .fl .pg-home .sheet::before{content:"";position:absolute;inset:0;background:var(--cu);clip-path:polygon(0 var(--drop),100% 0,100% 0.1875rem,0 calc(var(--drop) + 0.1875rem))}
 .fl .pg-home .sheet .top b{display:block;font-family:var(--fh);font-size:1.75rem;line-height:1.1;letter-spacing:-.02em}
 .fl .pg-home .sheet .top span{display:block;margin-top:0.1875rem;color:#6c6c74;font-size:0.9375rem}
@@ -175,13 +173,13 @@
 .fl .pg-home .sheet .sum small{display:block;color:#6c6c74;font-size:0.8125rem;font-weight:400}
 .fl .pg-home .sheet .sum>bdi{font-family:var(--fh);font-size:2.25rem;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 
-.fl .pg-home .s-quotes h2{font-size:min(1.875rem,7.6vw)}
+.fl .pg-home .s-quotes h2{font-size:min(1.9375rem,7.8vw)}
 
 /* a link: the film from side to side, and the cut under it is the progress of its download */
-.fl .pg-home .s-youtube{grid-template:minmax(12rem,1fr) auto auto/minmax(0,1fr);align-items:stretch;gap:0;padding-top:0;padding-bottom:calc(var(--skirt) + 1.25rem)}
-.fl .pg-home .s-youtube h2{font-size:1.75rem;line-height:1.15}
-.fl .pg-home .s-youtube .marks{top:38%}
-.fl .pg-home .s-youtube .words{margin-top:0.75rem}
+.fl .pg-home .s-youtube{grid-template:calc(var(--small,100svh)*.37) 1fr auto/minmax(0,1fr);align-items:stretch;gap:0;padding-top:0;padding-bottom:calc(var(--skirt) + 1.5rem)}
+.fl .pg-home .s-youtube h2{font-size:min(1.9375rem,7.8vw);line-height:1.15}
+.fl .pg-home .s-youtube .marks{top:calc(var(--small,100svh)*.3 - 4rem)}
+.fl .pg-home .s-youtube .words{align-self:center;padding:0.75rem 0}
 .fl .pg-home .clip{--drop:3.25rem;--w:0.1875rem;position:relative;margin-inline:calc(-1*var(--edge));background:var(--bg2);clip-path:polygon(0 0,100% 0,100% calc(100% - var(--drop)),0 100%)}
 .fl .pg-home .clip :is(img,canvas){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .35s}
 .fl .pg-home .clip canvas,.fl .pg-home .clip[data-sound] img{opacity:0}
@@ -192,7 +190,7 @@
 .fl .pg-home .clip[data-state=going] i{background:#5b5b63}
 .fl .pg-home .clip[data-state=going] b{transform:none;transition:transform 2.3s cubic-bezier(.3,.1,.5,1)}
 .fl .pg-home .clip[data-state=done] b{transform:none;background:#6fae80}
-.fl .pg-home .take{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0.75rem;margin-top:1.125rem}
+.fl .pg-home .take{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0.75rem}
 .fl .pg-home .take>div{display:grid;grid-template-columns:repeat(3,1fr);padding:0.1875rem;border-radius:var(--r2);background:var(--bg2)}
 .fl .pg-home .take>div button{height:2.625rem;padding:0;border:0;border-radius:0.4375rem;background:none;color:var(--mu);font-size:0.9375rem;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .fl .pg-home .take>div button[aria-pressed=true]{background:#4d4d54;color:#fff;font-weight:600}
@@ -200,15 +198,21 @@
 .fl .pg-home .take .btn[disabled]{opacity:1}
 .fl .pg-home .take .btn span{display:inline-flex;align-items:center;gap:0.375rem}
 }
-/* a low phone (Turns.tsx): the sum stays in sight */
+/* a low phone (Turns.tsx): the same shares with a little less of everything */
 @media (max-width:760px){
-.fl .pg-home [data-low] .s-quotes{padding-top:0.875rem}
+.fl .pg-home [data-low] .scene.wide{--pic:.36}
+.fl .pg-home [data-low] .scene.wide h2{font-size:1.875rem}
+.fl .pg-home [data-low] .scene.wide .words p{margin-top:0.625rem;font-size:1.0625rem;line-height:1.5}
+.fl .pg-home [data-low] .s-quotes{padding-top:1rem}
 .fl .pg-home [data-low] .s-quotes .words p{margin-top:0.5rem;font-size:1rem;line-height:1.45}
-.fl .pg-home [data-low] .sheet{--drop:2.5rem;margin-top:0.375rem;padding-top:1rem;padding-bottom:calc(var(--skirt) + 0.75rem)}
+.fl .pg-home [data-low] .sheet{--drop:2.5rem;margin-top:0.5rem;padding-top:1rem;padding-bottom:calc(var(--skirt) + 0.5rem)}
 .fl .pg-home [data-low] .sheet .top b{font-size:1.5rem}
 .fl .pg-home [data-low] .sheet .top span{display:none}
-.fl .pg-home [data-low] .sheet .rows{margin-top:0.375rem}
-.fl .pg-home [data-low] .s-youtube{grid-template-rows:minmax(9.5rem,1fr) auto auto}
+.fl .pg-home [data-low] .sheet .rows{grid-auto-rows:minmax(2.125rem,1fr);margin-top:0.25rem}
+.fl .pg-home [data-low] .sheet .sum{padding-top:0.375rem}
+.fl .pg-home [data-low] .s-youtube{grid-template-rows:calc(var(--small,100svh)*.3) 1fr auto;padding-bottom:calc(var(--skirt) + 1rem)}
+.fl .pg-home [data-low] .s-youtube h2{font-size:1.6875rem}
+.fl .pg-home [data-low] .s-youtube .words p{margin-top:0.625rem;font-size:1rem;line-height:1.5}
 }
 @media (prefers-reduced-motion:reduce){.fl .pg-home .pen g path{animation:none!important}
 .fl .pg-home .drawn path{stroke-dashoffset:0}

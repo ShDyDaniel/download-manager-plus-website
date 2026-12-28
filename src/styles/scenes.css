@@ -63,18 +63,18 @@
 .fl .s-deliveries{justify-content:flex-end}
 .fl .s-deliveries .words{width:27rem}
 
-/* one column: the picture above and the words under it, in one window. The picture takes what
-   the words leave of it, from side to side, and the cut goes between the two */
+/* one column: the picture above and the words under it, in one window, and the cut between the
+   two. The picture has a share of the window (--pic) and the words have all the rest: they stand
+   in the middle of it, with room around them */
 @media (max-width:1000px){
-.fl .scene.wide{display:grid;grid-template:minmax(12rem,1fr) auto/minmax(0,1fr);gap:0;align-items:stretch;padding-bottom:calc(var(--bar,0rem) + var(--skirt,0rem) + 1.75rem)}
-.fl .scene.wide .words{display:block;width:auto;margin:0.875rem 0 0;padding:0;max-width:34rem}
+.fl .scene.wide{--pic:.54;display:grid;grid-template:calc(var(--small,100svh)*var(--pic)) 1fr/minmax(0,1fr);gap:0;align-items:stretch;padding-bottom:calc(var(--bar,0rem) + var(--skirt,0rem))}
+.fl .scene.wide .words{display:block;align-self:center;width:auto;margin:0;padding:1rem 0;max-width:34rem}
 .fl .scene.wide:is(.cut,.low,.s-convert) .live,.fl .scene.wide>.film{--drop:3.25rem;--w:0.1875rem;position:relative;inset:auto;z-index:0;width:auto;height:auto;margin-inline:calc(-1*var(--edge));border-radius:0;box-shadow:none;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--drop)),0 100%);-webkit-mask-image:none;mask-image:none}
 .fl .scene.wide:is(.cut,.low,.s-convert) .live::after,.fl .scene.wide>.film::after{content:"";position:absolute;inset:0;z-index:1;background:var(--cu);clip-path:polygon(0 calc(100% - var(--w)),100% calc(100% - var(--drop) - var(--w)),100% calc(100% - var(--drop)),0 100%)}
 .fl .scene.wide .live canvas{-webkit-mask-image:none!important;mask-image:none!important}
-.fl .scene.wide.cut .marks{inset:40% 0 0}
-.fl .scene.wide:has(>.film){grid-template-rows:auto 1fr}
+.fl .scene.wide.cut .marks{inset:calc(var(--small,100svh)*var(--pic) - 4rem) 0 0}
 .fl .scene.wide:has(>.film)>.live{display:none}
-.fl .scene .words p{margin-top:0.75rem;font-size:1.0625rem;line-height:1.55}
+.fl .scene .words p{margin-top:0.875rem;font-size:1.125rem;line-height:1.6}
 
 .fl .s-revisions{grid-template-columns:minmax(0,1fr);gap:1.5rem;align-content:start;padding-top:0;padding-bottom:calc(var(--bar,0rem) + var(--skirt,0rem) + 1.5rem)}
 .fl .s-revisions .player{order:0}
@@ -99,7 +99,11 @@
 .fl .s-sync .names small{display:none}
 }
 }
-@media (max-width:620px){.fl .s-sync h2{font-size:1.75rem}
+@media (max-width:767px){.fl .scene.wide{--pic:.43}
+.fl .scene.wide h2{font-size:min(2.25rem,9.2vw)}
+.fl .scene.wide .words p{font-size:1.1875rem}
+.fl .s-sync h2{font-size:min(2.125rem,8.4vw)}
+.fl .s-sync .line{max-height:calc(var(--small,100svh)*.5)}
 }
 /* a phone on its side: the words in one line, and as many whole tracks as there is room for */
 @media (max-width:1000px) and (max-height:480px){

@@ -373,12 +373,12 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 .fl .opening .say{max-width:33rem;margin:1rem 0 0;font-size:clamp(1.0625rem,1.35vw,1.25rem);line-height:1.6;color:var(--tx2);text-wrap:pretty}
 @media (max-width:1000px){.fl .title{flex-direction:column;align-items:flex-start;gap:1.5rem}
 /* the picture above and the words under it, with the cut between them */
-.fl .opening:not(.cut){display:grid;align-items:stretch;grid-template:minmax(10rem,1fr) auto/minmax(0,1fr);padding-bottom:1.75rem}
+.fl .opening:not(.cut){display:grid;align-items:stretch;grid-template:44% 1fr/minmax(0,1fr);padding-bottom:0}
 .fl .opening:not(.cut) .live{--drop:3.25rem;--w:0.1875rem;position:relative;inset:auto;z-index:0;margin-inline:calc(-1*var(--edge));clip-path:polygon(0 0,100% 0,100% calc(100% - var(--drop)),0 100%);-webkit-mask-image:none;mask-image:none}
 .fl .opening:not(.cut) .live canvas{-webkit-mask-image:none!important;mask-image:none!important}
 .fl .opening:not(.cut) .live::after{content:"";position:absolute;inset:0;z-index:1;background:var(--cu);clip-path:polygon(0 calc(100% - var(--w)),100% calc(100% - var(--drop) - var(--w)),100% calc(100% - var(--drop)),0 100%)}
-.fl .opening:not(.cut) .title{margin-top:0.875rem;gap:1.25rem}
-.fl .opening .say{margin-top:0.625rem;font-size:1.0625rem;line-height:1.55}
+.fl .opening:not(.cut) .title{align-self:center;gap:1.5rem;padding:1rem 0}
+.fl .opening .say{margin-top:0.875rem;font-size:1.1875rem;line-height:1.6}
 }
 /* the end of a page: said in one breath, with the way in */
 .fl .ending{padding-top:clamp(5rem,14vh,9rem);padding-bottom:clamp(5rem,14vh,9rem)}
