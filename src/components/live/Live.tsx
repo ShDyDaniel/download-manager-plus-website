@@ -27,7 +27,7 @@ export function Live({ tool, clear, calm }: { tool: ToolKey; /** what is written
       {seen && (
         <Suspense fallback={null}>
           {shown.map((t, i) => (
-            <div key={t} className={shown.length > 1 && !i ? "going" : "coming"}>
+            <div key={t} data-of={t} className={shown.length > 1 && !i ? "going" : "coming"}>
               <Backgrounds tool={t} clear={clear ?? none} bare={!clear} calm={calm} />
             </div>
           ))}
