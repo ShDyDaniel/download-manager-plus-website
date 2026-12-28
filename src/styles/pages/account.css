@@ -6,7 +6,10 @@
 .fl .spin{animation:turn .9s linear infinite}
 @keyframes turn{to{transform:rotate(360deg)}}
 .fl .wait{display:flex;align-items:center;justify-content:center;gap:0.625rem;padding:0.75rem 0;color:var(--tx2)}
-.fl .pg-account .area{padding-top:clamp(2rem,5vw,4rem);padding-bottom:4rem}
+.fl .pg-account .area{padding-top:clamp(2rem,5vw,4rem)}
+.fl .pg-account .ground{margin-top:2.5rem;padding-bottom:clamp(3rem,8vw,6rem)}
+.fl .pg-account .ground>section:first-child{margin-top:0}
+.fl .pg-account header>div>*{width:fit-content;background:var(--bg);box-shadow:0 0 1.25rem 0.75rem var(--bg)}
 .fl .pg-account header{display:flex;justify-content:space-between;align-items:center;gap:1rem}
 .fl .pg-account header h1{margin:0;font-size:clamp(1.875rem,4.2vw,3rem);line-height:1.14;letter-spacing:-.012em}
 .fl .pg-account header p{margin:0.25rem 0 0;color:var(--mu)}

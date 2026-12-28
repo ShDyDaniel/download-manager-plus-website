@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { Marks } from '../components/live/Marks'
 import { FlPage } from '../components/site/FlPage'
 import { Gate } from '../components/site/Gate'
 import '../styles/pages/account.css'
@@ -699,7 +700,7 @@ export default function AccountPage() {
     <FlPage name="account" title="החשבון שלי">
       {ssoState === 'exchanging' ? (
         /* ── SSO bootstrap in progress ── */
-        <Gate>
+        <Gate marks>
 <div className="dialog">
           <div className="wait" role="status">
             <Loader2 className="ic spin" aria-hidden />
@@ -714,7 +715,7 @@ export default function AccountPage() {
          * their password. The email state is shared, so an address
          * typed in one mode pre-fills the other on toggle.
          */
-        <Gate>
+        <Gate marks>
 <div className="dialog">
           <form
             onSubmit={(e) => {
@@ -795,7 +796,7 @@ export default function AccountPage() {
 </Gate>
       ) : !token ? (
         /* ── Login form (SSO failed or never present) ── */
-        <Gate>
+        <Gate marks>
 <div className="dialog">
           <form
             ref={loginFormRef}
@@ -864,6 +865,8 @@ export default function AccountPage() {
 </Gate>
       ) : (
         /* ── Authenticated dashboard ── */
+        <>
+        <Marks />
         <div className="wrap area">
           <header>
             <div>
@@ -876,6 +879,7 @@ export default function AccountPage() {
               התנתקות
             </button>
           </header>
+          <div className="ground">
 
           {/* Subscriptions */}
           <section>
@@ -1072,7 +1076,9 @@ export default function AccountPage() {
               )}
             </div>
           </section>
+          </div>
         </div>
+        </>
       )}
     </FlPage>
       {/* Cancel-subscription dialog: shows exactly what cancelling means

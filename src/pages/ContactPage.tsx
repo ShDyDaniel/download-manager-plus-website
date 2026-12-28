@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import { Marks } from '../components/live/Marks'
 import { FlPage } from '../components/site/FlPage'
 import { SettingsMini, SupportPath } from '../components/SupportLanding'
 import '../styles/pages/contact.css'
@@ -60,6 +61,7 @@ export default function ContactPage() {
 
   return (
     <FlPage name="contact" chrome="full" title="צור קשר">
+      <Marks />
       <div className="wrap ct-grid">
         <div className="ct-side">
           <h1 className="display">צור קשר</h1>

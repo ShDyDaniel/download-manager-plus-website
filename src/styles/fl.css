@@ -306,13 +306,23 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 /* the mark, small and many (components/live/Marks.tsx), strongest at the edges */
 .fl .marks{-webkit-mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%);mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%)}
 .fl .marks canvas{display:block;width:100%;height:100%}
+.fl .gate>.marks{position:absolute;inset:0;z-index:-1}
+.fl:has(.gate>.marks) .site-f{margin-top:0}
+/* behind a whole page it stays while the page goes over it, and ends where the page ends. The
+   page gets no layer of its own, so its windows open over the header */
+.fl .page:has(>.marks){overflow-x:clip;padding-bottom:0}
+.fl .page>.marks{position:sticky;top:4rem;height:calc(100svh - 4rem);margin-bottom:calc(4rem - 100svh)}
+.fl .page>.marks~.wrap{position:relative}
+.fl:has(.page>.marks) .site-f{position:relative;margin-top:0;background:var(--bg)}
+/* what is read there stands on the page's own grey, and the marks are seen at its sides */
+.fl .ground{margin-inline:-6rem;padding-inline:6rem;background:linear-gradient(90deg,transparent,var(--bg) 6rem,var(--bg) calc(100% - 6rem),transparent)}
 /* a part of a real screen of the app */
 .fl .part{position:relative;overflow:hidden;border-radius:0.625rem;background:var(--bg);box-shadow:0 0 0 0.0625rem #3f3f45}
 .fl .part img{position:absolute;max-width:none}
 /* a page that is one box (components/site/Gate.tsx) */
 .fl .gate{position:relative;isolation:isolate;display:grid;place-items:center;min-height:min(46rem,calc(100svh - 4rem));padding:3rem 1rem}
-.fl .gate>div:not(.live){width:min(100%,25rem)}
-.fl .gate>.wide:not(.live){width:auto;max-width:100%}
+.fl .gate>div:not(.live,.marks){width:min(100%,25rem)}
+.fl .gate>.wide:not(.live,.marks){width:auto;max-width:100%}
 .fl .gate .dialog,.fl .gate .card{background:var(--card);box-shadow:0 1.5rem 4rem rgba(0,0,0,.4)}
 .fl .gate .dialog{max-width:none}
 .fl .gate .dialog h1{margin:0;font-size:1.5rem;line-height:1.3}

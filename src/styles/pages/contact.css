@@ -1,5 +1,6 @@
 /* /contact (.pg-contact): the ways to reach us beside the form. */
-.fl .pg-contact .ct-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:clamp(2rem,5vw,5rem);align-items:start;padding-top:clamp(2.5rem,6vw,4.5rem)}
+.fl .pg-contact .ct-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:clamp(2rem,5vw,5rem);align-items:start;padding-top:clamp(2.5rem,6vw,4.5rem);padding-bottom:clamp(4rem,9vw,6.875rem)}
+.fl .pg-contact .ct-side{background:var(--bg);box-shadow:0 0 1.75rem 1.5rem var(--bg)}
 .fl .pg-contact .ct-side .lead{margin:0 0 2rem;max-width:26rem}
 .fl .pg-contact .ct-side dl{margin:0}
 .fl .pg-contact .ct-side dl>div{padding:1.125rem 0;border-top:0.0625rem solid var(--ln)}

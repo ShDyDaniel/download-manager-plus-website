@@ -1606,7 +1606,7 @@ export function BuyPage() {
         />
 
         {showCheckout && (
-          <section id="checkout" className="sec" aria-labelledby="checkout-title">
+          <section id="checkout" className="sec ground" aria-labelledby="checkout-title">
             <div className="sec-head">
               <h2 className="h2" id="checkout-title">
                 השלמת הרכישה

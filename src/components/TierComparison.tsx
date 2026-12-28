@@ -235,7 +235,7 @@ function FeatureTable({
   loading: boolean
 }) {
   return (
-    <section id="compare" className="sec">
+    <section id="compare" className="sec ground">
       <div className="sec-head">
         <h2 className="h2">השוואה מלאה</h2>
       </div>
