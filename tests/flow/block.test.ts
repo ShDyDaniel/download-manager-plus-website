@@ -124,16 +124,22 @@ test('two blocked accounts on one computer: lifting one does not open it', async
   assert.equal((await claim(BAD, PC)).status, 200)
 })
 
-test('at night: what was only marked is closed, and what is no longer marked is opened', async () => {
+test('at night: what was only marked is closed, and a mark that vanished comes back', async () => {
   await db.doc(`users/${BAD.uid}`).update({ blocked: true, blockReason: 'quota-abuse' })
   assert.equal((await nightly('wrong')).status, 403)
   assert.equal((await auth.getUser(BAD.uid)).disabled, false)
-  assert.deepEqual((await nightly()).json, { ok: true, applied: 1, lifted: 0, failed: 0 })
+  assert.deepEqual((await nightly()).json, { ok: true, applied: 1, restored: 0, failed: 0 })
   assert.equal((await auth.getUser(BAD.uid)).disabled, true)
   assert.equal((await claim(GOOD, PC)).status, 403)
-  assert.deepEqual((await nightly()).json, { ok: true, applied: 0, lifted: 0, failed: 0 })
+  assert.deepEqual((await nightly()).json, { ok: true, applied: 0, restored: 0, failed: 0 })
   await db.doc(`users/${BAD.uid}`).update({ blocked: false })
-  assert.deepEqual((await nightly()).json, { ok: true, applied: 0, lifted: 1, failed: 0 })
+  assert.equal((await claim(BAD, PC)).status, 401, 'removing the mark opens nothing')
+  assert.deepEqual((await nightly()).json, { ok: true, applied: 0, restored: 1, failed: 0 })
+  assert.equal((await user()).blocked, true)
+  assert.equal(w.telegrams.filter((t) => t.includes('החסימה הוחזרה')).length, 1)
+  // From the panel it is really lifted, and stays so.
+  await admin(false)
+  assert.deepEqual((await nightly()).json, { ok: true, applied: 0, restored: 0, failed: 0 })
   assert.equal((await auth.getUser(BAD.uid)).disabled, false)
 })
 

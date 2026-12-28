@@ -12855,8 +12855,9 @@ async function handleAdminSetUserBlocked(
   return res.status(200).json({ ok: true, stillPaying: await tellIfStillPaying(uid, email).catch(() => 0) })
 }
 
-/** action=enforce-blocks (the nightly job) → finishes blocks that are only marked, and
- *  opens what is no longer blocked. */
+/** action=enforce-blocks (the nightly job) → finishes blocks that are only marked. A block
+ *  is lifted only in the panel, which removes the ban too: where the mark is gone and the
+ *  ban is not, somebody else removed it, so it is put back and the owner is told. */
 async function handleEnforceBlocks(req: VercelRequest, res: VercelResponse) {
   const secret = process.env.CRON_SECRET || ''
   const got = Buffer.from(String(req.headers.authorization || ''))
@@ -12867,7 +12868,7 @@ async function handleEnforceBlocks(req: VercelRequest, res: VercelResponse) {
   const db = getDb()
   const blocked = (await db.collection('users').where('blocked', '==', true).get()).docs
   let applied = 0
-  let lifted = 0
+  let restored = 0
   const failed: string[] = []
   for (const d of blocked) {
     const u = d.data() as Record<string, unknown>
@@ -12881,13 +12882,24 @@ async function handleEnforceBlocks(req: VercelRequest, res: VercelResponse) {
       failed.push(String(u.email || d.id))
     }
   }
-  const still = new Set(blocked.map((d) => d.id))
+  const marked = new Set(blocked.map((d) => d.id))
   for (const b of (await db.collection('bans').get()).docs) {
-    if (still.has(b.id)) continue
-    await liftBlock(b.id).then(() => lifted++, () => failed.push(b.id))
+    if (marked.has(b.id)) continue
+    const ref = db.collection('users').doc(b.id)
+    if (!(await ref.get()).exists) continue // the account is gone, its computers stay refused
+    const email = String(b.data().email || b.id)
+    try {
+      await ref.update({ blocked: true })
+      await applyBlock(b.id)
+      restored++
+      await sendTelegramAlert(`🚨 הסימון "חסום" של ${email} נמחק שלא דרך הפאנל. החסימה הוחזרה.`)
+    } catch (e) {
+      console.error('[block] nightly, restoring:', b.id, e)
+      failed.push(email)
+    }
   }
   if (failed.length) await sendTelegramAlert(`🚨 חסימה שלא הושלמה עבור: ${failed.join(', ')}`)
-  return res.status(200).json({ ok: true, applied, lifted, failed: failed.length })
+  return res.status(200).json({ ok: true, applied, restored, failed: failed.length })
 }
 
 async function handleAdminSetUserRole(req: VercelRequest, res: VercelResponse) {
