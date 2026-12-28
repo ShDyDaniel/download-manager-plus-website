@@ -5,10 +5,9 @@ import { Live } from '../live/Live'
 import { Marks } from '../live/Marks'
 import { quiet } from '../live/quiet'
 import { photoUrl } from '../live/photos'
+import { Picker } from './Picker'
+import { Timeline } from './Timeline'
 import type { ToolKey } from '../site/tools'
-import before from '../../assets/screens/sync2.webp'
-import after from '../../assets/screens/sync.webp'
-import link from '../../assets/screens/youtube.webp'
 import '../../styles/flip.css'
 import '../../styles/scenes.css'
 
@@ -131,7 +130,7 @@ function Linked() {
           סרטון שלם, קטע ממנו או רק הסאונד, וגם תיקיות שלמות מ־<L>Google Drive</L>. מורידים רק מה שיש לכם זכות להשתמש בו.
         </p>
       </div>
-      <img src={link} alt="בחירת איכות וסוג קובץ לפני הורדה מקישור" width={2000} height={1333} loading="lazy" />
+      <Picker />
     </Scene>
   )
 }
@@ -139,6 +138,7 @@ function Linked() {
 /* ── the timeline, before and after, under the playhead ──────────────────── */
 export function Synced({ title = 'מערכת סנכרון מתקדמת', children }: { title?: string; children?: ReactNode }) {
   const track = useRef<HTMLElement>(null)
+  const paint = useRef<((at: number) => void) | null>(null)
   useEffect(() => {
     const el = track.current!
     let frame = 0
@@ -148,6 +148,7 @@ export function Synced({ title = 'מערכת סנכרון מתקדמת', childre
       const way = Math.max(1, box.height - window.innerHeight)
       const at = Math.min(1, Math.max(0, (-box.top + window.innerHeight * 0.16) / (way * 0.92)))
       el.style.setProperty('--at', String(at))
+      paint.current?.(at)
     }
     const on = () => (frame ||= requestAnimationFrame(move))
     move()
@@ -176,8 +177,7 @@ export function Synced({ title = 'מערכת סנכרון מתקדמת', childre
           </p>
         </div>
         <div className="line">
-          <img src={before} alt="שלוש מצלמות והקלטה לפני הסנכרון, כל קובץ צמוד לקודם" width={2000} height={1333} loading="lazy" />
-          <img className="after" src={after} alt="אותו טיימליין אחרי הסנכרון: כל קובץ במקום שבו הוקלט" width={2000} height={1333} loading="lazy" />
+          <Timeline paint={paint} />
           <i />
         </div>
       </div>
