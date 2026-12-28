@@ -2,6 +2,11 @@
  * --bar is the height of the bar at the bottom of the home page. */
 .fl .scene{position:relative;isolation:isolate;padding:0 var(--edge)}
 .fl .scene[id]{scroll-margin-top:4rem}
+/* lines behind the whole scene, hardly there: the marks, or the tool's own as the app draws them
+   behind work */
+.fl .lined>:is(.marks,.live){position:absolute;z-index:-1;inset:0 0 var(--bar,0rem);-webkit-mask-image:none;mask-image:none}
+.fl .lined>.marks{opacity:.3}
+.fl .lined>.live{opacity:.8}
 .fl .scene h2{margin:0;font-size:clamp(1.875rem,3.7vw,3.125rem);font-weight:700;line-height:1.12;letter-spacing:-.018em;text-wrap:balance}
 .fl .scene .words{position:relative;z-index:1}
 .fl .scene .words p{margin:1rem 0 0;font-size:clamp(1.0625rem,1.35vw,1.25rem);line-height:1.6;color:var(--tx2);text-wrap:pretty}

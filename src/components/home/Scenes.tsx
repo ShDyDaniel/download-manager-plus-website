@@ -126,7 +126,8 @@ function Sorted() {
 /* ── a link ──────────────────────────────────────────────────────────────── */
 function Linked() {
   return (
-    <Scene tool="youtube">
+    <Scene tool="youtube" className="lined">
+      <Marks />
       <div className="words">
         <h2>מורידים סרטונים, סאונדים, או&nbsp;תיקיות שלמות&nbsp;בדרייב</h2>
         <p>
@@ -257,8 +258,10 @@ const NOTES: { at: string; part: number; photo: string; text: string; mark?: CSS
 export function Marked({ more }: { /** leads to the page of the tool */ more?: boolean }) {
   const [at, setAt] = useState(1)
   const note = NOTES[at]
+  const said = useRef<HTMLDivElement>(null)
   return (
-    <Scene tool="revisions">
+    <Scene tool="revisions" className="lined">
+      <Live tool="revisions" calm clear={said} />
       <div className="player">
         <div className="film" key={note.photo} style={{ backgroundImage: `url(${photoUrl(note.photo)})` }}>
           {note.mark && (
@@ -283,7 +286,7 @@ export function Marked({ more }: { /** leads to the page of the tool */ more?: b
           ))}
         </div>
       </div>
-      <div className="words">
+      <div className="words" ref={said}>
         <h2>{more ? 'מערכת סבבי\u00a0תיקונים' : 'הלקוח מצייר על הפריים'}</h2>
         <ul>
           {NOTES.map((n, i) => (
@@ -297,7 +300,7 @@ export function Marked({ more }: { /** leads to the page of the tool */ more?: b
           ))}
         </ul>
         {more && (
-          <Link className="link" to="/collab">
+          <Link className="link" to="/collab" data-clear="">
             עוד על סבבי תיקונים ומסירה
           </Link>
         )}
