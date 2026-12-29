@@ -75,6 +75,16 @@ export default function ContactPage() {
                 </a>
               </dd>
             </div>
+            {/* The clearing company asks for a phone people can find, not only
+                in the terms. The address stays in the terms alone. */}
+            <div>
+              <dt>בטלפון</dt>
+              <dd>
+                <a className="link" href="tel:+972515227660">
+                  <bdi dir="ltr">051-522-7660</bdi>
+                </a>
+              </dd>
+            </div>
             <div>
               <dt>אולי כבר יש תשובה</dt>
               <dd>
