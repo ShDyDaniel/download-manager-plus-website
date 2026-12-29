@@ -6023,7 +6023,7 @@ function couponNet(req: VercelRequest): string {
 /** Room for one more try? The try is written down first and taken back when the
  *  code turns out right, so tries sent together are all counted. */
 async function couponTry(req: VercelRequest): Promise<{ right: () => Promise<void> } | null> {
-  const key = `coupon-${crypto.createHash('sha256').update(couponNet(req)).digest('hex').slice(0, 32)}`
+  const key = `coupon-try-${crypto.createHash('sha256').update(couponNet(req)).digest('hex').slice(0, 32)}`
   if (!(await tryRateLimit(key, 10, 3600))) return null
   return {
     right: async () => {
