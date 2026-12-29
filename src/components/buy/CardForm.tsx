@@ -58,6 +58,22 @@ function loadSdk(): Promise<PaymeSdk> {
 const hebrew = (t: unknown): t is string => typeof t === 'string' && /[א-ת]/.test(t)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+/** PayMe turned the shop down and not the card ("Master Merchant MID is not
+ *  allowed [434]"): its code, or 0. Nobody should look for a mistake in a good
+ *  card. The same list as PAYME_OUR_SIDE in api/paypal.ts. PayMe hides such
+ *  codes behind a general ERR-020, with the real one inside `payload`. */
+const OUR_SIDE = [434, 420, 109, 130, 163, 200, 201, 251, 252, 401, 403, 720, 20]
+function ourSide(e: unknown): number {
+  const f = e as { code?: unknown; message?: unknown; payload?: { status_error_code?: unknown; status_error_details?: unknown } }
+  const said = [f?.payload?.status_error_code, f?.payload?.status_error_details, f?.message, f?.code].map((x) => String(x ?? ''))
+  for (const text of said) {
+    if (/master merchant|\bMID\b/i.test(text)) return 434
+    const n = Number(/^(?:ERR-)?0*(\d+)$/.exec(text)?.[1] ?? /\[(\d+)\]/.exec(text)?.[1])
+    if (OUR_SIDE.includes(n)) return n
+  }
+  return 0
+}
+
 type Answer = {
   ok?: boolean
   state?: 'done' | 'declined' | 'challenge' | 'pending'
@@ -257,6 +273,11 @@ export function CardForm({
         return
       }
       console.error('PayMe tokenize failed', f.message)
+      const ours = ourSide(e)
+      if (ours) {
+        void post('payme-trouble', { code: ours }).catch(() => {})
+        return again('חברת הסליקה לא מקבלת כרגע את התשלום הזה, ולא חויבתם. זו לא טעות בפרטים שהקלדתם. אפשר לנסות כרטיס אחר, או לכתוב לנו.')
+      }
       return again(
         hebrew(f.message) ? `${f.message.replace(/[.\s]+$/, '')}. לא חויבתם.` : 'הכרטיס לא התקבל, ולא חויבתם. בדקו את הפרטים ונסו שוב.',
       )

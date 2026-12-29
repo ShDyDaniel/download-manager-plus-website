@@ -263,6 +263,7 @@ function paymeDo(path: string, body: Record<string, any>, all: Sub[], bySale: (x
     if (!s?.sale) return no(1, 'no such sale')
     if (s.sale.state === 'paid') return no(305, 'completed')
     if (!body.meta_data_jwt) return no(1, 'charged without the bank check')
+    if (body.buyer_key.startsWith('BUYER-SHOP')) return no(434, 'Master Merchant MID is not allowed')
     if (body.buyer_key.startsWith('BUYER-DECLINE')) {
       s.sale.state = 'failed'
       return no(20004, 'העסקה נדחתה על ידי חברת האשראי')
@@ -411,7 +412,7 @@ export const api = (action: string, body: unknown = {}, headers: Record<string, 
   call(handler, { action, ...query }, PAYME && action === 'create-subscription' ? { card: card(), ...(body as object) } : body, headers)
 /** What the page sends after PayMe's form took the card. By default the bank
  *  asks to confirm, and approve() is the customer doing that. */
-export const card = (kind: 'OK' | 'CHALLENGE' | 'DECLINE' | 'NOSUB' = 'CHALLENGE', x: object = {}) => ({
+export const card = (kind: 'OK' | 'CHALLENGE' | 'DECLINE' | 'NOSUB' | 'SHOP' = 'CHALLENGE', x: object = {}) => ({
   id: crypto.randomUUID(),
   token: `BUYER-${kind}-${crypto.randomBytes(8).toString('hex').toUpperCase()}`,
   client: 'browser-description',

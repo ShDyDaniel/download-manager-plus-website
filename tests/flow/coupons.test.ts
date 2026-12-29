@@ -19,28 +19,49 @@ const admin = async (action: string, x: object) => api(action, await w.adminBody
 const GOOD = 'GOOD-7KQ2XMWP'
 
 /* ── The codes themselves ── */
-test('a new code is drawn by the server, whatever the panel asks for', async () => {
-  const made = new Set<string>()
-  for (let i = 0; i < 40; i++) {
-    const r = await admin('admin-create-coupon', { beginning: i % 2 ? 'summer' : '', code: 'EASY', pct: 20 })
-    assert.equal(r.status, 200, r.json?.error)
-    assert.match(r.json.code, i % 2 ? /^SUMMER-[A-HJKMNP-TV-Z2-9]{8}$/ : /^[A-HJKMNP-TV-Z2-9]{4}-[A-HJKMNP-TV-Z2-9]{4}$/)
-    made.add(r.json.code)
+test('the code is exactly what the owner typed', async () => {
+  for (const code of ['75P', 'SUMMER20', 'a-b-c']) {
+    const r = await admin('admin-create-coupon', { code, pct: 20 })
+    assert.equal(r.json.code, code.toUpperCase(), r.json.error)
+    assert.equal((await check(code)).json.valid, true)
   }
-  assert.equal(made.size, 40)
-  assert.ok(!(await db.doc('coupons/EASY').get()).exists)
-  assert.equal((await check([...made][0])).json.valid, true)
-  assert.equal((await admin('admin-create-coupon', { beginning: 'שלום', pct: 20 })).status, 400)
-  assert.equal((await admin('admin-create-coupon', { beginning: 'A/../B', pct: 20 })).status, 400)
-  assert.equal((await admin('admin-create-coupon', { pct: 100 })).status, 400)
-  assert.equal((await api('admin-create-coupon', { pct: 20 })).status, 403)
+  assert.equal((await admin('admin-create-coupon', { code: '75p', pct: 50 })).status, 400, 'made twice')
+  assert.equal((await db.doc('coupons/75P').get()).data()!.pct, 20)
+  for (const bad of ['שלום', 'AB', 'A/../B', 'A B!', 'X'.repeat(33)]) assert.equal((await admin('admin-create-coupon', { code: bad, pct: 20 })).status, 400, bad)
+  assert.equal((await admin('admin-create-coupon', { code: 'ZERO', pct: 100 })).status, 400)
+  assert.equal((await api('admin-create-coupon', { code: 'MINE', pct: 20 })).status, 403)
 })
-test('a code typed by hand in the past is not accepted, and the panel says so', async () => {
-  await db.doc('coupons/VIP').set({ active: true, pct: 50, duration: 'forever', plans: 'both', usedCount: 0 })
-  assert.equal((await check('VIP')).json.valid, false)
-  assert.equal((await order('VIP', 'a@gmail.com')).status, 400)
-  assert.equal(pp.subs.size, 0)
-  assert.equal((await admin('admin-list-coupons', {})).json.coupons[0].old, true)
+test('left empty, the server draws the code', async () => {
+  const made = new Set<string>()
+  for (let i = 0; i < 40; i++) made.add((await admin('admin-create-coupon', { code: ' ', pct: 20 })).json.code)
+  assert.equal(made.size, 40)
+  for (const c of made) assert.match(c, /^[A-HJKMNP-TV-Z2-9]{4}-[A-HJKMNP-TV-Z2-9]{4}$/)
+})
+test('a code deleted and made again is new for everyone', async () => {
+  await admin('admin-create-coupon', { code: '75P', pct: 50 })
+  await buy({ coupon: '75P', email: 'a@gmail.com' })
+  assert.equal((await order('75P', 'a@gmail.com')).status >= 400, true)
+  await admin('admin-delete-coupon', { code: '75P' })
+  assert.equal((await db.collection('coupons/75P/uses').get()).size, 0)
+  assert.equal((await check('75P')).json.valid, false)
+})
+test('used before today, written under the address itself: still once', async () => {
+  await put('75P', { random: false })
+  await db.doc('coupons/75P/uses/old@gmail.com').set({ email: 'old@gmail.com' })
+  assert.equal((await order('75P', 'old@gmail.com')).status, 400)
+  assert.ok((await order('75P', 'new@gmail.com')).json.ok)
+})
+test('a net of addresses guessing together: sixty guesses, then typed codes wait and drawn ones go on', async () => {
+  await put('75P', { random: false })
+  await put(GOOD)
+  for (let i = 0; i < 60; i++) await check(`WRONG-${i}00`, {}, `3.3.${i}.1`)
+  const hidden = await check('75P', {}, '7.7.7.7')
+  assert.equal(hidden.json.valid, false)
+  assert.deepEqual(hidden.json, (await check('NOTHING', {}, '7.7.7.8')).json, 'it says that the code exists')
+  assert.equal((await order('75P', 'a@gmail.com', {}, '7.7.7.9')).status, 400)
+  assert.equal((await check(GOOD, {}, '7.7.7.7')).json.valid, true)
+  await db.doc('rateLimits/coupon-misses').update({ windowStart: Date.now() - 3_600_001 })
+  assert.equal((await check('75P', {}, '7.7.7.7')).json.valid, true, 'an hour later')
 })
 test('small letters, spaces and marks that come along with a copied code are fine', async () => {
   await put(GOOD)

@@ -376,6 +376,24 @@ test('a refused switch says why: another account’s key, no answer, any other c
   assert.equal((await db.doc('appConfig/tiers').get()).data()!.paymentProvider, 'paypal')
   assert.equal((await set('payme')).status, 200)
 })
+test('PayMe refuses the shop: the card isn’t blamed, the owner is told once', async () => {
+  for (let i = 0; i < 3; i++) {
+    const r = await buyWith(card('SHOP'))
+    assert.equal(r.json.state, 'declined')
+    assert.match(r.json.error, /זו לא טעות בפרטים/)
+  }
+  assert.equal(telegrams.filter((t) => t.includes('434')).length, 1)
+  assert.equal((await keys()).length, 0)
+  assert.ok(!(await db.doc('rateLimits/payme-declines').get()).exists, 'counted as a refused card')
+  await buyWith(card('DECLINE'))
+  assert.equal((await db.doc('rateLimits/payme-declines').get()).data()!.count, 1)
+})
+test('the page reports the same refusal from PayMe’s form; nothing else gets through', async () => {
+  for (const code of [355, 21006, 'x', null, { a: 1 }, '<b>', 1e9]) await api('payme-trouble', { code })
+  assert.equal(telegrams.length, 0)
+  for (let i = 0; i < 5; i++) assert.equal((await api('payme-trouble', { code: 434 })).status, 200)
+  assert.equal(telegrams.length, 1)
+})
 test('trying many cards is stopped', async () => {
   let last = 200
   for (let i = 0; i < 12; i++) last = (await buyWith(card('DECLINE'))).status

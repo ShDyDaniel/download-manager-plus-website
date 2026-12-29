@@ -3061,6 +3061,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return await handleAdminSetPopup(req, res)
       case 'get-pricing':
         return await handleGetPricing(req, res)
+      case 'payme-trouble':
+        return await handlePaymeTrouble(req, res)
       case 'coupon-check':
         return await handleCouponCheck(req, res)
       case 'submit-contact':
@@ -3586,6 +3588,27 @@ async function advancePayme(id: string): Promise<PaymeDoc | null> {
   return d
 }
 
+/** PayMe refused because of OUR account, not because of what the buyer typed:
+ *  not approved (109), over its limit (130), blocked (163), wrong keys (200,
+ *  201, 251, 401, 403), a currency or service that isn't open (252, 720), no
+ *  terminal that takes this card (420, and 434 "Master Merchant MID is not
+ *  allowed", which their docs don't list; it came on the first live payment),
+ *  or a request PayMe finds wrong (20). The buyer isn't sent to look for a
+ *  mistake in a good card, and the owner is told. */
+const PAYME_NOT_THE_CARD = 'חברת הסליקה לא מקבלת כרגע את התשלום הזה, ולא חויבתם. זו לא טעות בפרטים שהקלדתם. אפשר לנסות כרטיס אחר, או לכתוב לנו.'
+const PAYME_OUR_SIDE = new Set([20, 109, 130, 163, 200, 201, 251, 252, 401, 403, 420, 434, 720])
+const paymeOurSide = (code: number | null) => code !== null && PAYME_OUR_SIDE.has(code)
+async function paymeTellOwner(code: number | string): Promise<void> {
+  try {
+    if (!(await tryRateLimit('payme-our-side-told', 1, 3 * 3600))) return
+    await sendTelegramAlert(
+      `🛑 לקוח ניסה לשלם באתר ופיימי לא קיבלה את התשלום בגלל החשבון שלנו (קוד ${code}). או שהחשבון עוד לא מאושר לגמרי, או שסוג הכרטיס לא פתוח אצלנו, למשל כרטיס מחו״ל. אם זה חוזר, כדאי להחזיר לפייפאל בפאנל, בלשונית המחירים.`,
+    )
+  } catch (err) {
+    console.error('[payme] the owner was not told:', err instanceof Error ? err.message : err)
+  }
+}
+
 /** What the buyer reads when a card is refused — PayMe's own Hebrew reason
  *  when there is one. */
 function paymeDeclined(details: string | null | undefined): string {
@@ -3946,7 +3969,10 @@ async function paymeCheckout(
         } catch (err) {
           const refused = err instanceof PaymeError && err.code !== null
           console.error('[payme] pay-sale failed:', err instanceof Error ? err.message : err)
-          if (refused) {
+          if (refused && paymeOurSide((err as PaymeError).code)) {
+            await ref.set({ state: 'declined', buyerKey: null, error: PAYME_NOT_THE_CARD }, { merge: true })
+            await paymeTellOwner((err as PaymeError).code as number)
+          } else if (refused) {
             await ref.set({ state: 'declined', buyerKey: null, error: paymeDeclined((err as PaymeError).details) }, { merge: true })
             await paymeCountDecline()
           }
@@ -3961,6 +3987,15 @@ async function paymeCheckout(
     return paymeReply(res, ended)
   })
   return done ?? res.status(409).json({ ok: false, error: 'תשלום אחר מהכתובת הזאת מתבצע ברגע זה. חכו רגע ונסו שוב.' })
+}
+
+/** The page says that PayMe's form refused every card because of our account
+ *  (that refusal never reaches this server). It only leads to one message to
+ *  the owner in three hours, so sending it for nothing achieves nothing. */
+async function handlePaymeTrouble(req: VercelRequest, res: VercelResponse) {
+  const code = Number((req.body as { code?: unknown })?.code)
+  if ((await paymentProvider()) === 'payme' && Number.isInteger(code) && paymeOurSide(code)) await paymeTellOwner(code)
+  return res.status(200).json({ ok: true })
 }
 
 /** The page asks how a purchase ended (after the bank's check, or when the
@@ -5756,12 +5791,14 @@ async function handlePaymentFailed(
  *  preview and for the charge.
  *
  *  Not to be guessed:
- *   - our server draws every code (8 of 30 signs, 656 billion to choose from);
- *     a word the admin likes is only a beginning in front of it. A code that
- *     wasn't drawn is never accepted.
+ *   - the code is exactly what the owner typed (his decision, 2026-12-29), or
+ *     drawn by our server when he leaves it empty (8 of 30 signs).
  *   - 10 wrong codes an hour from one address, counted in the database and
  *     counted BEFORE the code is looked at (couponTry): a thousand sent at one
  *     moment don't slip through. The same count guards the purchase itself.
+ *   - past 60 wrong codes an hour from all addresses together someone is
+ *     guessing: until the hour is over typed codes aren't accepted, only drawn
+ *     ones. So a whole net of addresses gets 60 guesses an hour, not 10 each.
  *   - one answer to every refusal, so a refusal never says that a code exists.
  *  Not to be used too often:
  *   - a purchase takes its place in the code's quota before anything is paid
@@ -5779,8 +5816,7 @@ const COUPON_MAX_PCT = 99
 
 interface CouponDoc {
   code: string
-  /** Drawn by our server. Older codes were typed by hand and could be guessed:
-   *  they aren't accepted. */
+  /** Drawn by our server, so it can't be guessed; missing = typed by the owner. */
   random?: boolean
   pct: number
   plans: 'monthly' | 'yearly' | 'both'
@@ -5805,9 +5841,9 @@ function normCouponCode(raw: string): string | null {
 
 /** A new code: no sign that looks like another one (0/O, 1/I/L, U/V). */
 const COUPON_SIGNS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'
-function drawCouponCode(beginning: string): string {
+function drawCouponCode(): string {
   const drawn = Array.from({ length: 8 }, () => COUPON_SIGNS[crypto.randomInt(COUPON_SIGNS.length)]).join('')
-  return beginning ? `${beginning}-${drawn}` : `${drawn.slice(0, 4)}-${drawn.slice(4)}`
+  return `${drawn.slice(0, 4)}-${drawn.slice(4)}`
 }
 
 /** One id for one person's mailbox, whatever way its address is written. */
@@ -6033,12 +6069,17 @@ async function couponTry(req: VercelRequest): Promise<{ right: () => Promise<voi
 }
 
 /** Many wrong codes from everywhere = someone is trying to guess. */
+const COUPON_MISSES = 60
+async function couponAttack(): Promise<boolean> {
+  const x = (await getDb().collection('rateLimits').doc('coupon-misses').get()).data() as { windowStart?: number; count?: number } | undefined
+  return !!x && Date.now() - (x.windowStart || 0) < 3_600_000 && (x.count || 0) >= COUPON_MISSES
+}
 async function couponMissed(): Promise<void> {
   try {
-    if (await tryRateLimit('coupon-misses', 60, 3600)) return
+    if (await tryRateLimit('coupon-misses', COUPON_MISSES, 3600)) return
     if (!(await tryRateLimit('coupon-misses-told', 1, 3600))) return
     await sendTelegramAlert(
-      '🎟️ יותר מ־60 קודי קופון שגויים הוקלדו באתר בשעה האחרונה. כנראה מישהו מנסה לנחש. הקודים אקראיים וכל כתובת נחסמת אחרי 10 ניסיונות, אז אין צורך לעשות כלום.',
+      `🎟️ יותר מ־${COUPON_MISSES} קודי קופון שגויים הוקלדו באתר בשעה האחרונה. כנראה מישהו מנסה לנחש. עד סוף השעה האתר לא מקבל קופונים שכתבת בעצמך, רק קודים שהמערכת הגרילה. אחר כך הכול חוזר לבד.`,
     )
   } catch (err) {
     console.warn('[coupon] miss not counted:', err instanceof Error ? err.message : err)
@@ -6057,7 +6098,10 @@ async function resolveCoupon(
   const snap = await getDb().collection('coupons').doc(code).get()
   const c = snap.data() as CouponDoc | undefined
   if (!c || !couponOpen(c, plan)) return null
-  if (email && (await snap.ref.collection('uses').doc(couponBuyer(email)).get()).exists) return null
+  if (c.random !== true && (await couponAttack())) return null
+  // (uses from before 2026-12-29 are under the address itself)
+  for (const id of email ? [couponBuyer(email), email] : [])
+    if (!id.includes('/') && (await snap.ref.collection('uses').doc(id).get()).exists) return null
   // HARD server-side bounds — even a mis-written admin doc can't produce
   // a free subscription.
   const pct = Math.min(COUPON_MAX_PCT, Math.max(1, Math.round(c.pct || 0)))
@@ -6066,7 +6110,7 @@ async function resolveCoupon(
 
 /** Everything about the code itself; `taken` = places held by others. */
 function couponOpen(c: CouponDoc, plan: 'monthly' | 'yearly', taken = 0): boolean {
-  if (c.random !== true || c.active !== true) return false
+  if (c.active !== true) return false
   if (c.expiresAt && Date.now() > c.expiresAt) return false
   if (c.plans && c.plans !== 'both' && c.plans !== plan) return false
   return !(typeof c.maxUses === 'number' && c.maxUses > 0 && (c.usedCount || 0) + taken >= c.maxUses)
@@ -16000,8 +16044,6 @@ async function handleAdminListCoupons(req: VercelRequest, res: VercelResponse) {
       const c = d.data() as CouponDoc
       return {
         code: d.id,
-        /** typed by hand before the codes were drawn: not accepted any more */
-        old: c.random !== true,
         pct: c.pct,
         plans: c.plans || 'both',
         duration: c.duration === 'first' ? 'first' : 'forever',
@@ -16022,8 +16064,8 @@ async function handleAdminCreateCoupon(req: VercelRequest, res: VercelResponse) 
     return res.status(403).json({ ok: false, error: 'forbidden' })
   }
   const b = (req.body || {}) as {
-    /** a word in front of the drawn code; may be empty */
-    beginning?: string
+    /** exactly this code; empty = the server draws one */
+    code?: string
     pct?: number
     plans?: string
     duration?: string
@@ -16031,13 +16073,13 @@ async function handleAdminCreateCoupon(req: VercelRequest, res: VercelResponse) 
     maxUses?: number | null
     note?: string
   }
-  const beginning = String(b.beginning || '').trim().toUpperCase()
-  if (!/^[A-Z0-9]{0,16}$/.test(beginning)) {
+  const typed = String(b.code || '').trim()
+  const code = typed ? normCouponCode(typed) : drawCouponCode()
+  if (!code) {
     return res
       .status(400)
-      .json({ ok: false, error: 'תחילת הקוד יכולה להכיל רק אותיות באנגלית ומספרים, עד 16 תווים' })
+      .json({ ok: false, error: 'הקוד יכול להכיל רק אותיות באנגלית, מספרים ומקף, בין 3 ל־32 תווים' })
   }
-  const code = drawCouponCode(beginning)
   const pct = Math.round(Number(b.pct) || 0)
   if (!(pct >= 1 && pct <= COUPON_MAX_PCT)) {
     return res
@@ -16049,7 +16091,7 @@ async function handleAdminCreateCoupon(req: VercelRequest, res: VercelResponse) 
   const duration = b.duration === 'first' ? 'first' : 'forever'
   const doc: CouponDoc = {
     code,
-    random: true,
+    ...(typed ? {} : { random: true }),
     pct,
     plans,
     duration,
@@ -16066,7 +16108,11 @@ async function handleAdminCreateCoupon(req: VercelRequest, res: VercelResponse) 
     note: String(b.note || '').slice(0, 200),
     createdAt: new Date().toISOString(),
   }
-  await getDb().collection('coupons').doc(code).create(doc)
+  const ref = getDb().collection('coupons').doc(code)
+  if ((await ref.get()).exists) {
+    return res.status(400).json({ ok: false, error: 'כבר יש קופון עם הקוד הזה' })
+  }
+  await ref.create(doc)
   return res.status(200).json({ ok: true, code })
 }
 
@@ -16097,8 +16143,14 @@ async function handleAdminDeleteCoupon(req: VercelRequest, res: VercelResponse) 
   const ref = getDb().collection('coupons').doc(code)
   // best-effort purge of the uses subcollection (bounded)
   for (const part of ['uses', 'holds']) {
-    const docs = await ref.collection(part).limit(500).get()
-    for (const d of docs.docs) await d.ref.delete()
+    // all of them: the same code may be made again, for new people
+    for (;;) {
+      const docs = await ref.collection(part).limit(400).get()
+      if (docs.empty) break
+      const batch = getDb().batch()
+      for (const d of docs.docs) batch.delete(d.ref)
+      await batch.commit()
+    }
   }
   await ref.delete()
   return res.status(200).json({ ok: true })

@@ -10,14 +10,12 @@ import TiersCard from './TiersCard'
 /* Coupons tab — discount codes for the /buy checkout.
  *
  * SECURITY: the buyer's page only ever sends the CODE; the discount and the
- * price are decided on the server (see "Coupons" in api/paypal.ts). The codes
- * are drawn there too, so nobody can guess one: this form only picks the word
- * in front. All mutations are step-up gated. */
+ * price are decided on the server (see "Coupons" in api/paypal.ts), and wrong
+ * codes are counted there. The code is exactly what is typed here; left empty,
+ * the server draws one. All mutations are step-up gated. */
 
 interface AdminCoupon {
   code: string
-  /** typed by hand before codes were drawn; the site doesn't accept it */
-  old?: boolean
   pct: number
   plans: 'monthly' | 'yearly' | 'both'
   duration: 'forever' | 'first'
@@ -39,7 +37,7 @@ export default function PricingTab({
   const [busy, setBusy] = useState(false)
 
   // create form
-  const [beginning, setBeginning] = useState('')
+  const [code, setCode] = useState('')
   const [made, setMade] = useState('')
   const [copied, setCopied] = useState('')
   const [pct, setPct] = useState('20')
@@ -74,7 +72,7 @@ export default function PricingTab({
     setError('')
     try {
       const r = await adminApi<{ code: string }>('admin-create-coupon', {
-        beginning: beginning.trim(),
+        code: code.trim(),
         pct: Number(pct) || 0,
         plans,
         duration,
@@ -85,7 +83,7 @@ export default function PricingTab({
         note: note.trim(),
       })
       setMade(r.code)
-      setBeginning('')
+      setCode('')
       setPct('20')
       setMaxUses('')
       setExpiresDays('')
@@ -161,8 +159,8 @@ export default function PricingTab({
         <div>
           <h3 className="text-lg font-bold font-display text-fg">קופונים</h3>
           <p className="text-xs text-fg-muted">
-            קודי הנחה לעמוד הרכישה. את הקוד מגריל השרת, כדי שאי אפשר יהיה לנחש אותו.
-            ההנחה לא מצטברת עם מבצע פעיל: הלקוח מקבל את הזול מביניהם.
+            קודי הנחה לעמוד הרכישה. ההנחה לא מצטברת עם מבצע פעיל: הלקוח מקבל את
+            הזול מביניהם.
           </p>
         </div>
       </div>
@@ -172,11 +170,11 @@ export default function PricingTab({
         <h3 className="text-sm font-semibold text-fg">יצירת קופון חדש</h3>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           <label className="text-xs text-fg-secondary">
-            תחילת הקוד (לא חובה)
+            קוד (ריק = המערכת תגריל)
             <Input
-              value={beginning}
-              onChange={(e) => setBeginning(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16))}
-              placeholder="SUMMER"
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 32))}
+              placeholder="SUMMER20"
               dir="ltr"
               className="mt-1"
             />
@@ -285,9 +283,15 @@ export default function PricingTab({
           </label>
         </div>
 
+        {code && code.length < 8 && !maxUses && (
+          <p className="text-xs text-fg-muted">
+            קוד קצר קל יותר לנחש. כדאי להוסיף לו מגבלת שימושים.
+          </p>
+        )}
+
         <Button
           onClick={() => void create()}
-          disabled={busy || !(Number(pct) >= 1)}
+          disabled={busy || !(Number(pct) >= 1) || (code.length > 0 && code.length < 3)}
           className="w-full"
         >
           {busy ? (
@@ -364,26 +368,18 @@ export default function PricingTab({
                   </span>
                 )}
                 {c.note && <span className="text-fg-faint">· {c.note}</span>}
-                {c.old && (
-                  <span className="text-destructive">
-                    קוד ישן שאפשר לנחש, והאתר לא מקבל אותו. צרו קופון חדש במקומו.
-                  </span>
-                )}
                 <div className="ms-auto flex items-center gap-2">
-                  {!c.old && (
-                    <button
-                      type="button"
-                      onClick={() => void copy(c.code)}
-                      className="rounded-md p-1 text-fg-muted transition-colors hover:text-fg"
-                      title={copied === c.code ? 'הועתק' : 'העתקת הקוד'}
-                      aria-label={`העתקת הקוד ${c.code}`}
-                    >
-                      {copied === c.code ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => void copy(c.code)}
+                    className="rounded-md p-1 text-fg-muted transition-colors hover:text-fg"
+                    title={copied === c.code ? 'הועתק' : 'העתקת הקוד'}
+                    aria-label={`העתקת הקוד ${c.code}`}
+                  >
+                    {copied === c.code ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  </button>
                   <Switch
-                    checked={c.active && !c.old}
-                    disabled={c.old}
+                    checked={c.active}
                     onCheckedChange={() => void toggle(c)}
                   />
                   <button
