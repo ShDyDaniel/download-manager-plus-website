@@ -430,8 +430,9 @@ async function forget(t: Ticket): Promise<void> {
 
 /** Installers that stayed behind in our storage: of a version that already stands at GitHub, or
  *  older than any ticket that could still use them. One that is on its way is neither. Called when
- *  an upload is done and whenever the tab is opened. Returns how many bytes it freed. */
-async function clearStaging(): Promise<number> {
+ *  an upload is done and whenever the tab is opened. Returns the bytes it freed and the bytes
+ *  that are still there. */
+async function clearStaging(): Promise<{ cleared: number; left: number }> {
   const old = (at?: Date) => !!at && Date.now() - new Date(at).getTime() > TICKET_HOURS * 3600_000
   const [files, parts] = await Promise.all([
     r2().send(new ListObjectsV2Command({ Bucket: bucket(), Prefix: STAGING })),
@@ -443,24 +444,25 @@ async function clearStaging(): Promise<number> {
     }
   }
   const out = new Map<string, boolean>()
-  let bytes = 0
+  let cleared = 0
+  let left = 0
   for (const f of files.Contents || []) {
     const version = /^release-staging\/(\d+\.\d+\.\d+)-/.exec(f.Key || '')?.[1]
-    if (!version) continue
-    if (!old(f.LastModified)) {
-      if (!out.has(version)) out.set(version, !!(await releaseOf(version)))
-      if (!out.get(version)) continue
+    if (version && !old(f.LastModified) && !out.has(version)) out.set(version, !!(await releaseOf(version)))
+    if (!version || !(old(f.LastModified) || out.get(version))) {
+      left += f.Size || 0
+      continue
     }
     await r2().send(new DeleteObjectCommand({ Bucket: bucket(), Key: f.Key! }))
-    bytes += f.Size || 0
+    cleared += f.Size || 0
   }
-  return bytes
+  return { cleared, left }
 }
-/** Never in the way of what was asked for: it is tried again the next time. */
+/** Never in the way of what was asked for: it is tried again the next time. Null: not known. */
 const tidy = () =>
   Promise.race([
-    clearStaging().catch((e) => (console.warn('clearing the installers failed', e), 0)),
-    new Promise<number>((r) => setTimeout(() => r(0), 8000)),
+    clearStaging().catch((e) => (console.warn('clearing the installers failed', e), null)),
+    new Promise<null>((r) => setTimeout(() => r(null), 8000)),
   ])
 
 async function uploadStart(input: unknown, email: string) {
@@ -739,7 +741,7 @@ export default async function handler(
     }
 
     if (action === 'load') {
-      const [snap, latestSnap, cleared] = await Promise.all([
+      const [snap, latestSnap, staging] = await Promise.all([
         draftRef.get(),
         latestRef.get(),
         tidy(),
@@ -748,7 +750,7 @@ export default async function handler(
         ok: true,
         draft: snap.exists ? snap.data() : null,
         latest: latestSnap.exists ? latestSnap.data() : null,
-        cleared,
+        staging,
       })
     }
 

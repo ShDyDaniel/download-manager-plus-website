@@ -43,6 +43,16 @@ interface ReleaseDoc {
   mandatoryExemptVersions?: string[]
 }
 
+/** Installers in our own storage, in bytes: just deleted, and still there. Null: could not be
+ *  read. They belong there only on their way to GitHub. */
+type Staging = { cleared: number; left: number } | null
+function sayStaging(s: Staging): string {
+  if (!s) return 'לא הצלחתי לבדוק אם נשארו קבצי התקנה באחסון. לחצו על רענן'
+  const gb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)}GB` : `${Math.ceil(n / 1e6)}MB`)
+  const now = s.left ? `באחסון יש עכשיו ${gb(s.left)} של קבצי התקנה, של גרסה שעוד לא בגיטהאב` : 'האחסון ריק מקבצי התקנה'
+  return s.cleared ? `${now}. הרגע נמחקו משם ${gb(s.cleared)}` : now
+}
+
 /** רשומת-היסטוריה: הגרסה כפי שפורסמה, עם מי פרסם ומתי. */
 interface HistoryItem extends ReleaseDoc {
   id: string
@@ -97,6 +107,7 @@ export default function UpdatesTab({
   /** היסטוריית הפרסומים — כל פרסום נשמר, ואפשר לחזור לכל אחד. */
   const [history, setHistory] = useState<HistoryItem[] | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [staging, setStaging] = useState<Staging>(null)
 
   async function call(
     action:
@@ -160,8 +171,7 @@ export default function UpdatesTab({
       latest?: ReleaseDoc | null
       release?: ReleaseDoc
       items?: HistoryItem[]
-      /** bytes of old installers that were just deleted from our storage */
-      cleared?: number
+      staging?: Staging
       error?: string
     }
     if (!j.ok) throw new Error(j.error || 'הפעולה נכשלה')
@@ -211,10 +221,7 @@ export default function UpdatesTab({
       const j = await call('load')
       setRelease(j.latest ? { ...FALLBACK, ...j.latest } : FALLBACK)
       setDraftRelease(j.draft ? { ...FALLBACK, ...j.draft } : null)
-      if (j.cleared) {
-        setSuccess(`פינינו ${(j.cleared / 1e9).toFixed(2)}GB באחסון: קבצי התקנה שנשארו שם ולא צריך יותר`)
-        setTimeout(() => setSuccess(''), 12000)
-      }
+      setStaging(j.staging ?? null)
     } catch (e) {
       if ((e as Error).message !== 'auth')
         setError((e as Error).message || 'טעינה נכשלה')
@@ -772,6 +779,10 @@ export default function UpdatesTab({
           </>
         )}
       </Card>
+
+      <p className="px-1 text-xs text-muted-foreground" data-staging>
+        {sayStaging(staging)}
+      </p>
 
       <PreviewModal release={preview} onClose={() => setPreview(null)} />
     </div>

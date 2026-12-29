@@ -273,14 +273,15 @@ test('what stayed behind goes when the tab is opened, and nothing that is still 
   gh.releases.set('1.9.600', { draft: false, assets: [] })
   // GitHub does not answer: what may still be on its way is left alone, and the tab opens.
   gh.down = true
-  assert.equal((await ask('load', {}, ['stepUpToken'])).status, 200)
+  const down = await ask('load', {}, ['stepUpToken'])
+  assert.deepEqual([down.status, down.json.staging], [200, null])
   assert.ok(whole.has('release-staging/1.9.600-aaaaaaaaaaaa/Frameline-1.9.600-arm64.pkg'))
   gh.down = false
   const r = await ask('load', {}, ['stepUpToken'])
-  assert.equal(r.json.cleared, 3 * G)
+  assert.deepEqual(r.json.staging, { cleared: 3 * G, left: 2 * G })
   assert.deepEqual([...whole.keys()].sort(), ['release-staging/1.9.601-cccccccccccc/Frameline-1.9.601-x64.exe', 'release-staging/readme.txt', 'uid/videos/film.mp4'])
   assert.deepEqual([...pieces.keys()], ['new'])
-  assert.equal((await ask('load')).json.cleared, 0)
+  assert.deepEqual((await ask('load')).json.staging, { cleared: 0, left: 2 * G })
 })
 
 test('a second upload of the same version takes the leftovers of the first with it', async () => {
