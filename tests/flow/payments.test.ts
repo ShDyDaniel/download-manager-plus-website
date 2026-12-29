@@ -267,11 +267,14 @@ test('upgrade: pays only the difference for the days left, gets the tier now', a
   const k = await onlyKey()
   await daysPass(k.id, 15)
   const exp = (await onlyKey()).expiresAt
+  // at the end of a month PayMe renews on the 1st: those days are a gift, not paid time
+  const before = await onlyKey()
+  const paid = before.paidThrough ?? exp
   const s = await changed(k.id, 'pro')
   const now = await onlyKey()
   assert.equal(now.tier, 'pro')
   near(daysLeft(now.expiresAt), daysLeft(exp), 0.01, 'days of access')
-  near(pp.subs.get(s)!.charges[0].amount, 20 * (daysLeft(exp) / 30.4), 1, 'charged now')
+  near(pp.subs.get(s)!.charges[0].amount, 20 * (daysLeft(paid) / 30.4), 1, 'charged now')
   billedOnce()
   await booksMatch()
   await daysPass(k.id, 16)
