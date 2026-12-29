@@ -21,6 +21,7 @@ import {
   getStepUpToken,
   clearStepUpToken,
 } from '../../lib/adminApi'
+import { InstallerUpload } from './InstallerUpload'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -60,6 +61,21 @@ const FALLBACK: ReleaseDoc = {
   draft: true,
   mandatory: false,
   mandatoryExemptVersions: [],
+}
+
+/** Which links lead to another version than the one written. Published like that, users would be
+ *  told of a new version and be given the old one, again and again. */
+function otherVersions(r: ReleaseDoc): string {
+  const of = (url: string) => /\/releases\/download\/v?(\d[\d.]*)\//.exec(url)?.[1]
+  return ([['מק', r.macUrl], ['ווינדוס', r.winUrl]] as const)
+    .filter(([, url]) => of(url) && of(url) !== r.version.trim())
+    .map(([name, url]) => `הקישור ל${name} הוא של גרסה ${of(url)}`)
+    .join('\n')
+}
+/** False when the operator looked at it and stopped. */
+function linksFit(r: ReleaseDoc): boolean {
+  const other = otherVersions(r)
+  return !other || window.confirm(`העדכון הוא לגרסה ${r.version}, אבל:\n${other}\n\nלפרסם בכל זאת?`)
 }
 
 export default function UpdatesTab({
@@ -241,7 +257,7 @@ export default function UpdatesTab({
   }
 
   async function saveRelease(asDraft: boolean) {
-    if (!draft || busy) return
+    if (!draft || busy || (!asDraft && !linksFit(draft))) return
     setBusy(true)
     setError('')
     try {
@@ -279,7 +295,7 @@ export default function UpdatesTab({
   }
 
   async function publishDraft() {
-    if (!draftRelease || busy) return
+    if (!draftRelease || busy || !linksFit(draftRelease)) return
     if (!window.confirm('לפרסם את הטיוטה לכל המשתמשים?')) return
     setBusy(true)
     setError('')
@@ -374,6 +390,14 @@ export default function UpdatesTab({
               className="text-left"
             />
           </label>
+
+          <InstallerUpload
+            version={draft.version}
+            onVersion={(v) => patch('version', v)}
+            onLinks={(l) =>
+              setDraft((d) => (d ? { ...d, macUrl: l.mac || d.macUrl, winUrl: l.win || d.winUrl } : d))
+            }
+          />
 
           <NotesField value={draft.notes} onChange={(v) => patch('notes', v)} />
 

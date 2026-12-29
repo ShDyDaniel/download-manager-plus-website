@@ -65,7 +65,7 @@ async function postAction<T>(
   return json
 }
 
-function putPart(
+export function putPart(
   url: string,
   blob: Blob,
   signal: AbortSignal | undefined,
@@ -108,7 +108,7 @@ function putPart(
 }
 
 /** True for the error putPart throws when the user cancels — never retry it. */
-function isAbortError(err: unknown): boolean {
+export function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.message === 'ההעלאה בוטלה'
 }
 

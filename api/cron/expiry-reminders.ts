@@ -875,9 +875,11 @@ async function runStorageJanitor(
       )
       for (const o of r.Contents || []) {
         const key = o.Key || ''
-        // ONLY user media (rounds + deliveries, both key layouts). Never
-        // touch backups/, sync-telemetry/, notes or anything else here.
-        const isMedia = /^([^/]+\/(videos|finals)\/|videos\/)/.test(key)
+        // ONLY user media (rounds + deliveries, both key layouts), and
+        // installers that stayed behind on their way to GitHub
+        // (api/admin/draft-release.ts). Never touch backups/,
+        // sync-telemetry/, notes or anything else here.
+        const isMedia = /^([^/]+\/(videos|finals)\/|videos\/|release-staging\/)/.test(key)
         if (!isMedia || referenced.has(key)) continue
         const t = o.LastModified ? new Date(o.LastModified).getTime() : 0
         if (t && t > cutoff) continue

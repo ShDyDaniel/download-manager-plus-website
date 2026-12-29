@@ -1,5 +1,16 @@
 import crypto from 'crypto'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import {
+  S3Client,
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
+  CompleteMultipartUploadCommand,
+  AbortMultipartUploadCommand,
+  HeadObjectCommand,
+  GetObjectCommand,
+  DeleteObjectCommand,
+} from '@aws-sdk/client-s3'
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { initializeApp, cert, getApps, type App } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
@@ -33,6 +44,8 @@ import { getFirestore } from 'firebase-admin/firestore'
  *     caller's email isn't on it, we fall back to checking
  *     `users/{uid}.role === 'admin'`. Set both for defence in depth.
  */
+
+export const config = { maxDuration: 30 }
 
 const RELEASE_LATEST = 'latest'
 const RELEASE_DRAFT = 'draft'
@@ -252,6 +265,289 @@ async function archive(
   }
 }
 
+/* ── Uploading the installers (docs/app-release-upload.md) ──────────
+ *
+ *  GitHub takes no file from a browser, and half a gigabyte must not pass
+ *  through this server. So the browser puts the files in our storage, and a
+ *  workflow in the releases repository (docs/releases-repo/release.yml) takes
+ *  them from there and opens the release. Here only small orders pass.
+ *
+ *  A file put there reaches every user's computer, so:
+ *   - starting needs a fresh fingerprint, like every other change;
+ *   - the start gives a ticket, signed here, that names the version, the files
+ *     and their SHA-256 as the browser counted them. Everything after it works
+ *     only on what the ticket names, so an upload longer than the fingerprint
+ *     needs no second one, and nothing else can be slipped in on the way;
+ *   - the workflow counts the SHA-256 again, and never touches a version that
+ *     already exists;
+ *   - the server's key (GITHUB_RELEASES_TOKEN) can only start that workflow.
+ *  Users get nothing until the version is published from this tab.
+ */
+const RELEASES_REPO = 'ShDyDaniel/download-manager-plus-releases'
+const RELEASE_WORKFLOW = 'release.yml'
+const STAGING = 'release-staging/'
+const PART_BYTES = 32 * 1024 * 1024
+const TICKET_HOURS = 6
+const FILE_NAMES = {
+  mac: (v: string) => `Frameline-${v}-arm64.pkg`,
+  win: (v: string) => `Frameline-${v}-x64.exe`,
+}
+type Kind = keyof typeof FILE_NAMES
+interface TicketFile {
+  kind: Kind
+  name: string
+  key: string
+  uploadId: string
+  size: number
+  sha256: string
+}
+interface Ticket {
+  use: 'release-upload'
+  email: string
+  id: string
+  version: string
+  files: TicketFile[]
+  exp: number
+}
+/** Something the operator can act on: said on the page as it is. */
+class Said extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+const mac256 = (data: string) =>
+  crypto.createHmac('sha256', tokenSecret()).update(data).digest('base64url')
+
+function signTicket(t: Ticket): string {
+  const p = Buffer.from(JSON.stringify(t)).toString('base64url')
+  return `${p}.${mac256(`release-upload.${p}`)}`
+}
+
+function readTicket(raw: unknown, email: string): Ticket {
+  const [p, s] = String(raw || '').split('.')
+  const good = Buffer.from(mac256(`release-upload.${p}`))
+  const got = Buffer.from(s || '')
+  if (!p || good.length !== got.length || !crypto.timingSafeEqual(good, got)) {
+    throw new Said(403, 'ההעלאה הזאת לא מוכרת. התחילו אותה מחדש')
+  }
+  const t = JSON.parse(Buffer.from(p, 'base64url').toString('utf8')) as Ticket
+  if (t.use !== 'release-upload' || t.email !== email || t.exp < Date.now()) {
+    throw new Said(403, 'עבר יותר מדי זמן מאז שההעלאה התחילה. התחילו אותה מחדש')
+  }
+  return t
+}
+
+const bucket = () => (process.env.R2_BUCKET || '').trim()
+let _r2: S3Client | null = null
+function r2(): S3Client {
+  if (_r2) return _r2
+  const accountId = process.env.R2_ACCOUNT_ID
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucket()) {
+    throw new Said(500, 'האחסון לא מוגדר בשרת')
+  }
+  _r2 = new S3Client({
+    region: 'auto',
+    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+    credentials: { accessKeyId, secretAccessKey },
+    // See getR2 in api/revisions.ts: anything else breaks signed addresses.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+  })
+  return _r2
+}
+
+async function github(path: string, init: { method?: string; body?: object } = {}): Promise<Response> {
+  const token = (process.env.GITHUB_RELEASES_TOKEN || '').trim()
+  if (!token) throw new Said(400, 'עוד לא הוגדר בשרת מפתח של גיטהאב (GITHUB_RELEASES_TOKEN)')
+  const r = await fetch(`https://api.github.com/repos/${RELEASES_REPO}${path}`, {
+    method: init.method || 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'frameline-site',
+    },
+    ...(init.body ? { body: JSON.stringify(init.body) } : {}),
+    signal: AbortSignal.timeout(8000),
+  }).catch(() => null)
+  if (!r) throw new Said(502, 'גיטהאב לא עונה כרגע. נסו שוב בעוד רגע')
+  if (r.status === 401) throw new Said(502, 'גיטהאב לא מקבל את המפתח שבשרת. כנראה שהתוקף שלו נגמר')
+  if (r.status === 403 || r.status === 429) throw new Said(502, 'גיטהאב סירב לבקשה. בדקו שלמפתח שבשרת יש הרשאה להפעלת Actions')
+  return r
+}
+
+interface GhRelease {
+  draft?: boolean
+  assets?: Array<{ name: string; size: number; state: string; digest?: string | null; browser_download_url: string }>
+}
+async function releaseOf(version: string): Promise<GhRelease | null> {
+  const r = await github(`/releases/tags/${version}`)
+  if (r.status === 404) return null
+  if (!r.ok) throw new Said(502, `גיטהאב ענה בשגיאה ${r.status}`)
+  return (await r.json()) as GhRelease
+}
+
+/** The public addresses of these files in this release, or nothing unless every one of them is
+ *  there, byte for byte. */
+function linksTo(release: GhRelease, files: Array<Pick<TicketFile, 'kind' | 'name' | 'size' | 'sha256'>>): Partial<Record<Kind, string>> | null {
+  if (release.draft) return null
+  const links: Partial<Record<Kind, string>> = {}
+  for (const f of files) {
+    const a = release.assets?.find((x) => x.name === f.name)
+    if (a?.state !== 'uploaded' || a.size !== f.size || a.digest !== `sha256:${f.sha256}`) return null
+    if (!a.browser_download_url.startsWith(`https://github.com/${RELEASES_REPO}/releases/download/`)) return null
+    links[f.kind] = a.browser_download_url
+  }
+  return links
+}
+
+async function forget(t: Ticket): Promise<void> {
+  await Promise.all(
+    t.files.map((f) =>
+      r2().send(new DeleteObjectCommand({ Bucket: bucket(), Key: f.key })).catch(() => undefined),
+    ),
+  )
+}
+
+async function uploadStart(input: unknown, email: string) {
+  const u = (input || {}) as { version?: string; files?: Array<{ kind?: string; size?: number; sha256?: string }> }
+  const version = String(u.version || '').trim()
+  if (!/^\d{1,3}\.\d{1,3}\.\d{1,4}$/.test(version)) {
+    throw new Said(400, 'מספר גרסה צריך להיראות כך: 1.9.600')
+  }
+  const files = Array.isArray(u.files) ? u.files : []
+  const kinds = files.map((f) => f.kind)
+  if (!files.length || files.length > 2 || new Set(kinds).size !== kinds.length || !kinds.every((k) => k === 'mac' || k === 'win')) {
+    throw new Said(400, 'צריך לבחור קובץ למק, קובץ לווינדוס או את שניהם')
+  }
+  for (const f of files) {
+    // GitHub's own limit is 2 GB; an installer under 20 MB is not one of ours.
+    if (!Number.isInteger(f.size) || f.size! < 20e6 || f.size! >= 2 ** 31) throw new Said(400, 'הגודל של הקובץ לא מתאים לקובץ התקנה')
+    if (!/^[0-9a-f]{64}$/.test(String(f.sha256))) throw new Said(400, 'הקובץ לא נקרא עד הסוף. בחרו אותו שוב')
+  }
+  const there = await releaseOf(version)
+  if (there) {
+    // These very files, put there by hand or before the page was closed: only the links are missing.
+    const links = linksTo(there, files.map((f) => ({ kind: f.kind as Kind, name: FILE_NAMES[f.kind as Kind](version), size: f.size!, sha256: f.sha256! })))
+    if (links) return { links }
+    throw new Said(409, `גרסה ${version} כבר קיימת בגיטהאב, עם קבצים אחרים. צריך מספר גרסה חדש`)
+  }
+
+  const id = crypto.randomBytes(6).toString('hex')
+  const made: TicketFile[] = []
+  for (const f of files) {
+    const kind = f.kind as Kind
+    const name = FILE_NAMES[kind](version)
+    const key = `${STAGING}${version}-${id}/${name}`
+    const out = await r2().send(
+      new CreateMultipartUploadCommand({ Bucket: bucket(), Key: key, ContentType: 'application/octet-stream' }),
+    )
+    made.push({ kind, name, key, uploadId: String(out.UploadId), size: f.size!, sha256: f.sha256! })
+  }
+  const ticket = signTicket({ use: 'release-upload', email, id, version, files: made, exp: Date.now() + TICKET_HOURS * 3600_000 })
+  return { ticket, partBytes: PART_BYTES }
+}
+
+/** Where the browser puts one piece of one file, and how long it must be. */
+async function uploadPart(t: Ticket, kind: unknown, part: unknown) {
+  const f = t.files.find((x) => x.kind === kind)
+  const n = Number(part)
+  const parts = f ? Math.ceil(f.size / PART_BYTES) : 0
+  if (!f || !Number.isInteger(n) || n < 1 || n > parts) throw new Said(400, 'חלק לא חוקי')
+  const url = await getSignedUrl(
+    r2(),
+    new UploadPartCommand({
+      Bucket: bucket(),
+      Key: f.key,
+      UploadId: f.uploadId,
+      PartNumber: n,
+      ContentLength: n < parts ? PART_BYTES : f.size - (parts - 1) * PART_BYTES,
+    }),
+    { expiresIn: 3600 },
+  )
+  return { url }
+}
+
+/** The files are whole in the storage: GitHub is told to come and take them. */
+async function uploadFinish(t: Ticket, given: unknown) {
+  const etags = (given || {}) as Partial<Record<Kind, string[]>>
+  for (const f of t.files) {
+    const size = () =>
+      r2().send(new HeadObjectCommand({ Bucket: bucket(), Key: f.key })).then((h) => h.ContentLength || 0, () => 0)
+    // Asked again after an answer that got lost: it is already whole.
+    if ((await size()) === f.size) continue
+    const list = Array.isArray(etags[f.kind]) ? etags[f.kind]! : []
+    if (list.length !== Math.ceil(f.size / PART_BYTES) || !list.every((e) => typeof e === 'string' && e)) {
+      throw new Said(400, 'ההעלאה לא הושלמה. נסו שוב')
+    }
+    await r2().send(
+      new CompleteMultipartUploadCommand({
+        Bucket: bucket(),
+        Key: f.key,
+        UploadId: f.uploadId,
+        MultipartUpload: { Parts: list.map((ETag, i) => ({ ETag, PartNumber: i + 1 })) },
+      }),
+    )
+    if ((await size()) !== f.size) throw new Said(400, 'הקובץ לא הגיע שלם לאחסון. נסו שוב')
+  }
+  const files = await Promise.all(
+    t.files.map(async (f) => ({
+      name: f.name,
+      sha256: f.sha256,
+      url: await getSignedUrl(r2(), new GetObjectCommand({ Bucket: bucket(), Key: f.key }), { expiresIn: 2 * 3600 }),
+    })),
+  )
+  const r = await github(`/actions/workflows/${RELEASE_WORKFLOW}/dispatches`, {
+    method: 'POST',
+    body: { ref: 'main', inputs: { id: t.id, version: t.version, files: JSON.stringify(files) } },
+  })
+  if (!r.ok) throw new Said(502, r.status === 404 ? 'ההעברה לא נמצאה בגיטהאב. בדקו שלמפתח שבשרת יש גישה למאגר הגרסאות' : `גיטהאב לא התחיל את ההעברה (${r.status})`)
+  return {}
+}
+
+/** Done only when the very files of the ticket stand in a public release. */
+async function uploadStatus(t: Ticket): Promise<{ state: 'waiting' | 'working' | 'done' | 'failed'; links?: Partial<Record<Kind, string>>; run?: string }> {
+  const release = await releaseOf(t.version)
+  if (release && !release.draft) {
+    const links = linksTo(release, t.files)
+    if (links) {
+      await forget(t)
+      return { state: 'done', links }
+    }
+    // Somebody else's files under this version. No digest yet is not that.
+    if (t.files.some((f) => release.assets?.some((x) => x.name === f.name && x.digest && x.digest !== `sha256:${f.sha256}`))) {
+      return { state: 'failed' }
+    }
+  }
+  const r = await github(`/actions/workflows/${RELEASE_WORKFLOW}/runs?event=workflow_dispatch&per_page=20`)
+  if (!r.ok) throw new Said(502, `גיטהאב ענה בשגיאה ${r.status}`)
+  const runs = ((await r.json()) as { workflow_runs?: Array<{ display_title: string; status: string; conclusion: string | null; html_url: string }> }).workflow_runs || []
+  // The newest first: one that was started again counts, and not the one before it.
+  const run = runs.find((x) => x.display_title.includes(`(${t.id})`))
+  if (run && run.status === 'completed' && run.conclusion !== 'success') return { state: 'failed', run: run.html_url }
+  // Not there yet: GitHub writes a run down a few seconds after it was asked for.
+  return { state: run ? 'working' : 'waiting' }
+}
+
+async function uploadCancel(t: Ticket) {
+  await Promise.all(
+    t.files.map((f) =>
+      r2()
+        .send(new AbortMultipartUploadCommand({ Bucket: bucket(), Key: f.key, UploadId: f.uploadId }))
+        .catch(() => undefined),
+    ),
+  )
+  await forget(t)
+  return {}
+}
+
+const UPLOAD_ACTIONS = ['upload-start', 'upload-part', 'upload-finish', 'upload-status', 'upload-cancel'] as const
+
 export default async function handler(
   req: VercelRequest,
   res: VercelResponse,
@@ -272,6 +568,14 @@ export default async function handler(
       | 'save-latest'
       | 'history'
       | 'restore'
+      | (typeof UPLOAD_ACTIONS)[number]
+    /** ל-upload-start: מספר הגרסה והקבצים. */
+    upload?: unknown
+    /** לשאר פעולות ההעלאה: מה שהתחלה מאושרת החזירה. */
+    ticket?: string
+    kind?: string
+    part?: number
+    etags?: unknown
     release?: unknown
     publish?: boolean
     /** ל-restore: מזהה רשומת-ההיסטוריה. */
@@ -288,6 +592,7 @@ export default async function handler(
       'save-latest',
       'history',
       'restore',
+      ...UPLOAD_ACTIONS,
     ].includes(action)
   ) {
     return res.status(400).json({ ok: false, error: 'פעולה לא חוקית' })
@@ -303,8 +608,10 @@ export default async function handler(
 
   // Every MUTATION (everything except 'load') additionally requires a
   // fresh step-up token — a live passkey assertion minted in the last
-  // 2 minutes for the same admin. Reading the draft doesn't.
-  if (action !== 'load' && action !== 'history') {
+  // 2 minutes for the same admin. Reading the draft doesn't. The later
+  // steps of an upload carry the ticket its confirmed start gave them.
+  const byTicket = action.startsWith('upload-') && action !== 'upload-start'
+  if (action !== 'load' && action !== 'history' && !byTicket) {
     const stepUp = verifyStepUpToken((body.stepUpToken || '').trim())
     if (!stepUp || stepUp.email.toLowerCase() !== gate.email.toLowerCase()) {
       return res
@@ -314,6 +621,18 @@ export default async function handler(
   }
 
   try {
+    if (action.startsWith('upload-')) {
+      const email = gate.email
+      const t = byTicket ? readTicket(body.ticket, email) : null
+      const out =
+        action === 'upload-part' ? await uploadPart(t!, body.kind, body.part)
+          : action === 'upload-finish' ? await uploadFinish(t!, body.etags)
+            : action === 'upload-status' ? await uploadStatus(t!)
+              : action === 'upload-cancel' ? await uploadCancel(t!)
+                : await uploadStart(body.upload, email)
+      return res.status(200).json({ ok: true, ...out })
+    }
+
     const app = getFirebase()
     const db = getFirestore(app)
     const draftRef = db.collection('appReleases').doc(RELEASE_DRAFT)
@@ -423,8 +742,14 @@ export default async function handler(
     await draftRef.delete().catch(() => undefined)
     return res.status(200).json({ ok: true, release: published })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'שגיאה לא ידועה'
+    if (err instanceof Said) {
+      return res.status(err.status).json({ ok: false, error: err.message })
+    }
     console.error('admin/draft-release failed', err)
+    if (action.startsWith('upload-')) {
+      return res.status(500).json({ ok: false, error: 'משהו השתבש בשרת. נסו שוב' })
+    }
+    const message = err instanceof Error ? err.message : 'שגיאה לא ידועה'
     return res.status(500).json({ ok: false, error: message })
   }
 }
