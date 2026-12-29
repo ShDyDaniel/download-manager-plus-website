@@ -17,6 +17,8 @@ export interface UploadState {
   total: number
   /** when the first byte left */
   since: number
+  /** GitHub was told, and from here on the page is not needed */
+  told: boolean
   error: string
   /** the page of the failed move at GitHub */
   run: string
@@ -25,7 +27,7 @@ export interface UploadState {
   links: Partial<Record<Kind, string>>
 }
 
-const NONE: UploadState = { phase: 'idle', version: '', sent: 0, total: 0, since: 0, error: '', run: '', half: false, links: {} }
+const NONE: UploadState = { phase: 'idle', version: '', sent: 0, total: 0, since: 0, told: false, error: '', run: '', half: false, links: {} }
 let state = NONE
 const subs = new Set<(s: UploadState) => void>()
 const set = (p: Partial<UploadState>) => {
@@ -162,15 +164,19 @@ export async function startUpload(version: string, picked: Picked): Promise<void
 
 /** Every byte is in our storage. GitHub is asked to take the files from there. */
 async function move(): Promise<void> {
-  set({ phase: 'moving', sent: state.total, error: '', run: '' })
+  set({ phase: 'moving', told: false, sent: state.total, error: '', run: '' })
+  window.addEventListener('beforeunload', leave)
   await again(() => ask('upload-finish', kept!))
   window.removeEventListener('beforeunload', leave)
   localStorage.setItem(LEFT, JSON.stringify({ ticket: kept!.ticket, version: state.version }))
+  set({ told: true })
   await follow(kept!.ticket)
 }
 export function moveAgain(): void {
   if (!kept || state.phase !== 'failed') return
-  move().catch((e: Error) => set({ phase: 'failed', half: true, error: e.message }))
+  move()
+    .catch((e: Error) => set({ phase: 'failed', half: true, error: e.message }))
+    .finally(() => window.removeEventListener('beforeunload', leave))
 }
 
 /** Until GitHub has them. From here on nothing depends on this page. */
@@ -208,7 +214,7 @@ export function resumeUpload(): void {
   if (state.phase !== 'idle') return
   try {
     const { ticket, version } = JSON.parse(localStorage.getItem(LEFT) || '') as { ticket: string; version: string }
-    set({ ...NONE, phase: 'moving', version })
+    set({ ...NONE, phase: 'moving', told: true, version })
     follow(ticket).catch((e: Error & { status?: number }) => {
       localStorage.removeItem(LEFT)
       // An old ticket is nothing to tell about.

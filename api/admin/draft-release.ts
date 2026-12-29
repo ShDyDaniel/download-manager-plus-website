@@ -376,8 +376,10 @@ async function github(path: string, init: { method?: string; body?: object } = {
     signal: AbortSignal.timeout(8000),
   }).catch(() => null)
   if (!r) throw new Said(502, 'גיטהאב לא עונה כרגע. נסו שוב בעוד רגע')
-  if (r.status === 401) throw new Said(502, 'גיטהאב לא מקבל את המפתח שבשרת. כנראה שהתוקף שלו נגמר')
-  if (r.status === 403 || r.status === 429) throw new Said(502, 'גיטהאב סירב לבקשה. בדקו שלמפתח שבשרת יש הרשאה להפעלת Actions')
+  // 424: asking again does not help, somebody has to do something about the key.
+  if (r.status === 401) throw new Said(424, 'גיטהאב לא מקבל את המפתח שבשרת. כנראה שהתוקף שלו נגמר')
+  if (r.status === 429) throw new Said(502, 'גיטהאב עמוס כרגע. נסו שוב בעוד רגע')
+  if (r.status === 403) throw new Said(424, 'גיטהאב סירב, כי למפתח שבשרת חסרה הרשאה. במפתח צריך Actions, Read and write, למאגר הגרסאות')
   return r
 }
 
@@ -506,7 +508,7 @@ async function uploadFinish(t: Ticket, given: unknown) {
     method: 'POST',
     body: { ref: 'main', inputs: { id: t.id, version: t.version, files: JSON.stringify(files) } },
   })
-  if (!r.ok) throw new Said(502, r.status === 404 ? 'ההעברה לא נמצאה בגיטהאב. בדקו שלמפתח שבשרת יש גישה למאגר הגרסאות' : `גיטהאב לא התחיל את ההעברה (${r.status})`)
+  if (!r.ok) throw new Said(r.status === 404 ? 424 : 502, r.status === 404 ? 'ההעברה לא נמצאה בגיטהאב. בדקו שלמפתח שבשרת יש גישה למאגר הגרסאות' : `גיטהאב לא התחיל את ההעברה (${r.status})`)
   return {}
 }
 

@@ -80,7 +80,7 @@ export function InstallerUpload({ version, onVersion, onLinks }: {
           <div className="flex items-baseline justify-between gap-3">
             <span className="flex items-center gap-2 text-foreground">
               {up.phase !== 'uploading' && <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />}
-              {up.phase === 'checking' ? 'בודק את הקבצים' : up.phase === 'uploading' ? `מעלה את גרסה ${up.version}` : 'גיטהאב לוקח את הקבצים. זה לוקח דקה או שתיים'}
+              {up.phase === 'checking' ? 'בודק את הקבצים' : up.phase === 'uploading' ? `מעלה את גרסה ${up.version}` : up.told ? 'גיטהאב לוקח את הקבצים. זה לוקח דקה או שתיים' : 'הקבצים עלו. מעביר אותם לגיטהאב'}
             </span>
             {up.phase === 'uploading' && (
               <bdi dir="ltr" className="tabular-nums text-muted-foreground">
@@ -95,7 +95,7 @@ export function InstallerUpload({ version, onVersion, onLinks }: {
           )}
           <div className="flex items-center justify-between gap-3 text-muted-foreground">
             <span>
-              {up.phase === 'moving' ? 'אפשר כבר לסגור את הדף. כשתחזרו לכאן הקישורים יחכו לכם' : [up.phase === 'uploading' && left(up), 'אפשר לעבור ללשונית אחרת בפאנל, רק לא לסגור את הדף'].filter(Boolean).join('. ')}
+              {up.phase === 'moving' && up.told ? 'אפשר כבר לסגור את הדף. כשתחזרו לכאן הקישורים יחכו לכם' : [up.phase === 'uploading' && left(up), up.phase === 'moving' ? 'עוד רגע, לא לסגור את הדף' : 'אפשר לעבור ללשונית אחרת בפאנל, רק לא לסגור את הדף'].filter(Boolean).join('. ')}
             </span>
             {up.phase !== 'moving' && (
               <Button variant="ghost" size="sm" onClick={cancelUpload}>

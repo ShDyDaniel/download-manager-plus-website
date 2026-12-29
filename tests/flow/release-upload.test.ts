@@ -229,10 +229,11 @@ test('a move that failed says so with its page, and can be started again without
 })
 
 test('a wrong key, no key and a GitHub that is down: said in Hebrew, and the key is never told', async () => {
-  for (const [set, say] of [[{ status: 401 }, /תוקף/], [{ status: 403 }, /הרשאה/], [{ status: 500 }, /שגיאה 500/], [{ down: true }, /לא עונה/]] as const) {
+  // 4xx: the page does not try again by itself, there is something to do first.
+  for (const [set, status, say] of [[{ status: 401 }, 424, /תוקף/], [{ status: 403 }, 424, /הרשאה/], [{ status: 429 }, 502, /עמוס/], [{ status: 500 }, 502, /שגיאה 500/], [{ down: true }, 502, /לא עונה/]] as const) {
     Object.assign(gh, { status: 0, down: false }, set)
     const r = await start()
-    assert.equal(r.status, 502)
+    assert.equal(r.status, status)
     assert.match(r.json.error, say)
     assert.doesNotMatch(JSON.stringify(r.json), /gh-test/)
   }
