@@ -14,12 +14,19 @@ const PART = 32 * 1024 * 1024
 /** what stands in the storage, whole, and what is still in pieces */
 const whole = new Map<string, number>()
 const pieces = new Map<string, { key: string; size: number }>()
+/** hours since a thing was put there */
+const ages = new Map<string, number>()
 let orders: string[] = []
 ;(S3Client.prototype as any).send = async function (c: any) {
   const i = c.input
   const name = c.constructor.name.replace('Command', '')
   orders.push(name)
   assert.equal(i.Bucket, 'media')
+  if (name === 'ListObjectsV2') {
+    assert.equal(i.Prefix, 'release-staging/')
+    return { Contents: [...whole].filter(([k]) => k.startsWith(i.Prefix)).map(([Key, Size]) => ({ Key, Size, LastModified: new Date(Date.now() - (ages.get(Key) || 0) * 3600_000) })) }
+  }
+  if (name === 'ListMultipartUploads') return { Uploads: [...pieces].map(([UploadId, p]) => ({ UploadId, Key: p.key, Initiated: new Date(Date.now() - (ages.get(p.key) || 0) * 3600_000) })) }
   assert.ok(i.Key.startsWith('release-staging/'), `touched ${i.Key}`)
   if (name === 'CreateMultipartUpload') {
     const UploadId = crypto.randomUUID()
@@ -61,7 +68,7 @@ globalThis.fetch = (async (input: any, init: any) => {
 
 beforeEach(async () => {
   await w.resetWorld()
-  whole.clear(), pieces.clear(), (orders = [])
+  whole.clear(), pieces.clear(), ages.clear(), (orders = [])
   Object.assign(gh, { releases: new Map(), runs: [], started: [], status: 0, down: false })
 })
 after(() => setTimeout(() => process.exit(process.exitCode ?? 0), 200))
@@ -179,7 +186,7 @@ test('the very same files are already there: only the links are given, and nothi
   assert.equal(r.status, 200)
   assert.deepEqual(Object.keys(r.json.links), ['mac', 'win'])
   assert.equal(r.json.ticket, undefined)
-  assert.deepEqual(orders, [])
+  assert.deepEqual(orders.filter((o) => !o.startsWith('List')), [])
   assert.deepEqual(Object.keys((await start([WIN])).json.links), ['win'])
 })
 
@@ -250,6 +257,43 @@ test('a wrong key, no key and a GitHub that is down: said in Hebrew, and the key
   assert.equal(r.status, 400)
   assert.match(r.json.error, /GITHUB_RELEASES_TOKEN/)
   assert.equal(pieces.size, 0)
+})
+
+test('what stayed behind goes when the tab is opened, and nothing that is still needed', async () => {
+  const G = 526_280_973
+  const put = (key: string, hours = 0) => (whole.set(key, G), ages.set(key, hours))
+  put('release-staging/1.9.600-aaaaaaaaaaaa/Frameline-1.9.600-arm64.pkg', 1) // already at GitHub
+  put('release-staging/1.9.600-bbbbbbbbbbbb/Frameline-1.9.600-x64.exe')
+  put('release-staging/1.9.601-cccccccccccc/Frameline-1.9.601-x64.exe', 1) // on its way
+  put('release-staging/1.9.602-dddddddddddd/Frameline-1.9.602-x64.exe', 7) // no ticket can use it
+  put('release-staging/readme.txt', 99)
+  put('uid/videos/film.mp4', 999)
+  pieces.set('old', { key: 'release-staging/1.9.603-e/x', size: 0 }), ages.set('release-staging/1.9.603-e/x', 7)
+  pieces.set('new', { key: 'release-staging/1.9.604-f/x', size: 0 })
+  gh.releases.set('1.9.600', { draft: false, assets: [] })
+  // GitHub does not answer: what may still be on its way is left alone, and the tab opens.
+  gh.down = true
+  assert.equal((await ask('load', {}, ['stepUpToken'])).status, 200)
+  assert.ok(whole.has('release-staging/1.9.600-aaaaaaaaaaaa/Frameline-1.9.600-arm64.pkg'))
+  gh.down = false
+  const r = await ask('load', {}, ['stepUpToken'])
+  assert.equal(r.json.cleared, 3 * G)
+  assert.deepEqual([...whole.keys()].sort(), ['release-staging/1.9.601-cccccccccccc/Frameline-1.9.601-x64.exe', 'release-staging/readme.txt', 'uid/videos/film.mp4'])
+  assert.deepEqual([...pieces.keys()], ['new'])
+  assert.equal((await ask('load')).json.cleared, 0)
+})
+
+test('a second upload of the same version takes the leftovers of the first with it', async () => {
+  const first = (await start()).json.ticket
+  arrive()
+  await ask('upload-finish', { ticket: first, etags })
+  const second = (await start()).json.ticket
+  arrive()
+  await ask('upload-finish', { ticket: second, etags })
+  assert.equal(whole.size, 4)
+  gh.releases.set('1.9.601', { draft: false, assets: files() })
+  assert.equal((await ask('upload-status', { ticket: second })).json.state, 'done')
+  assert.equal(whole.size, 0)
 })
 
 test('cancelled: nothing stays in the storage', async () => {

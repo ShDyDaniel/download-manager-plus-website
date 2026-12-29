@@ -9,6 +9,8 @@ import {
   HeadObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
+  ListObjectsV2Command,
+  ListMultipartUploadsCommand,
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { initializeApp, cert, getApps, type App } from 'firebase-admin/app'
@@ -426,6 +428,41 @@ async function forget(t: Ticket): Promise<void> {
   )
 }
 
+/** Installers that stayed behind in our storage: of a version that already stands at GitHub, or
+ *  older than any ticket that could still use them. One that is on its way is neither. Called when
+ *  an upload is done and whenever the tab is opened. Returns how many bytes it freed. */
+async function clearStaging(): Promise<number> {
+  const old = (at?: Date) => !!at && Date.now() - new Date(at).getTime() > TICKET_HOURS * 3600_000
+  const [files, parts] = await Promise.all([
+    r2().send(new ListObjectsV2Command({ Bucket: bucket(), Prefix: STAGING })),
+    r2().send(new ListMultipartUploadsCommand({ Bucket: bucket(), Prefix: STAGING })),
+  ])
+  for (const p of parts.Uploads || []) {
+    if (p.Key?.startsWith(STAGING) && old(p.Initiated)) {
+      await r2().send(new AbortMultipartUploadCommand({ Bucket: bucket(), Key: p.Key, UploadId: p.UploadId }))
+    }
+  }
+  const out = new Map<string, boolean>()
+  let bytes = 0
+  for (const f of files.Contents || []) {
+    const version = /^release-staging\/(\d+\.\d+\.\d+)-/.exec(f.Key || '')?.[1]
+    if (!version) continue
+    if (!old(f.LastModified)) {
+      if (!out.has(version)) out.set(version, !!(await releaseOf(version)))
+      if (!out.get(version)) continue
+    }
+    await r2().send(new DeleteObjectCommand({ Bucket: bucket(), Key: f.Key! }))
+    bytes += f.Size || 0
+  }
+  return bytes
+}
+/** Never in the way of what was asked for: it is tried again the next time. */
+const tidy = () =>
+  Promise.race([
+    clearStaging().catch((e) => (console.warn('clearing the installers failed', e), 0)),
+    new Promise<number>((r) => setTimeout(() => r(0), 8000)),
+  ])
+
 async function uploadStart(input: unknown, email: string) {
   const u = (input || {}) as { version?: string; files?: Array<{ kind?: string; size?: number; sha256?: string }> }
   const version = String(u.version || '').trim()
@@ -446,7 +483,10 @@ async function uploadStart(input: unknown, email: string) {
   if (there) {
     // These very files, put there by hand or before the page was closed: only the links are missing.
     const links = linksTo(there, files.map((f) => ({ kind: f.kind as Kind, name: FILE_NAMES[f.kind as Kind](version), size: f.size!, sha256: f.sha256! })))
-    if (links) return { links }
+    if (links) {
+      await tidy()
+      return { links }
+    }
     throw new Said(409, `גרסה ${version} כבר קיימת בגיטהאב, עם קבצים אחרים. צריך מספר גרסה חדש`)
   }
 
@@ -545,6 +585,7 @@ async function uploadStatus(t: Ticket): Promise<{ state: 'waiting' | 'working' |
     const links = linksTo(release, t.files)
     if (links) {
       await forget(t)
+      await tidy()
       return { state: 'done', links }
     }
     // Somebody else's files under this version. No digest yet is not that.
@@ -698,14 +739,16 @@ export default async function handler(
     }
 
     if (action === 'load') {
-      const [snap, latestSnap] = await Promise.all([
+      const [snap, latestSnap, cleared] = await Promise.all([
         draftRef.get(),
         latestRef.get(),
+        tidy(),
       ])
       return res.status(200).json({
         ok: true,
         draft: snap.exists ? snap.data() : null,
         latest: latestSnap.exists ? latestSnap.data() : null,
+        cleared,
       })
     }
 

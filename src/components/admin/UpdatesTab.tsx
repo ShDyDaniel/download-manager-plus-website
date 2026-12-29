@@ -160,6 +160,8 @@ export default function UpdatesTab({
       latest?: ReleaseDoc | null
       release?: ReleaseDoc
       items?: HistoryItem[]
+      /** bytes of old installers that were just deleted from our storage */
+      cleared?: number
       error?: string
     }
     if (!j.ok) throw new Error(j.error || 'הפעולה נכשלה')
@@ -209,6 +211,10 @@ export default function UpdatesTab({
       const j = await call('load')
       setRelease(j.latest ? { ...FALLBACK, ...j.latest } : FALLBACK)
       setDraftRelease(j.draft ? { ...FALLBACK, ...j.draft } : null)
+      if (j.cleared) {
+        setSuccess(`פינינו ${(j.cleared / 1e9).toFixed(2)}GB באחסון: קבצי התקנה שנשארו שם ולא צריך יותר`)
+        setTimeout(() => setSuccess(''), 12000)
+      }
     } catch (e) {
       if ((e as Error).message !== 'auth')
         setError((e as Error).message || 'טעינה נכשלה')

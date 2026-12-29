@@ -80,7 +80,7 @@ export function InstallerUpload({ version, onVersion, onLinks }: {
           <div className="flex items-baseline justify-between gap-3">
             <span className="flex items-center gap-2 text-foreground">
               {up.phase !== 'uploading' && <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />}
-              {up.phase === 'checking' ? 'בודק את הקבצים' : up.phase === 'uploading' ? `מעלה את גרסה ${up.version}` : up.told ? 'גיטהאב לוקח את הקבצים. זה לוקח דקה או שתיים' : 'הקבצים עלו. מעביר אותם לגיטהאב'}
+              {up.phase === 'checking' ? 'בודק את הקבצים' : up.phase === 'uploading' ? `מעלה את גרסה ${up.version}` : up.told ? 'גיטהאב לוקח את הקבצים. זה יכול לקחת כמה דקות' : 'הקבצים עלו. מעביר אותם לגיטהאב'}
             </span>
             {up.phase === 'uploading' && (
               <bdi dir="ltr" className="tabular-nums text-muted-foreground">
