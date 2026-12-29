@@ -528,7 +528,7 @@ function BrandBar() {
 function BrandFooter() {
   return (
     <footer className="border-t border-border">
-      <p className="mx-auto w-full max-w-6xl px-5 py-8 text-base text-fg-secondary">
+      <p className="mx-auto w-full max-w-6xl px-5 py-8 text-base text-fg-secondary md:ps-20 min-[1400px]:ps-6">
         הסרטון נשלח אליכם דרך{' '}
         <a href={SITE_URL} className="font-semibold text-fg underline underline-offset-4">
           פריימליין

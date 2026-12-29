@@ -1186,7 +1186,7 @@ function ReviewHeader({
 function ReviewFooter() {
   return (
     <footer className="border-t border-border">
-      <div className="mx-auto max-w-7xl px-4 py-5 text-sm text-fg-muted sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 py-5 text-sm text-fg-muted sm:px-6 md:ps-20 min-[1400px]:ps-6">
         נשלח דרך{' '}
         <a href="/" target="_blank" rel="noopener noreferrer" className="text-fg-secondary underline underline-offset-4 hover:text-fg">
           פריימליין
