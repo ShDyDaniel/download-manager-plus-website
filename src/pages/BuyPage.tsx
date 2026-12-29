@@ -521,27 +521,42 @@ export function BuyPage() {
     if (checkoutScroll) scrollToId('checkout')
   }, [checkoutScroll])
   const { requestDownload } = useDownload()
+  // Signing in with the app's token (the effect further down): true until done.
+  const [ssoBootstrapping, setSsoBootstrapping] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    return /[#&]t=[^&]+/.test(window.location.hash)
+  })
   // ?choose=<tier> — a plan that was chosen on the home page, where the yearly
-  // price is shown. The same as pressing its "בחירת המסלול" here: it is selected
-  // and the buyer lands at the checkout, once there are prices to choose by. It
-  // only selects; what is charged is priced by the server as always. A renewal
-  // or a return from a payment has a plan of its own and is left alone.
-  // ?tier=<tier> — the desktop app sends it (goPaid) from a locked tab: the plan
-  // that opens the tab is selected, and the buyer sees the prices first.
+  // price is shown. ?tier=<tier> — the same from the desktop app: its button says
+  // "שדרוג ל-Pro" (goPaid). Either is like pressing "בחירת המסלול" here: the plan
+  // is selected and the buyer lands at the checkout, once, when there are prices
+  // to choose by and the sign-in from the app is done. It only selects; what is
+  // charged is priced by the server as always. A return from a payment is left
+  // alone. On an existing key (?renew) the effect that loads the key selects the
+  // plan; someone who already has that very plan stays at the top.
   const { search } = useLocation()
+  const landed = useRef(false)
   useEffect(() => {
     const params = new URLSearchParams(search)
     const chosen = params.get('choose') ?? params.get('tier')
     if (chosen !== 'basic' && chosen !== 'pro' && chosen !== 'ultra') return
-    if (tiersState !== 'ready' || ['renew', 'payme', 'subscribed', 'cancelled'].some((p) => params.has(p))) return
+    if (landed.current || tiersState !== 'ready' || ssoBootstrapping) return
+    if (['payme', 'subscribed', 'cancelled'].some((p) => params.has(p))) return
     if (tierPrice(tierCfg[chosen], 'yearly').effective <= 0) return
-    setTier(chosen)
-    if (!params.has('choose')) return
-    setPlan('yearly')
-    setCheckoutAfterSuccess(true)
-    const id = window.setTimeout(() => document.getElementById('checkout')?.scrollIntoView({ behavior: 'instant', block: 'start' }), 60)
+    if (params.has('renew')) {
+      if (!renewInfo) return
+      if (!renewInfo.isExpired && normalizeTier(renewInfo.tier) === chosen) return
+    } else {
+      setTier(chosen)
+      setPlan('yearly')
+      setCheckoutAfterSuccess(true)
+    }
+    const id = window.setTimeout(() => {
+      landed.current = true
+      document.getElementById('checkout')?.scrollIntoView({ behavior: 'instant', block: 'start' })
+    }, 60)
     return () => window.clearTimeout(id)
-  }, [search, tiersState, tierCfg])
+  }, [search, tiersState, tierCfg, ssoBootstrapping, renewInfo])
 
   const planRef = useRef(plan)
   planRef.current = plan
@@ -671,10 +686,6 @@ export function BuyPage() {
   // While the SSO round-trip is in flight we show a small overlay
   // so the user doesn't see a half-rendered guest-purchase form
   // for a frame.
-  const [ssoBootstrapping, setSsoBootstrapping] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false
-    return /[#&]t=[^&]+/.test(window.location.hash)
-  })
   useEffect(() => {
     if (typeof window === 'undefined') return
     const match = window.location.hash.match(/[#&]t=([^&]+)/)
@@ -730,7 +741,11 @@ export function BuyPage() {
             error?: string
           }
           if (r2.ok && json2.ok && json2.renewToken) {
-            window.location.href = `/buy?renew=${encodeURIComponent(json2.renewToken)}`
+            // The plan the app's button named goes along, or a Basic owner who
+            // pressed "שדרוג ל-Pro" would be offered to renew Basic.
+            const want = new URLSearchParams(window.location.search).get('tier')
+            const tierPart = want === 'basic' || want === 'pro' || want === 'ultra' ? `&tier=${want}` : ''
+            window.location.href = `/buy?renew=${encodeURIComponent(json2.renewToken)}${tierPart}`
             return
           }
           // mint-renew-token failed — fall through to no-key path
@@ -817,6 +832,14 @@ export function BuyPage() {
         // tier. Leaving the 'pro' default would price a Basic key's renewal
         // as an upgrade to Pro and charge the difference.
         if (!tierParam) setTier(normalizeTier(json.tier))
+        // A change of plan stays in the cycle they already pay in: only there
+        // an upgrade opens at once, for the difference. In the other cycle it
+        // waits for the end of the paid time.
+        const changesTier = !!tierParam && tierParam !== normalizeTier(json.tier)
+        if (changesTier && !switchToParam && !json.isExpired) {
+          if (json.planDays === 30) setPlan('monthly')
+          else if (json.planDays === 365) setPlan('yearly')
+        }
         // Auto-lock current plan when the buyer arrived via an
         // email-link renewal AND still has an active sub. Same
         // logic as pickRenewableKey above — the explicit URL
@@ -825,6 +848,7 @@ export function BuyPage() {
         // supply one.
         if (
           !switchToParam &&
+          !changesTier &&
           !json.isExpired &&
           json.subscriptionStatus === 'active' &&
           (json.planDays === 30 || json.planDays === 365)
