@@ -100,11 +100,11 @@ const LEFT = 'frameline.releaseUpload'
 const leave = (e: BeforeUnloadEvent) => e.preventDefault()
 let stop: AbortController | null = null
 /** What the last step needs, kept for another try at it alone. */
-let kept: { ticket: string; etags: Partial<Record<Kind, string[]>> } | null = null
+let kept: { ticket: string; etags?: Partial<Record<Kind, string[]>> } | null = null
 
 export async function startUpload(version: string, picked: Picked): Promise<void> {
   if (isBusy(state)) return
-  kept = null
+  clearUpload()
   const files = (Object.entries(picked) as [Kind, File][]).filter(([, f]) => f)
   set({ ...NONE, phase: 'checking', version, total: files.reduce((n, [, f]) => n + f.size, 0) })
   stop = new AbortController()
@@ -164,11 +164,12 @@ export async function startUpload(version: string, picked: Picked): Promise<void
 
 /** Every byte is in our storage. GitHub is asked to take the files from there. */
 async function move(): Promise<void> {
+  // Every byte is there, so from here on another try needs only the ticket, also after a refresh.
+  localStorage.setItem(LEFT, JSON.stringify({ ...kept!, version: state.version }))
   set({ phase: 'moving', told: false, sent: state.total, error: '', run: '' })
   window.addEventListener('beforeunload', leave)
   await again(() => ask('upload-finish', kept!))
   window.removeEventListener('beforeunload', leave)
-  localStorage.setItem(LEFT, JSON.stringify({ ticket: kept!.ticket, version: state.version }))
   set({ told: true })
   await follow(kept!.ticket)
 }
@@ -179,22 +180,25 @@ export function moveAgain(): void {
     .finally(() => window.removeEventListener('beforeunload', leave))
 }
 
+/** The run that already failed. A new one takes GitHub a few seconds to write down, and until
+ *  then the old one is still the last. */
+let failed = ''
 /** Until GitHub has them. From here on nothing depends on this page. */
 async function follow(ticket: string): Promise<void> {
   const since = Date.now()
   while (Date.now() - since < 30 * 60_000) {
-    const s = await again(() => ask<{ state: string; links?: UploadState['links']; run?: string }>('upload-status', { ticket }))
+    const s = await again(() => ask<{ state: string; links?: UploadState['links']; run?: string; why?: string }>('upload-status', { ticket }))
     if (s.state === 'done') {
       localStorage.removeItem(LEFT)
       kept = null
       return set({ phase: 'done', links: s.links || {} })
     }
-    if (s.state === 'failed') {
-      localStorage.removeItem(LEFT)
-      return set({ phase: 'failed', half: !!kept, run: s.run || '', error: 'הקבצים עלו, אבל גיטהאב לא הצליח לפתוח את הגרסה' })
+    const old = s.state === 'failed' && !!s.run && s.run === failed
+    if (s.state === 'failed' && !old) {
+      failed = s.run || ''
+      return set({ phase: 'failed', half: !!kept, run: s.run || '', error: s.why ? `הקבצים עלו, אבל גיטהאב עצר: ${s.why}` : 'הקבצים עלו, אבל גיטהאב לא הצליח לפתוח את הגרסה' })
     }
-    if (s.state === 'waiting' && Date.now() - since > 2 * 60_000) {
-      localStorage.removeItem(LEFT)
+    if ((s.state === 'waiting' || old) && Date.now() - since > 2 * 60_000) {
       return set({ phase: 'failed', half: !!kept, error: 'הקבצים עלו, אבל גיטהאב לא התחיל לקחת אותם' })
     }
     await wait(5000)
@@ -205,20 +209,25 @@ async function follow(ticket: string): Promise<void> {
 export function cancelUpload(): void {
   if (state.phase === 'checking' || state.phase === 'uploading') stop?.abort()
 }
-export function clearUpload(): void {
-  if (!isBusy(state)) set(NONE)
+export function clearUpload(force = false): void {
+  if (isBusy(state) && !force) return
+  localStorage.removeItem(LEFT)
+  kept = null
+  failed = ''
+  set(NONE)
 }
 
 /** The page was closed while GitHub was still taking the files: go on watching. */
 export function resumeUpload(): void {
   if (state.phase !== 'idle') return
   try {
-    const { ticket, version } = JSON.parse(localStorage.getItem(LEFT) || '') as { ticket: string; version: string }
+    const { version, ...left } = JSON.parse(localStorage.getItem(LEFT) || '') as NonNullable<typeof kept> & { version: string }
+    kept = left
     set({ ...NONE, phase: 'moving', told: true, version })
-    follow(ticket).catch((e: Error & { status?: number }) => {
-      localStorage.removeItem(LEFT)
+    follow(kept.ticket).catch((e: Error & { status?: number }) => {
       // An old ticket is nothing to tell about.
-      set(e.status === 403 ? NONE : { phase: 'failed', error: e.message })
+      if (e.status === 403) return clearUpload(true)
+      set({ phase: 'failed', half: true, error: e.message })
     })
   } catch {
     /* nothing was left */

@@ -522,8 +522,24 @@ async function uploadFinish(t: Ticket, given: unknown) {
   return {}
 }
 
+/** What the workflow said when it stopped (its `stop`), for the panel. Nothing when it can't be read. */
+async function whyFailed(run: number, version: string): Promise<string> {
+  try {
+    const jobs = (await (await github(`/actions/runs/${run}/jobs`)).json()) as { jobs?: Array<{ id: number }> }
+    const notes = (await (await github(`/check-runs/${jobs.jobs?.[0]?.id}/annotations`)).json()) as Array<{ message?: string }>
+    const said = notes.map((n) => n.message || '').join(' ')
+    if (/DRAFT:/.test(said)) return `יש שם כבר טיוטה ישנה של גרסה ${version}. מחקו אותה בגיטהאב, בדף Releases, ונסו שוב`
+    if (/PUBLISHED:/.test(said)) return `גרסה ${version} כבר קיימת שם, עם קבצים אחרים. צריך מספר גרסה חדש`
+    if (/did not arrive/.test(said)) return 'הוא לא הצליח להוריד את הקבצים מהאחסון שלנו. נסו שוב'
+    if (/not a SHA|FAILED|checksum/i.test(said)) return 'הקבצים לא הגיעו אליו שלמים. נסו שוב'
+  } catch {
+    /* the link to the run is still there */
+  }
+  return ''
+}
+
 /** Done only when the very files of the ticket stand in a public release. */
-async function uploadStatus(t: Ticket): Promise<{ state: 'waiting' | 'working' | 'done' | 'failed'; links?: Partial<Record<Kind, string>>; run?: string }> {
+async function uploadStatus(t: Ticket): Promise<{ state: 'waiting' | 'working' | 'done' | 'failed'; links?: Partial<Record<Kind, string>>; run?: string; why?: string }> {
   const release = await releaseOf(t.version)
   if (release && !release.draft) {
     const links = linksTo(release, t.files)
@@ -538,10 +554,10 @@ async function uploadStatus(t: Ticket): Promise<{ state: 'waiting' | 'working' |
   }
   const r = await github(`/actions/workflows/${RELEASE_WORKFLOW}/runs?event=workflow_dispatch&per_page=20`)
   if (!r.ok) throw new Said(502, `גיטהאב ענה בשגיאה ${r.status}`)
-  const runs = ((await r.json()) as { workflow_runs?: Array<{ display_title: string; status: string; conclusion: string | null; html_url: string }> }).workflow_runs || []
+  const runs = ((await r.json()) as { workflow_runs?: Array<{ id: number; display_title: string; status: string; conclusion: string | null; html_url: string }> }).workflow_runs || []
   // The newest first: one that was started again counts, and not the one before it.
   const run = runs.find((x) => x.display_title.includes(`(${t.id})`))
-  if (run && run.status === 'completed' && run.conclusion !== 'success') return { state: 'failed', run: run.html_url }
+  if (run && run.status === 'completed' && run.conclusion !== 'success') return { state: 'failed', run: run.html_url, why: await whyFailed(run.id, t.version) }
   // Not there yet: GitHub writes a run down a few seconds after it was asked for.
   return { state: run ? 'working' : 'waiting' }
 }

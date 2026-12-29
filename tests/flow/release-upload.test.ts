@@ -41,7 +41,7 @@ let orders: string[] = []
   if (name === 'AbortMultipartUpload') return void pieces.delete(i.UploadId), {}
   throw new Error(name)
 }
-const gh = { why: '', releases: new Map<string, any>(), runs: [] as any[], started: [] as any[], status: 0, down: false }
+const gh = { says: '' as string | null, why: '', releases: new Map<string, any>(), runs: [] as any[], started: [] as any[], status: 0, down: false }
 const before = globalThis.fetch
 globalThis.fetch = (async (input: any, init: any) => {
   const url = new URL(String(input))
@@ -53,6 +53,8 @@ globalThis.fetch = (async (input: any, init: any) => {
   const p = url.pathname.replace(`/repos/${REPO}`, '')
   if (p.startsWith('/releases/tags/')) return gh.releases.has(p.slice(15)) ? J(200, gh.releases.get(p.slice(15))) : J(404, {})
   if (p === '/actions/workflows/release.yml/dispatches' && init.method === 'POST') return gh.started.push(JSON.parse(init.body)), J(204)
+  if (p === '/actions/runs/7/jobs') return J(200, { jobs: [{ id: 70 }] })
+  if (p === '/check-runs/70/annotations') return gh.says === null ? J(403, {}) : J(200, [{ message: 'Process completed with exit code 1.' }, { message: gh.says }])
   if (p === '/actions/workflows/release.yml/runs') return J(200, { workflow_runs: gh.runs })
   return J(404, {})
 }) as typeof fetch
@@ -219,7 +221,11 @@ test('a move that failed says so with its page, and can be started again without
   arrive()
   await ask('upload-finish', { ticket, etags })
   const t = `Release 1.9.601 (${gh.started[0].inputs.id})`
-  gh.runs = [{ display_title: 'Release 1.9.601 (000000000000)', status: 'completed', conclusion: 'success' }, { display_title: t, status: 'completed', conclusion: 'failure', html_url: 'https://github.com/run/1' }]
+  gh.runs = [{ display_title: 'Release 1.9.601 (000000000000)', status: 'completed', conclusion: 'success' }, { id: 7, display_title: t, status: 'completed', conclusion: 'failure', html_url: 'https://github.com/run/1' }]
+  for (const [says, why] of [['DRAFT: an unfinished draft of this version is already here', /טיוטה ישנה של גרסה 1\.9\.601/], ['PUBLISHED: this version is already here', /כבר קיימת/], ['x did not arrive', /מהאחסון/], ['something new', /^$/], [null, /^$/]] as const) {
+    gh.says = says
+    assert.match((await ask('upload-status', { ticket })).json.why, why)
+  }
   const r = await ask('upload-status', { ticket })
   assert.deepEqual([r.json.state, r.json.run], ['failed', 'https://github.com/run/1'])
   assert.equal(whole.size, 2, 'the files stay for another try')
