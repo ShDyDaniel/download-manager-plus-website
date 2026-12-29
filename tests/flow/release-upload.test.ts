@@ -41,7 +41,7 @@ let orders: string[] = []
   if (name === 'AbortMultipartUpload') return void pieces.delete(i.UploadId), {}
   throw new Error(name)
 }
-const gh = { releases: new Map<string, any>(), runs: [] as any[], started: [] as any[], status: 0, down: false }
+const gh = { why: '', releases: new Map<string, any>(), runs: [] as any[], started: [] as any[], status: 0, down: false }
 const before = globalThis.fetch
 globalThis.fetch = (async (input: any, init: any) => {
   const url = new URL(String(input))
@@ -49,7 +49,7 @@ globalThis.fetch = (async (input: any, init: any) => {
   if (gh.down) throw new TypeError('fetch failed')
   assert.equal(init.headers.Authorization, 'Bearer gh-test')
   const J = (s: number, o?: unknown) => new Response(o ? JSON.stringify(o) : null, { status: s })
-  if (gh.status) return J(gh.status, { message: 'Bad credentials for gh-test' })
+  if (gh.status) return J(gh.status, { message: gh.why })
   const p = url.pathname.replace(`/repos/${REPO}`, '')
   if (p.startsWith('/releases/tags/')) return gh.releases.has(p.slice(15)) ? J(200, gh.releases.get(p.slice(15))) : J(404, {})
   if (p === '/actions/workflows/release.yml/dispatches' && init.method === 'POST') return gh.started.push(JSON.parse(init.body)), J(204)
@@ -230,7 +230,7 @@ test('a move that failed says so with its page, and can be started again without
 
 test('a wrong key, no key and a GitHub that is down: said in Hebrew, and the key is never told', async () => {
   // 4xx: the page does not try again by itself, there is something to do first.
-  for (const [set, status, say] of [[{ status: 401 }, 424, /תוקף/], [{ status: 403 }, 424, /הרשאה/], [{ status: 429 }, 502, /עמוס/], [{ status: 500 }, 502, /שגיאה 500/], [{ down: true }, 502, /לא עונה/]] as const) {
+  for (const [set, status, say] of [[{ status: 401 }, 424, /תוקף/], [{ status: 403, why: 'Resource not accessible by personal access token' }, 424, /המאגר הזה מסומן/], [{ status: 403, why: 'Actions are disabled' }, 424, /הסיבה שהוא נתן: Actions are disabled/], [{ status: 403, why: '' }, 424, /סירב לבקשה$/], [{ status: 429 }, 502, /עמוס/], [{ status: 500 }, 502, /שגיאה 500/], [{ down: true }, 502, /לא עונה/]] as const) {
     Object.assign(gh, { status: 0, down: false }, set)
     const r = await start()
     assert.equal(r.status, status)

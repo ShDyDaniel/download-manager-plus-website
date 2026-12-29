@@ -379,7 +379,17 @@ async function github(path: string, init: { method?: string; body?: object } = {
   // 424: asking again does not help, somebody has to do something about the key.
   if (r.status === 401) throw new Said(424, 'גיטהאב לא מקבל את המפתח שבשרת. כנראה שהתוקף שלו נגמר')
   if (r.status === 429) throw new Said(502, 'גיטהאב עמוס כרגע. נסו שוב בעוד רגע')
-  if (r.status === 403) throw new Said(424, 'גיטהאב סירב, כי למפתח שבשרת חסרה הרשאה. במפתח צריך Actions, Read and write, למאגר הגרסאות')
+  if (r.status === 403) {
+    // Its own words tell a missing permission from a wrong repository or a limit.
+    const why = String(((await r.json().catch(() => null)) as { message?: string } | null)?.message || '').slice(0, 200)
+    console.warn('github refused', init.method || 'GET', path, why, r.headers.get('x-accepted-github-permissions') || '')
+    throw new Said(
+      424,
+      /not accessible by personal access token/i.test(why)
+        ? `המפתח שבשרת לא מורשה למאגר ${RELEASES_REPO.split('/')[1]}. בדקו במפתח שני דברים: שהמאגר הזה מסומן ב־Repository access, ושב־Actions כתוב Read and write`
+        : `גיטהאב סירב לבקשה${why ? `. הסיבה שהוא נתן: ${why}` : ''}`,
+    )
+  }
   return r
 }
 
