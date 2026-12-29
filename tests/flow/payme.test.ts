@@ -360,6 +360,22 @@ test('the owner switches: back and forth, prices untouched; not when PayMe refus
   await api('admin-set-tiers', await w.adminBody({ tiers }))
   assert.equal((await db.doc('appConfig/tiers').get()).data()!.paymentProvider, 'paypal', 'saving prices changed the company')
 })
+test('a refused switch says why: another account’s key, no answer, any other code', async () => {
+  const set = async (provider: string) => api('admin-set-payment-provider', await w.adminBody({ provider }))
+  await set('paypal')
+  const key = process.env.PAYME_SELLER_ID
+  process.env.PAYME_SELLER_ID = 'MPL-OF-THE-TEST-ACCOUNT'
+  const wrong = await set('payme').finally(() => (process.env.PAYME_SELLER_ID = key))
+  assert.equal(wrong.status, 502)
+  assert.match(wrong.json.error, /לא מכירה את מפתח המוכר/)
+  assert.doesNotMatch(JSON.stringify(wrong.json), /MPL/, 'the key itself was shown')
+  pm.loseAnswer.push(/get-sales/)
+  assert.match((await set('payme')).json.error, /לא ענתה/)
+  pp.fail(/GET/, 1)
+  assert.match((await set('payme')).json.error, /20000/)
+  assert.equal((await db.doc('appConfig/tiers').get()).data()!.paymentProvider, 'paypal')
+  assert.equal((await set('payme')).status, 200)
+})
 test('trying many cards is stopped', async () => {
   let last = 200
   for (let i = 0; i < 12; i++) last = (await buyWith(card('DECLINE'))).status

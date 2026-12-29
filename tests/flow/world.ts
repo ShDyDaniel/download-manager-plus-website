@@ -226,7 +226,7 @@ export function pmRefundRow(saleId: string, amount: number, action = 'Partial Re
 
 async function paymeApi(path: string, body: Record<string, any>): Promise<Response> {
   pm.calls.push({ path, body })
-  if (body.seller_payme_id !== 'MPL-TEST') return no(1, 'unknown seller')
+  if (body.seller_payme_id !== 'MPL-TEST') return no(251, 'מוכר לא נמצא') // the code the real address answers with
   const all = [...pp.subs.values()]
   const bySale = (sid: string) => all.find((s) => s.sale?.id === sid || s.charges.some((c) => c.id === sid))
   const bySub = (pid: string) => all.find((s) => s.payme?.id === pid)

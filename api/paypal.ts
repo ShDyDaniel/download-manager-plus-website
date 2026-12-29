@@ -4045,6 +4045,19 @@ async function adminPayment() {
   return { provider: await paymentProvider(), paymeReady: !!cfg, paymeTest: !!cfg?.test }
 }
 
+/** Why PayMe turned the keys down, in words that say what to do next. */
+function paymeRefusal(err: unknown): string {
+  const code = err instanceof PaymeError ? err.code : null
+  if (code === null) return 'פיימי לא ענתה עכשיו. אפשר לנסות שוב בעוד כמה דקות.'
+  // a key of the test account is unknown on the live address, and the other way round
+  if (code === 251) {
+    return 'פיימי לא מכירה את מפתח המוכר שהוגדר באתר. בדרך כלל זה מפתח של חשבון הבדיקה: צריך להעתיק אותו מהחשבון האמיתי.'
+  }
+  if (code === 163) return 'המפתח נכון, אבל החשבון בפיימי לא פעיל. רק פיימי יכולה להפעיל אותו.'
+  if (code === 109) return 'המפתח נכון, אבל פיימי עוד לא אישרה את החשבון.'
+  return `פיימי דחתה את המפתחות שהוגדרו באתר (קוד ${code}).`
+}
+
 /** Admin: which company takes new purchases (step-up). PayMe is switched on
  *  only after it answers with the keys that are set. */
 async function handleAdminSetPaymentProvider(req: VercelRequest, res: VercelResponse) {
@@ -4060,7 +4073,7 @@ async function handleAdminSetPaymentProvider(req: VercelRequest, res: VercelResp
       await paymeSales({ transaction_id: 'connection-check' })
     } catch (err) {
       console.error('[payme] connection check failed:', err instanceof Error ? err.message : err)
-      return res.status(502).json({ ok: false, error: 'פיימי לא אישרה את המפתחות שהוגדרו באתר. לא שינינו כלום.' })
+      return res.status(502).json({ ok: false, error: `${paymeRefusal(err)} לא שינינו כלום.` })
     }
   }
   await getDb()
