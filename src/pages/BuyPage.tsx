@@ -526,14 +526,17 @@ export function BuyPage() {
   // and the buyer lands at the checkout, once there are prices to choose by. It
   // only selects; what is charged is priced by the server as always. A renewal
   // or a return from a payment has a plan of its own and is left alone.
+  // ?tier=<tier> — the desktop app sends it (goPaid) from a locked tab: the plan
+  // that opens the tab is selected, and the buyer sees the prices first.
   const { search } = useLocation()
   useEffect(() => {
     const params = new URLSearchParams(search)
-    const chosen = params.get('choose')
+    const chosen = params.get('choose') ?? params.get('tier')
     if (chosen !== 'basic' && chosen !== 'pro' && chosen !== 'ultra') return
     if (tiersState !== 'ready' || ['renew', 'payme', 'subscribed', 'cancelled'].some((p) => params.has(p))) return
     if (tierPrice(tierCfg[chosen], 'yearly').effective <= 0) return
     setTier(chosen)
+    if (!params.has('choose')) return
     setPlan('yearly')
     setCheckoutAfterSuccess(true)
     const id = window.setTimeout(() => document.getElementById('checkout')?.scrollIntoView({ behavior: 'instant', block: 'start' }), 60)
