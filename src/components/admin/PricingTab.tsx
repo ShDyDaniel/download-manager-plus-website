@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Loader2, AlertTriangle, Plus, Trash2, Ticket, Crown } from 'lucide-react'
+import { Loader2, AlertTriangle, Plus, Trash2, Ticket, Crown, Copy, Check } from 'lucide-react'
 import { adminApi } from '../../lib/adminApi'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -9,13 +9,15 @@ import TiersCard from './TiersCard'
 
 /* Coupons tab — discount codes for the /buy checkout.
  *
- * SECURITY: the client only ever sends the CODE; the discount %, the
- * final price and the PayPal plan are all resolved server-side, capped
- * at 50% with a price floor — a forged request can never buy Pro at 0.
- * This tab just manages the code list; all mutations are step-up gated. */
+ * SECURITY: the buyer's page only ever sends the CODE; the discount and the
+ * price are decided on the server (see "Coupons" in api/paypal.ts). The codes
+ * are drawn there too, so nobody can guess one: this form only picks the word
+ * in front. All mutations are step-up gated. */
 
 interface AdminCoupon {
   code: string
+  /** typed by hand before codes were drawn; the site doesn't accept it */
+  old?: boolean
   pct: number
   plans: 'monthly' | 'yearly' | 'both'
   duration: 'forever' | 'first'
@@ -37,7 +39,9 @@ export default function PricingTab({
   const [busy, setBusy] = useState(false)
 
   // create form
-  const [code, setCode] = useState('')
+  const [beginning, setBeginning] = useState('')
+  const [made, setMade] = useState('')
+  const [copied, setCopied] = useState('')
   const [pct, setPct] = useState('20')
   const [plans, setPlans] = useState<'monthly' | 'yearly' | 'both'>('both')
   const [duration, setDuration] = useState<'forever' | 'first'>('forever')
@@ -69,8 +73,8 @@ export default function PricingTab({
     setBusy(true)
     setError('')
     try {
-      await adminApi('admin-create-coupon', {
-        code: code.trim().toUpperCase(),
+      const r = await adminApi<{ code: string }>('admin-create-coupon', {
+        beginning: beginning.trim(),
         pct: Number(pct) || 0,
         plans,
         duration,
@@ -80,7 +84,8 @@ export default function PricingTab({
           : null,
         note: note.trim(),
       })
-      setCode('')
+      setMade(r.code)
+      setBeginning('')
       setPct('20')
       setMaxUses('')
       setExpiresDays('')
@@ -111,6 +116,16 @@ export default function PricingTab({
       await load()
     } catch (e) {
       handleErr(e)
+    }
+  }
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(text)
+      setTimeout(() => setCopied((c) => (c === text ? '' : c)), 2000)
+    } catch {
+      setError('ההעתקה נכשלה. אפשר לסמן את הקוד ולהעתיק ידנית.')
     }
   }
 
@@ -146,8 +161,8 @@ export default function PricingTab({
         <div>
           <h3 className="text-lg font-bold font-display text-fg">קופונים</h3>
           <p className="text-xs text-fg-muted">
-            קודי הנחה לעמוד הרכישה. המחיר תמיד מחושב
-            בשרת, ולא מצטברת עם מבצע פעיל (הלקוח מקבל את הזול מביניהם).
+            קודי הנחה לעמוד הרכישה. את הקוד מגריל השרת, כדי שאי אפשר יהיה לנחש אותו.
+            ההנחה לא מצטברת עם מבצע פעיל: הלקוח מקבל את הזול מביניהם.
           </p>
         </div>
       </div>
@@ -157,11 +172,11 @@ export default function PricingTab({
         <h3 className="text-sm font-semibold text-fg">יצירת קופון חדש</h3>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           <label className="text-xs text-fg-secondary">
-            קוד
+            תחילת הקוד (לא חובה)
             <Input
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              placeholder="SUMMER20"
+              value={beginning}
+              onChange={(e) => setBeginning(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16))}
+              placeholder="SUMMER"
               dir="ltr"
               className="mt-1"
             />
@@ -272,7 +287,7 @@ export default function PricingTab({
 
         <Button
           onClick={() => void create()}
-          disabled={busy || !code.trim() || !(Number(pct) >= 1)}
+          disabled={busy || !(Number(pct) >= 1)}
           className="w-full"
         >
           {busy ? (
@@ -282,6 +297,18 @@ export default function PricingTab({
           )}
           יצירת קופון
         </Button>
+        {made && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 px-3 py-2.5">
+            <span className="text-sm text-fg-secondary">הקוד החדש:</span>
+            <span className="font-mono text-base font-bold text-fg" dir="ltr">
+              {made}
+            </span>
+            <Button variant="ghost" onClick={() => void copy(made)} className="ms-auto gap-2">
+              {copied === made ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copied === made ? 'הועתק' : 'העתקה'}
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* list */}
@@ -337,9 +364,26 @@ export default function PricingTab({
                   </span>
                 )}
                 {c.note && <span className="text-fg-faint">· {c.note}</span>}
+                {c.old && (
+                  <span className="text-destructive">
+                    קוד ישן שאפשר לנחש, והאתר לא מקבל אותו. צרו קופון חדש במקומו.
+                  </span>
+                )}
                 <div className="ms-auto flex items-center gap-2">
+                  {!c.old && (
+                    <button
+                      type="button"
+                      onClick={() => void copy(c.code)}
+                      className="rounded-md p-1 text-fg-muted transition-colors hover:text-fg"
+                      title={copied === c.code ? 'הועתק' : 'העתקת הקוד'}
+                      aria-label={`העתקת הקוד ${c.code}`}
+                    >
+                      {copied === c.code ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    </button>
+                  )}
                   <Switch
-                    checked={c.active}
+                    checked={c.active && !c.old}
+                    disabled={c.old}
                     onCheckedChange={() => void toggle(c)}
                   />
                   <button

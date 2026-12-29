@@ -163,10 +163,17 @@
 .fl .pg-buy .done{display:grid;gap:0.75rem;justify-items:center;text-align:center;padding:0.5rem 0}
 .fl .pg-buy .done p{margin:0;color:var(--tx2)}
 .fl .pg-buy .done .h3{margin:0}
-.fl .pg-buy .coupon[hidden]{display:none}
-.fl .pg-buy .coupon-in{max-width:10rem;text-transform:uppercase}
-.fl .pg-buy .coupon .note{align-items:center;justify-content:space-between}
-.fl .pg-buy .coupon-err{margin:0;font-size:0.8125rem;color:var(--err)}
+.fl .pg-buy .coupon{display:grid;gap:0.5rem;justify-items:start}
+.fl .pg-buy .coupon label{font-size:0.9062rem;font-weight:500}
+.fl .pg-buy .coupon-row{display:flex;gap:0.625rem;justify-self:stretch}
+.fl .pg-buy .coupon-in{flex:1;min-width:0;text-transform:uppercase;letter-spacing:.04em}
+.fl .pg-buy .coupon-err{margin:0;font-size:0.8125rem;line-height:1.55;color:var(--err)}
+.fl .pg-buy .coupon-err:empty{display:none}
+.fl .pg-buy .coupon-on{display:flex;align-items:center;gap:0.5rem;margin:0;font-size:0.9062rem;flex-wrap:wrap}
+.fl .pg-buy .coupon-on .ic{color:var(--ok);flex:none}
+.fl .pg-buy .coupon-on bdi{font-weight:600;letter-spacing:.04em}
+.fl .pg-buy .sum .bn s{margin-inline-end:0.5rem;color:var(--mu2);font-size:1rem;font-weight:500}
+.fl .pg-buy .sum .bn s bdi{font-size:inherit;font-weight:inherit;color:inherit;letter-spacing:0}
 .fl .pg-buy .si-ov{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:2rem 1rem;background:rgba(0,0,0,.6);}
 .fl .pg-buy .si-card{width:100%;max-width:28rem;display:grid;gap:1rem;max-height:calc(100dvh - 2rem);overflow-y:auto}
 .fl .pg-buy .si-key{display:flex;align-items:center;justify-content:space-between;gap:0.75rem;width:100%;text-align:start;background:var(--bg);border:0.0625rem solid var(--ln);border-radius:0.75rem;padding:0.75rem 0.875rem;color:var(--tx);cursor:pointer;font:inherit}

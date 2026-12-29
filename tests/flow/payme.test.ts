@@ -236,7 +236,7 @@ test('a few shekels of an upgrade are waived, not refused', async () => {
   assert.equal(pp.live().length, 1)
 })
 test('a coupon that brings the price under PayMe’s minimum is refused politely', async () => {
-  await db.doc('coupons/TINY').set({ active: true, pct: 95, duration: 'forever', plans: 'both', usedCount: 0 })
+  await db.doc('coupons/TINY').set({ random: true, active: true, pct: 95, duration: 'forever', plans: 'both', usedCount: 0 })
   const r = await buyWith(card('OK'), { coupon: 'TINY' })
   assert.equal(r.status, 400)
   assert.equal(pp.subs.size, 0)

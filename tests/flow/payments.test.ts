@@ -579,7 +579,7 @@ test('failed charges: PayPal suspends — past due, and paying again fixes it', 
 })
 
 /* ── Coupons ── */
-const coupon = (code: string, x: object = {}) => db.doc(`coupons/${code}`).set({ active: true, pct: 50, duration: 'forever', plans: 'both', usedCount: 0, ...x })
+const coupon = (code: string, x: object = {}) => db.doc(`coupons/${code}`).set({ random: true, active: true, pct: 50, duration: 'forever', plans: 'both', usedCount: 0, ...x })
 test('coupon forever: every charge is discounted', async () => {
   await coupon('HALF')
   const s = await buy({ coupon: 'half' })

@@ -44,6 +44,8 @@ export function OrderSummary({
   title,
   sub,
   amount,
+  was,
+  onlyFirst,
   sym,
   cycleWord,
   yearly,
@@ -53,11 +55,17 @@ export function OrderSummary({
   title: string
   sub: ReactNode
   amount: number
+  /** the full price, crossed out next to a discounted one */
+  was?: number
+  /** `amount` is for the first period only: said instead of "/ year" */
+  onlyFirst?: string
   sym: string
   cycleWord: string
   yearly: boolean
   rows: [ReactNode, ReactNode][]
 }) {
+  // The breakdown explains the full price; a coupon comes off it below.
+  const full = was ?? amount
   return (
     <div className="sum">
       <div className="sum-h">
@@ -68,8 +76,13 @@ export function OrderSummary({
         </div>
         <div className="big">
           <span className="bn">
+            {was != null && (
+              <s>
+                <Amt n={was} sym={sym} />
+              </s>
+            )}
             <Amt n={amount} sym={sym} />
-            <small>/ {cycleWord}</small>
+            <small>{onlyFirst ?? `/ ${cycleWord}`}</small>
           </span>
           <small className="vat">כולל מע״מ</small>
         </div>
@@ -78,12 +91,12 @@ export function OrderSummary({
         <div className="x12">
           <div className="between">
             <span>מחיר לחודש</span>
-            <Amt n={Math.round((amount / 12) * 100) / 100} sym={sym} />
+            <Amt n={Math.round((full / 12) * 100) / 100} sym={sym} />
           </div>
           <div className="times">× 12 חודשים</div>
           <div className="between tot">
             <span>סה״כ לשנה, בתשלום אחד</span>
-            <Amt n={amount} sym={sym} />
+            <Amt n={full} sym={sym} />
           </div>
         </div>
       )}

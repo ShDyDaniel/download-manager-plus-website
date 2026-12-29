@@ -1359,6 +1359,8 @@ const BACKUP_COLLECTIONS = [
   // report — must survive even if a key is deleted, so it has to be in
   // the backup alongside receipts (both are tax records).
   'casualLedger',
+  // Discount codes: handed out to people, and nothing else remembers them.
+  'coupons',
   'trialFingerprints',
   'usageStats',
   // Aggregate counters (email sends, etc.) — durable, cheap to store.
@@ -3953,7 +3955,10 @@ async function paymeCheckout(
       }
       await advancePayme(id)
     })
-    return paymeReply(res, (await ref.get()).data() as PaymeDoc)
+    const ended = (await ref.get()).data() as PaymeDoc
+    const code = (a.pending as { couponCode?: string | null }).couponCode
+    if (ended.state === 'declined' && code) await releaseCoupon(code, email).catch(() => {})
+    return paymeReply(res, ended)
   })
   return done ?? res.status(409).json({ ok: false, error: 'תשלום אחר מהכתובת הזאת מתבצע ברגע זה. חכו רגע ונסו שוב.' })
 }
@@ -4877,7 +4882,7 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
   // "renew" button) have renewKeyId AND linkToUid.
   let linkToUid: string | null = null
   let renewKeyId: string | null = null
-  let pendingCoupon: { code: string; pct: number } | null = null
+  let pendingCoupon: { code: string; pct: number; email: string } | null = null
   // Which subscription TIER this purchase is for — stamped on the key so
   // entitlement resolves to the right level. Defaults to 'pro' (the only tier
   // that existed before the migration + the legacy checkout path).
@@ -4902,6 +4907,7 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
         renewKeyId?: string | null
         couponCode?: string | null
         couponPct?: number | null
+        email?: string | null
         tier?: string | null
         change?: string | null
         setupFee?: number | null
@@ -4923,6 +4929,7 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
         pendingCoupon = {
           code: data.couponCode,
           pct: Number(data.couponPct) || 0,
+          email: data.email || '',
         }
       }
       const t = normTier(data.tier)
@@ -4936,11 +4943,11 @@ async function activateSubscription(subscriptionId: string): Promise<WebhookResu
   // Coupon consumption — the activation is PayPal-confirmed at this
   // point, so this is the moment one "use" is burned. Idempotent per
   // (coupon, email): a webhook redelivery won't double-count.
-  if (pendingCoupon && !renewKeyId && buyerEmail) {
+  if (pendingCoupon && !renewKeyId && (pendingCoupon.email || buyerEmail)) {
     try {
       await consumeCoupon(
         pendingCoupon.code,
-        buyerEmail.trim().toLowerCase(),
+        (pendingCoupon.email || buyerEmail).trim().toLowerCase(),
         subscriptionId,
       )
     } catch (err) {
@@ -5744,17 +5751,25 @@ async function handlePaymentFailed(
  * ───────────────────────────────────────────────────────────── */
 
 /* ── Coupons ─────────────────────────────────────────────────────
- *  SECURITY MODEL: the client only ever sends the coupon CODE. The
- *  discount %, the resulting price, and the PayPal plan are all
- *  resolved server-side, with a hard cap (COUPON_MAX_PCT) and a price
- *  floor — so a forged request can never buy Pro at 0. Free Pro stays
- *  where it belongs: the admin product-keys system, not the payment
- *  path. Usage is CONSUMED only when PayPal confirms the activation
- *  (webhook), so parallel checkouts can't overdraw maxUses, and a
- *  per-email uses/ doc makes consumption idempotent + once-per-buyer.
- *  Coupons never stack with a sale price: the buyer gets the cheaper
- *  of the two. Renewals/plan-switches ignore coupons entirely (the
- *  renewal amount-guard compares against the key's locked price).
+ *  The page only ever sends the CODE. The discount, the price and whether the
+ *  code may be used are decided here, by checkoutQuote(), the same for the
+ *  preview and for the charge.
+ *
+ *  Not to be guessed:
+ *   - our server draws every code (8 of 30 signs, 656 billion to choose from);
+ *     a word the admin likes is only a beginning in front of it. A code that
+ *     wasn't drawn is never accepted.
+ *   - 10 wrong codes an hour from one address, counted in the database and
+ *     counted BEFORE the code is looked at (couponTry): a thousand sent at one
+ *     moment don't slip through. The same count guards the purchase itself.
+ *   - one answer to every refusal, so a refusal never says that a code exists.
+ *  Not to be used too often:
+ *   - a purchase takes its place in the code's quota before anything is paid
+ *     (holdCoupon), so many buyers at one moment can't pass its limit; the use
+ *     is counted once the payment company confirms (consumeCoupon).
+ *   - once per person: name+1@gmail.com and n.a.m.e@gmail.com are one person.
+ *  Coupons never stack with a sale price (the cheaper of the two), and don't
+ *  apply to renewals and plan changes; a "forever" one stays with its key.
  * ──────────────────────────────────────────────────────────────── */
 // Discount cap. Kept just under 100 so a coupon can never reach a FREE
 // subscription — even at the cap, couponPriceFrom()'s Math.max(1, …) floor
@@ -5764,6 +5779,9 @@ const COUPON_MAX_PCT = 99
 
 interface CouponDoc {
   code: string
+  /** Drawn by our server. Older codes were typed by hand and could be guessed:
+   *  they aren't accepted. */
+  random?: boolean
   pct: number
   plans: 'monthly' | 'yearly' | 'both'
   /** 'forever' = every charge discounted; 'first' = only the first
@@ -5779,9 +5797,27 @@ interface CouponDoc {
 
 function normCouponCode(raw: string): string | null {
   const c = String(raw || '')
-    .trim()
+    .slice(0, 100)
+    .replace(/[\s\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, '')
     .toUpperCase()
   return /^[A-Z0-9-]{3,32}$/.test(c) ? c : null
+}
+
+/** A new code: no sign that looks like another one (0/O, 1/I/L, U/V). */
+const COUPON_SIGNS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'
+function drawCouponCode(beginning: string): string {
+  const drawn = Array.from({ length: 8 }, () => COUPON_SIGNS[crypto.randomInt(COUPON_SIGNS.length)]).join('')
+  return beginning ? `${beginning}-${drawn}` : `${drawn.slice(0, 4)}-${drawn.slice(4)}`
+}
+
+/** One id for one person's mailbox, whatever way its address is written. */
+function couponBuyer(email: string): string {
+  const at = email.lastIndexOf('@')
+  const host = email.slice(at + 1).toLowerCase()
+  const gmail = host === 'gmail.com' || host === 'googlemail.com'
+  let name = email.slice(0, at).toLowerCase().split('+')[0]
+  if (gmail) name = name.replace(/\./g, '')
+  return crypto.createHash('sha256').update(`${name}@${gmail ? 'gmail.com' : host}`).digest('hex').slice(0, 40)
 }
 
 function couponPriceFrom(base: number, pct: number): number {
@@ -5964,68 +6000,108 @@ function checkoutQuote(a: {
     : plain
 }
 
-/* Per-instance guessing throttle for the public check endpoint. Serverless
- * instances are short-lived so this is best-effort — combined with the
- * generic error message and the 3-32-char charset it makes scanning codes
- * impractical without ever risking a lockout for a legit buyer. */
-const couponMisses = new Map<string, { n: number; at: number }>()
-function couponThrottled(ip: string): boolean {
-  const m = couponMisses.get(ip)
-  if (!m) return false
-  if (Date.now() - m.at > 10 * 60_000) {
-    couponMisses.delete(ip)
-    return false
-  }
-  return m.n >= 15
-}
-function couponRegisterMiss(ip: string): void {
-  const m = couponMisses.get(ip)
-  if (m && Date.now() - m.at <= 10 * 60_000) m.n += 1
-  else couponMisses.set(ip, { n: 1, at: Date.now() })
+/** The one answer to every refused code: unknown, off, expired, used up, used by
+ *  this person or meant for another plan. Which of them it is, isn't said. */
+const COUPON_NO =
+  'הקוד לא התקבל. בדקו שהוא מוקלד בדיוק כמו שקיבלתם. ייתכן גם שפג תוקפו, שכבר השתמשו בו, או שהוא מיועד לחודשי או לשנתי בלבד.'
+const COUPON_SLOW = 'היו יותר מדי ניסיונות עם קודים שגויים. אפשר לנסות שוב בעוד שעה, או להמשיך בלי קופון.'
+
+/** Whose guesses are counted together: an address, or for IPv6 the network of
+ *  one home (a home has billions of addresses to switch between). */
+function couponNet(req: VercelRequest): string {
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()
+  const v4 = /(\d+\.\d+\.\d+\.\d+)$/.exec(ip)
+  if (v4) return v4[1]
+  if (!ip.includes(':')) return 'unknown'
+  const [head, tail = ''] = ip.split('::')
+  const h = head ? head.split(':') : []
+  const t = tail ? tail.split(':') : []
+  const all = ip.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h
+  return all.slice(0, 4).map((x) => (parseInt(x, 16) || 0).toString(16)).join(':')
 }
 
-/** Validate a coupon for a purchase. `email` empty = pre-check (no
- *  per-buyer test yet). Returns the SERVER-side pct, never trusts input. */
+/** Room for one more try? The try is written down first and taken back when the
+ *  code turns out right, so tries sent together are all counted. */
+async function couponTry(req: VercelRequest): Promise<{ right: () => Promise<void> } | null> {
+  const key = `coupon-${crypto.createHash('sha256').update(couponNet(req)).digest('hex').slice(0, 32)}`
+  if (!(await tryRateLimit(key, 10, 3600))) return null
+  return {
+    right: async () => {
+      await getDb().collection('rateLimits').doc(key).update({ count: FieldValue.increment(-1) })
+    },
+  }
+}
+
+/** Many wrong codes from everywhere = someone is trying to guess. */
+async function couponMissed(): Promise<void> {
+  try {
+    if (await tryRateLimit('coupon-misses', 60, 3600)) return
+    if (!(await tryRateLimit('coupon-misses-told', 1, 3600))) return
+    await sendTelegramAlert(
+      '🎟️ יותר מ־60 קודי קופון שגויים הוקלדו באתר בשעה האחרונה. כנראה מישהו מנסה לנחש. הקודים אקראיים וכל כתובת נחסמת אחרי 10 ניסיונות, אז אין צורך לעשות כלום.',
+    )
+  } catch (err) {
+    console.warn('[coupon] miss not counted:', err instanceof Error ? err.message : err)
+  }
+}
+
+/** May this code be used for this plan? `email` empty = the preview, before the
+ *  buyer is known. The discount is the server's, never the page's. */
 async function resolveCoupon(
   codeRaw: string,
   plan: 'monthly' | 'yearly',
   email: string,
-): Promise<
-  | { ok: true; code: string; pct: number; duration: 'forever' | 'first' }
-  | { ok: false; error: string }
-> {
+): Promise<{ code: string; pct: number; duration: 'forever' | 'first' } | null> {
   const code = normCouponCode(codeRaw)
-  if (!code) return { ok: false, error: 'קוד לא תקין' }
+  if (!code) return null
   const snap = await getDb().collection('coupons').doc(code).get()
-  if (!snap.exists) return { ok: false, error: 'קוד לא תקין' }
-  const c = snap.data() as CouponDoc
-  if (!c.active) return { ok: false, error: 'קוד לא תקין' }
-  if (c.expiresAt && Date.now() > c.expiresAt) {
-    return { ok: false, error: 'פג תוקף הקופון' }
-  }
-  if (c.plans && c.plans !== 'both' && c.plans !== plan) {
-    return { ok: false, error: 'הקופון לא תקף לתוכנית שנבחרה' }
-  }
-  if (
-    typeof c.maxUses === 'number' &&
-    c.maxUses > 0 &&
-    (c.usedCount || 0) >= c.maxUses
-  ) {
-    return { ok: false, error: 'הקופון נוצל במלואו' }
-  }
+  const c = snap.data() as CouponDoc | undefined
+  if (!c || !couponOpen(c, plan)) return null
+  if (email && (await snap.ref.collection('uses').doc(couponBuyer(email)).get()).exists) return null
   // HARD server-side bounds — even a mis-written admin doc can't produce
   // a free subscription.
   const pct = Math.min(COUPON_MAX_PCT, Math.max(1, Math.round(c.pct || 0)))
-  const duration = c.duration === 'first' ? 'first' : 'forever'
-  if (email) {
-    const use = await snap.ref.collection('uses').doc(email).get()
-    if (use.exists) return { ok: false, error: 'הקופון כבר נוצל עם המייל הזה' }
-  }
-  return { ok: true, code, pct, duration }
+  return { code, pct, duration: c.duration === 'first' ? 'first' : 'forever' }
 }
 
-/** Consume one use — called ONLY from the webhook after PayPal confirmed
- *  the activation. Idempotent per (coupon, email). */
+/** Everything about the code itself; `taken` = places held by others. */
+function couponOpen(c: CouponDoc, plan: 'monthly' | 'yearly', taken = 0): boolean {
+  if (c.random !== true || c.active !== true) return false
+  if (c.expiresAt && Date.now() > c.expiresAt) return false
+  if (c.plans && c.plans !== 'both' && c.plans !== plan) return false
+  return !(typeof c.maxUses === 'number' && c.maxUses > 0 && (c.usedCount || 0) + taken >= c.maxUses)
+}
+
+/** Take a place in the code's quota for a purchase that starts now. It is given
+ *  back when the time is over, or when the card is refused. The same buyer
+ *  trying again keeps the one place; the same person under another spelling of
+ *  the address waits for it. */
+async function holdCoupon(code: string, plan: 'monthly' | 'yearly', email: string, ms: number): Promise<boolean> {
+  const db = getDb()
+  const ref = db.collection('coupons').doc(code)
+  const mine = couponBuyer(email)
+  return await db.runTransaction(async (tx) => {
+    const [cSnap, useSnap, holds] = await Promise.all([
+      tx.get(ref),
+      tx.get(ref.collection('uses').doc(mine)),
+      tx.get(ref.collection('holds').where('until', '>', Date.now())),
+    ])
+    const c = cSnap.data() as CouponDoc | undefined
+    const own = holds.docs.find((d) => d.id === mine)?.data() as { email?: string } | undefined
+    if (!c || useSnap.exists || (own && own.email !== email)) return false
+    if (!couponOpen(c, plan, holds.docs.filter((d) => d.id !== mine).length)) return false
+    tx.set(ref.collection('holds').doc(mine), { email, until: Date.now() + ms })
+    tx.update(ref, { heldAt: Date.now() }) // two buyers at one moment go one after the other
+    return true
+  })
+}
+async function releaseCoupon(code: string, email: string): Promise<void> {
+  await getDb().collection('coupons').doc(code).collection('holds').doc(couponBuyer(email)).delete()
+}
+
+/** Count one use — called ONLY when the payment company confirmed the purchase.
+ *  Idempotent per person. `email` is the one typed at the checkout: PayPal
+ *  reports the address of the PayPal account, which may be another one. */
 async function consumeCoupon(
   code: string,
   email: string,
@@ -6034,10 +6110,11 @@ async function consumeCoupon(
   const db = getDb()
   const ref = db.collection('coupons').doc(code)
   await db.runTransaction(async (tx) => {
-    const useRef = ref.collection('uses').doc(email)
+    const useRef = ref.collection('uses').doc(couponBuyer(email))
     const [cSnap, useSnap] = await Promise.all([tx.get(ref), tx.get(useRef)])
     if (!cSnap.exists || useSnap.exists) return
     tx.set(useRef, { email, subscriptionId, at: new Date().toISOString() })
+    tx.delete(ref.collection('holds').doc(useRef.id))
     tx.update(ref, {
       usedCount: ((cSnap.data() as CouponDoc).usedCount || 0) + 1,
     })
@@ -6118,71 +6195,47 @@ function ensureIntroPlan(
   return ensureTierPlan({ tier, interval, amount: recurringAmount, introAmount, currency })
 }
 
-/** Public: validate a code + preview the price. Never reveals WHY an
- *  unknown code failed (anti-scanning), throttled per IP. */
+/** PayMe takes no charge under PAYME_MIN. */
+const COUPON_TOO_LOW = 'הקופון הזה לא מתאים למסלול שבחרתם. אפשר לבחור מסלול אחר, או לפנות אלינו.'
+
+/** Public: is the code good, and what will be charged with it. The numbers come
+ *  from checkoutQuote(), like the charge itself. */
 async function handleCouponCheck(req: VercelRequest, res: VercelResponse) {
   const b = (req.body || {}) as { code?: string; plan?: string; tier?: string }
   const plan: 'monthly' | 'yearly' = b.plan === 'yearly' ? 'yearly' : 'monthly'
-  const ip = String(req.headers['x-forwarded-for'] || '')
-    .split(',')[0]
-    .trim()
-  if (couponThrottled(ip)) {
-    return res
-      .status(429)
-      .json({ ok: false, error: 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות' })
+  const attempt = await couponTry(req)
+  if (!attempt) return res.status(429).json({ ok: false, error: COUPON_SLOW })
+  const coupon = await resolveCoupon(String(b.code || ''), plan, '')
+  if (!coupon) {
+    await couponMissed()
+    return res.status(200).json({ ok: true, valid: false, error: COUPON_NO })
   }
-  const pricing = await loadCurrentPricingStrict()
-  if (!pricing) {
-    return res.status(503).json({ ok: false, error: 'המחיר אינו זמין כרגע' })
-  }
-  const r = await resolveCoupon(b.code || '', plan, '')
-  if (!r.ok) {
-    couponRegisterMiss(ip)
-    return res.status(200).json({ ok: true, valid: false, error: r.error })
-  }
-  // Preview from the TIER table — the same numbers create-subscription
-  // charges. This used the old single-product table, so a coupon preview could
-  // quote a discount off ₪45 / ₪290 on a checkout that then billed the tier
-  // price.
+  await attempt.right()
+  const tiers = await loadTierConfig()
   const tier = normTier(b.tier)
-  const tcfg = await loadTierConfig()
-  const regular = plan === 'monthly' ? tcfg[tier].priceMonthly : tcfg[tier].priceYearly
-  const saleRaw = plan === 'monthly' ? tcfg[tier].priceMonthlySale : tcfg[tier].priceYearlySale
-  const sale: number | null = saleRaw > 0 && saleRaw < regular ? saleRaw : null
-  if (!(regular > 0)) {
-    return res
-      .status(200)
-      .json({ ok: true, valid: false, error: 'המחיר למסלול הזה אינו זמין כרגע' })
+  const quote = checkoutQuote({
+    tiers,
+    plan,
+    tier,
+    currentTier: null,
+    currentPlan: null,
+    currentExpiresAtMs: null,
+    renewal: false,
+    coupon,
+    nowMs: Date.now(),
+  })
+  if (!quote) return res.status(200).json({ ok: true, valid: false, error: 'המחיר למסלול הזה אינו זמין כרגע' })
+  if (Math.min(quote.firstCharge, quote.recurring) < PAYME_MIN && (await paymentProvider()) === 'payme') {
+    return res.status(200).json({ ok: true, valid: false, error: COUPON_TOO_LOW })
   }
-  const effective = sale != null ? sale : regular
-  if (r.duration === 'first') {
-    // First period discounted off the CURRENT effective price; then the
-    // effective price recurs. Always a strict win — no sale-vs-coupon race.
-    const introPrice = couponPriceFrom(effective, r.pct)
-    return res.status(200).json({
-      ok: true,
-      valid: true,
-      pct: r.pct,
-      duration: 'first',
-      introPrice,
-      recurringPrice: effective,
-      finalPrice: introPrice,
-      saleCheaper: false,
-      currency: pricing.currency,
-    })
-  }
-  // 'forever': discount off regular; buyer gets the cheaper of coupon/sale.
-  const couponPrice = couponPriceFrom(regular, r.pct)
-  const saleCheaper = sale != null && sale <= couponPrice
   return res.status(200).json({
     ok: true,
     valid: true,
-    pct: r.pct,
-    duration: 'forever',
-    couponPrice,
-    finalPrice: saleCheaper ? sale : couponPrice,
-    saleCheaper,
-    currency: pricing.currency,
+    pct: coupon.pct,
+    duration: coupon.duration,
+    finalPrice: quote.firstCharge,
+    recurringPrice: quote.recurring,
+    saleCheaper: !quote.couponUsed,
   })
 }
 
@@ -6371,11 +6424,14 @@ async function handleCreateSubscription(
   // locked price, and a discounted renewal would (correctly) be refused.
   let coupon: { code: string; pct: number; duration: 'forever' | 'first' } | null = null
   if (body.coupon && !renewKeyId) {
-    const r = await resolveCoupon(String(body.coupon), plan, email)
-    if (!r.ok) {
-      return res.status(400).json({ ok: false, error: r.error })
+    const attempt = await couponTry(req)
+    if (!attempt) return res.status(429).json({ ok: false, error: COUPON_SLOW })
+    coupon = await resolveCoupon(String(body.coupon), plan, email)
+    if (!coupon) {
+      await couponMissed()
+      return res.status(400).json({ ok: false, error: COUPON_NO })
     }
-    coupon = { code: r.code, pct: r.pct, duration: r.duration }
+    await attempt.right()
   }
 
   // The price ALWAYS comes from the tier table, through checkoutQuote() — the
@@ -6410,8 +6466,12 @@ async function handleCreateSubscription(
   const setupFee = quote.shape === 'setup' && quote.firstCharge >= 0.01 ? quote.firstCharge : 0
   // What PayPal charges now.
   const lockedPrice = quote.firstCharge
+  const used = quote.couponUsed && coupon ? coupon : null
+  // PayPal's window stays open for up to three hours.
+  if (used && !(await holdCoupon(used.code, plan, email, (body.card ? 1 : 3) * 3_600_000))) {
+    return res.status(400).json({ ok: false, error: COUPON_NO })
+  }
   if (body.card) {
-    const used = quote.couponUsed && coupon ? coupon : null
     return await paymeCheckout(req, res, {
       card: body.card,
       plan,
@@ -6446,7 +6506,7 @@ async function handleCreateSubscription(
     quote.shape === 'intro'
       ? await ensureIntroPlan(tier, plan, quote.firstCharge, quote.recurring, currency)
       : await ensurePlanForAmount(tier, plan, quote.recurring, currency)
-  const couponApplied = quote.couponUsed && coupon ? { code: coupon.code, pct: coupon.pct } : null
+  const couponApplied = used ? { code: used.code, pct: used.pct } : null
   if (!planId) {
     return res
       .status(500)
@@ -15940,6 +16000,8 @@ async function handleAdminListCoupons(req: VercelRequest, res: VercelResponse) {
       const c = d.data() as CouponDoc
       return {
         code: d.id,
+        /** typed by hand before the codes were drawn: not accepted any more */
+        old: c.random !== true,
         pct: c.pct,
         plans: c.plans || 'both',
         duration: c.duration === 'first' ? 'first' : 'forever',
@@ -15960,7 +16022,8 @@ async function handleAdminCreateCoupon(req: VercelRequest, res: VercelResponse) 
     return res.status(403).json({ ok: false, error: 'forbidden' })
   }
   const b = (req.body || {}) as {
-    code?: string
+    /** a word in front of the drawn code; may be empty */
+    beginning?: string
     pct?: number
     plans?: string
     duration?: string
@@ -15968,12 +16031,13 @@ async function handleAdminCreateCoupon(req: VercelRequest, res: VercelResponse) 
     maxUses?: number | null
     note?: string
   }
-  const code = normCouponCode(String(b.code || ''))
-  if (!code) {
+  const beginning = String(b.beginning || '').trim().toUpperCase()
+  if (!/^[A-Z0-9]{0,16}$/.test(beginning)) {
     return res
       .status(400)
-      .json({ ok: false, error: 'קוד לא תקין (3–32 תווים: A-Z, 0-9, מקף)' })
+      .json({ ok: false, error: 'תחילת הקוד יכולה להכיל רק אותיות באנגלית ומספרים, עד 16 תווים' })
   }
+  const code = drawCouponCode(beginning)
   const pct = Math.round(Number(b.pct) || 0)
   if (!(pct >= 1 && pct <= COUPON_MAX_PCT)) {
     return res
@@ -15985,6 +16049,7 @@ async function handleAdminCreateCoupon(req: VercelRequest, res: VercelResponse) 
   const duration = b.duration === 'first' ? 'first' : 'forever'
   const doc: CouponDoc = {
     code,
+    random: true,
     pct,
     plans,
     duration,
@@ -16001,12 +16066,8 @@ async function handleAdminCreateCoupon(req: VercelRequest, res: VercelResponse) 
     note: String(b.note || '').slice(0, 200),
     createdAt: new Date().toISOString(),
   }
-  const ref = getDb().collection('coupons').doc(code)
-  if ((await ref.get()).exists) {
-    return res.status(400).json({ ok: false, error: 'קוד כזה כבר קיים' })
-  }
-  await ref.set(doc)
-  return res.status(200).json({ ok: true })
+  await getDb().collection('coupons').doc(code).create(doc)
+  return res.status(200).json({ ok: true, code })
 }
 
 async function handleAdminSetCouponActive(
@@ -16035,8 +16096,10 @@ async function handleAdminDeleteCoupon(req: VercelRequest, res: VercelResponse) 
   if (!code) return res.status(400).json({ ok: false, error: 'קוד לא תקין' })
   const ref = getDb().collection('coupons').doc(code)
   // best-effort purge of the uses subcollection (bounded)
-  const uses = await ref.collection('uses').limit(500).get()
-  for (const d of uses.docs) await d.ref.delete()
+  for (const part of ['uses', 'holds']) {
+    const docs = await ref.collection(part).limit(500).get()
+    for (const d of docs.docs) await d.ref.delete()
+  }
   await ref.delete()
   return res.status(200).json({ ok: true })
 }

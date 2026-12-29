@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import {
   ArrowRight,
@@ -1985,11 +1985,9 @@ function SubscriptionFlow({
   const payme = usePayme()
 
   // Per-tier price (Basic/Ultra, or Pro once its per-tier price is set) —
-  // when present it drives the whole display, and the legacy sale/coupon UI
-  // (which is Pro-single-product only) is suppressed. The charge itself is
-  // priced per-tier server-side regardless.
+  // it drives the whole display. The charge itself is priced per-tier
+  // server-side regardless.
   const perTierPrice = typeof tierPrice === 'number' && tierPrice > 0 ? tierPrice : null
-  const isPerTier = perTierPrice != null
   const planLabelText = tierLabel ?? 'Pro'
   // Tier price only. The caller renders this flow solely once a real tier
   // price is known, so there is no second price list to fall back to.
@@ -2048,9 +2046,10 @@ function SubscriptionFlow({
           setCouponErr(j.error || 'בדיקת הקופון נכשלה. נסו שוב')
           setCouponOk(null)
         } else if (!j.valid) {
-          setCouponErr(j.error || 'קוד לא תקין')
+          setCouponErr(j.error || 'הקוד לא התקבל')
           setCouponOk(null)
         } else {
+          setCouponInput(code)
           setCouponOk({
             code,
             pct: j.pct || 0,
@@ -2066,15 +2065,30 @@ function SubscriptionFlow({
         setCouponBusy(false)
       }
     },
-    [],
+    [tier],
   )
 
-  // Plan switch re-validates the applied coupon (a code can be valid for
-  // yearly only, and the % is applied to the OTHER plan's base price).
+  // Another plan or tier: the code is checked again (it can be for yearly
+  // only, and its price is another one). Until the answer comes the full price
+  // is shown, never the price of the other plan.
   useEffect(() => {
-    if (couponOk) void applyCoupon(couponOk.code, plan)
+    if (!couponOk) return
+    setCouponOk(null)
+    void applyCoupon(couponOk.code, plan)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan])
+  }, [plan, tier])
+
+  const withCoupon = couponOk && !couponOk.saleCheaper ? couponOk : null
+  /** Charged now, and every cycle after it. */
+  const payNow = withCoupon ? withCoupon.finalPrice : eff
+  const payLater = withCoupon ? withCoupon.recurringPrice ?? eff : eff
+  // The consent was given to a sum. A higher one (the coupon was taken off, or
+  // isn't good for the other plan) needs a new tick; a lower one doesn't.
+  const consentedTo = useRef(payLater + payNow)
+  useEffect(() => {
+    if (payLater + payNow > consentedTo.current) setAutoRenewAccepted(false)
+    consentedTo.current = payLater + payNow
+  }, [payNow, payLater, setAutoRenewAccepted])
 
   // Email + checkbox readiness controls whether the PayPal Buttons
   // are usable. We don't render disabled buttons (PayPal Smart
@@ -2202,15 +2216,6 @@ function SubscriptionFlow({
     // in practice, but cheap to handle correctly).
   }, [sdkReady, canPay, plan, setError, purchaseContext])
 
-  // What the consent states: the recurring amount, plus the first-period
-  // price when a first-period coupon applies.
-  const consentAmount =
-    couponOk && !couponOk.saleCheaper
-      ? couponOk.duration === 'first'
-        ? couponOk.recurringPrice ?? eff
-        : couponOk.finalPrice
-      : eff
-
   return (
     <form onSubmit={(e) => e.preventDefault()} className="card co-st">
       {/* Order summary — ties the payment box to the tier the buyer picked,
@@ -2236,22 +2241,119 @@ function SubscriptionFlow({
             </a>
           </>
         }
-        amount={eff}
+        amount={payNow}
+        was={payNow < eff ? eff : undefined}
+        onlyFirst={payLater !== payNow ? (plan === 'monthly' ? 'לחודש הראשון' : 'לשנה הראשונה') : undefined}
         sym={sym}
         cycleWord={cycleLabel}
         yearly={plan === 'yearly'}
         rows={[
-          ['לתשלום עכשיו', <Amt n={eff} sym={sym} />],
+          ...(withCoupon
+            ? ([
+                [
+                  <>
+                    קופון {withCoupon.pct}%
+                    {withCoupon.duration === 'first' &&
+                      (plan === 'monthly' ? ' לחודש הראשון' : ' לשנה הראשונה')}
+                  </>,
+                  <Amt n={payNow - eff} sym={sym} />,
+                ],
+              ] as [ReactNode, ReactNode][])
+            : []),
+          ['לתשלום עכשיו', <Amt n={payNow} sym={sym} />],
           [
-            'מתחדש אוטומטית',
+            payLater !== payNow
+              ? plan === 'monthly'
+                ? 'מהחודש השני'
+                : 'מהשנה השנייה'
+              : 'מתחדש אוטומטית',
             <>
-              <Amt n={eff} sym={sym} /> / {cycleLabel}
+              <Amt n={payLater} sym={sym} /> / {cycleLabel}
             </>,
           ],
         ]}
       />
+
+      {/* Only the CODE travels to the server; whether it's good and what is
+          charged are decided there, and there again at the payment. */}
+      <div className="coupon">
+        {withCoupon ? (
+          <p className="coupon-on" role="status">
+            <CircleCheck className="ic" aria-hidden />
+            <span>
+              הקופון <bdi dir="ltr">{withCoupon.code}</bdi> הופעל
+            </span>
+            <button
+              type="button"
+              className="tlink"
+              onClick={() => {
+                setCouponOk(null)
+                setCouponInput('')
+                setCouponOpen(false)
+              }}
+            >
+              הסרה
+            </button>
+          </p>
+        ) : !couponOpen ? (
+          <button type="button" className="tlink" onClick={() => setCouponOpen(true)}>
+            יש לי קוד קופון
+          </button>
+        ) : (
+          <>
+            <label htmlFor={`${fieldId}-coupon`}>קוד קופון</label>
+            <div className="coupon-row">
+              <input
+                id={`${fieldId}-coupon`}
+                autoFocus
+                value={couponInput}
+                onChange={(e) => {
+                  setCouponInput(e.target.value)
+                  setCouponErr(null)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    if (!couponBusy) void applyCoupon(couponInput, plan)
+                  }
+                }}
+                maxLength={60}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                dir="ltr"
+                className="input coupon-in"
+                aria-invalid={!!couponErr}
+                aria-describedby={`${fieldId}-coupon-m`}
+              />
+              <button
+                type="button"
+                className="btn btn-s"
+                disabled={couponBusy || !couponInput.trim()}
+                onClick={() => void applyCoupon(couponInput, plan)}
+              >
+                {couponBusy ? 'בודק…' : 'הפעלה'}
+              </button>
+            </div>
+            <p id={`${fieldId}-coupon-m`} className="coupon-err" role="status">
+              {couponErr ??
+                (couponOk?.saleCheaper
+                  ? 'המחיר במבצע כבר זול יותר מהקופון, אז הקופון לא נוצל ואפשר להשתמש בו בהמשך.'
+                  : null)}
+            </p>
+          </>
+        )}
+      </div>
+
       <p className="fine">
-        החיוב הראשון עכשיו, ואז <Amt n={eff} sym={sym} /> כל {cycleLabel} עד לביטול.
+        {payLater !== payNow ? (
+          <>
+            עכשיו משלמים <Amt n={payNow} sym={sym} />, ואז
+          </>
+        ) : (
+          'החיוב הראשון עכשיו, ואז'
+        )}{' '}
+        <Amt n={payLater} sym={sym} /> כל {cycleLabel} עד לביטול.
         <span className="vat"> המחירים כוללים מע״מ.</span> שדרוג מסלול נכנס לתוקף מיד
         (משלמים רק את ההפרש); הורדת מסלול נכנסת לתוקף בסוף התקופה ששולמה — עד אז נשארים
         במסלול הנוכחי.
@@ -2297,86 +2399,6 @@ function SubscriptionFlow({
         )}
       </div>
 
-      {/* Coupon — only the CODE travels to the server; price + validity
-          are decided there. Hidden on the per-tier path (coupon price
-          preview is Pro-single-product only for now), which today is
-          always. */}
-      <div className="coupon" hidden={isPerTier}>
-        {!couponOpen && !couponOk ? (
-          <button type="button" className="tlink" onClick={() => setCouponOpen(true)}>
-            יש לי קוד קופון
-          </button>
-        ) : (
-          <div className="stack">
-            {!couponOk && (
-              <div className="row">
-                <input
-                  value={couponInput}
-                  onChange={(e) => setCouponInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      void applyCoupon(couponInput, plan)
-                    }
-                  }}
-                  placeholder="קוד קופון"
-                  aria-label="קוד קופון"
-                  dir="ltr"
-                  className="input coupon-in"
-                />
-                <button
-                  type="button"
-                  className="btn btn-s btn-sm"
-                  disabled={couponBusy || !couponInput.trim()}
-                  onClick={() => void applyCoupon(couponInput, plan)}
-                >
-                  {couponBusy ? 'בודק…' : 'החלה'}
-                </button>
-              </div>
-            )}
-            {couponOk && !couponOk.saleCheaper && (
-              <div className="note ok">
-                <span>
-                  קופון {couponOk.pct}% הופעל:{' '}
-                  {couponOk.duration === 'first' ? (
-                    <>
-                      <Amt n={couponOk.finalPrice} sym={sym} /> ל{cycleLabel} הראשון, אחר
-                      כך <Amt n={couponOk.recurringPrice ?? eff} sym={sym} /> ל{cycleLabel}
-                    </>
-                  ) : (
-                    <>
-                      <Amt n={couponOk.finalPrice} sym={sym} /> ל{cycleLabel}
-                    </>
-                  )}
-                </span>
-                <button
-                  type="button"
-                  className="dlg-x"
-                  onClick={() => {
-                    setCouponOk(null)
-                    setCouponInput('')
-                    setCouponOpen(false)
-                  }}
-                  title="הסרת הקופון"
-                  aria-label="הסרת הקופון"
-                >
-                  ×
-                </button>
-              </div>
-            )}
-            {couponOk && couponOk.saleCheaper && (
-              <div className="note">
-                <span>
-                  המבצע הנוכחי זול יותר מהקופון. המחיר נשאר <Amt n={eff} sym={sym} />.
-                  הקופון לא ינוצל.
-                </span>
-              </div>
-            )}
-            {couponErr && <p className="coupon-err">{couponErr}</p>}
-          </div>
-        )}
-      </div>
-
       {/* Separate explicit auto-renew consent. Israeli consumer-protection
           law (sec. 13ג) requires the auto-renew terms disclosed up-front:
           the checkbox text states amount + cycle, and "לתנאי המנוי" opens
@@ -2384,13 +2406,13 @@ function SubscriptionFlow({
       <RenewConsent
         checked={autoRenewAccepted}
         onChange={setAutoRenewAccepted}
-        amount={<Amt n={consentAmount} sym={sym} />}
+        amount={<Amt n={payLater} sym={sym} />}
         cycleWord={cycleLabel}
         extra={
-          couponOk && !couponOk.saleCheaper && couponOk.duration === 'first' ? (
+          payLater !== payNow ? (
             <>
               {' '}
-              (<Amt n={couponOk.finalPrice} sym={sym} /> ל{cycleLabel} הראשון)
+              (<Amt n={payNow} sym={sym} /> {plan === 'monthly' ? 'לחודש הראשון' : 'לשנה הראשונה'})
             </>
           ) : null
         }
@@ -2418,8 +2440,8 @@ function SubscriptionFlow({
             <CardForm
               payme={payme}
               email={trimmedEmail}
-              payNow={couponOk && !couponOk.saleCheaper ? couponOk.finalPrice : eff}
-              recurring={consentAmount}
+              payNow={payNow}
+              recurring={payLater}
               sym={sym}
               cycleWord={cycleLabel}
               request={() => ({
@@ -2439,7 +2461,7 @@ function SubscriptionFlow({
             />
           )
         }
-        amount={eff}
+        amount={payLater}
         sym={sym}
         cycleWord={cycleLabel}
       />
@@ -2464,7 +2486,13 @@ function SubscriptionFlow({
             </>
           ) : (
             <>
-              <Amt n={eff} sym={sym} /> לכל {cycleLabel}
+              <Amt n={payLater} sym={sym} /> לכל {cycleLabel}
+              {payLater !== payNow && (
+                <>
+                  , ו<Amt n={payNow} sym={sym} />{' '}
+                  {plan === 'monthly' ? 'לחודש הראשון' : 'לשנה הראשונה'}
+                </>
+              )}
             </>
           )
         }
