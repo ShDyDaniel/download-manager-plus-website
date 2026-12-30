@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Marks } from '../live/Marks'
 import { useDownload } from './DownloadGate'
 import { useLiveTiers } from '../../lib/liveTiers'
 import { TIER_LABEL, tierPrice, type Tier } from '../../lib/tiers'
@@ -10,6 +11,8 @@ export function Ending({ tier, children }: { tier: Tier; children?: ReactNode })
   const tiers = useLiveTiers()
   const v = tiers ? Math.round((tierPrice(tiers[tier], 'yearly').effective / 12) * 100) / 100 : 0
   return (
+    <div className="behind">
+    <Marks />
     <div className="wrap ending">
       <p>
         {children} ב־<bdi dir="ltr">{TIER_LABEL[tier]}</bdi>
@@ -26,6 +29,7 @@ export function Ending({ tier, children }: { tier: Tier; children?: ReactNode })
       <button type="button" className="btn btn-p btn-lg" onClick={() => requestDownload()}>
         הורדה חינם
       </button>
+    </div>
     </div>
   )
 }

@@ -1,7 +1,9 @@
-/* /faq (.pg-faq): the subjects stay beside the questions. */
-.fl .pg-faq .faq{display:grid;grid-template-columns:13rem minmax(0,1fr);gap:clamp(2rem,5vw,5rem);align-items:start}
-.fl .pg-faq .jump{position:sticky;top:6rem;display:grid;gap:0.125rem}
-.fl .pg-faq .jump a{padding:0.4375rem 0;color:var(--mu);text-decoration:none}
+/* /faq (.pg-faq): the subjects stay beside the questions, on the marks; the questions are one sheet. */
+.fl .pg-faq .faq{display:grid;grid-template-columns:13rem minmax(0,1fr);gap:clamp(2rem,5vw,5rem);align-items:start;padding-bottom:clamp(4rem,9vw,6.875rem)}
+.fl .pg-faq .card{padding:clamp(1.25rem,3vw,2.5rem)}
+.fl .pg-faq .card .acc details:last-child{border-bottom:0}
+.fl .pg-faq .jump{position:sticky;top:6rem;display:grid;gap:0.125rem;justify-self:start;background:var(--bg);box-shadow:0 0 1.25rem 1rem var(--bg)}
+.fl .pg-faq .jump a{padding:0.4375rem 0;color:var(--tx2);text-decoration:none}
 .fl .pg-faq .jump a:hover{color:var(--tx)}
 .fl .pg-faq .grp{scroll-margin-top:6rem}
 .fl .pg-faq .grp+.grp{margin-top:3.5rem}

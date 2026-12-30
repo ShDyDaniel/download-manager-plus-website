@@ -15,7 +15,7 @@ export function StorageMeter({ usedBytes, limitBytes }: { usedBytes: number; lim
   const tone = high ? 'text-destructive' : med ? 'text-amber-400' : 'text-foreground'
   const barTone = high ? 'bg-destructive' : med ? 'bg-amber-400' : 'bg-primary'
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+    <div className="on-marks mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
       <Cloud className="h-3 w-3" aria-hidden />
       <span>שטח אחסון בחשבון</span>
       <span aria-hidden>·</span>

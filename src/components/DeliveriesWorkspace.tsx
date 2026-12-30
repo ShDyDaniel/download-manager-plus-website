@@ -15,6 +15,7 @@ import { cn } from '../lib/cn'
 import { SITE_ORIGIN } from '../lib/site'
 import { DeliveryComposerModal } from './workspace/deliveries/DeliveryComposerModal'
 import '../styles/app-ui.css'
+import { Marks } from './live/Marks'
 import { StorageMeter } from './workspace/StorageMeter'
 
 /**
@@ -109,7 +110,8 @@ export function DeliveriesWorkspace() {
             <div dir="rtl" className="flex flex-col">
         {/* Header + list (matches the revisions tab exactly: centered
             max-w-4xl with py-8/md:py-10 top breathing room). */}
-        <div className="flex-1">
+        <div className="behind long flex-1">
+          <Marks />
           <div className="w-full px-[var(--edge)] pb-10 pt-6 md:pt-12">
             {/* Header — title on the right (RTL start), primary CTA on
                 the left. Same layout + sizing as the revisions tab. */}
@@ -139,7 +141,7 @@ export function DeliveriesWorkspace() {
                 />
               </div>
             ) : deliveries.length === 0 ? (
-              <div className="py-10">
+              <div className="rounded-xl bg-card px-7 py-10">
                 <h2 className="mb-2 text-xl font-semibold text-foreground">
                   אין עדיין מסירות
                 </h2>

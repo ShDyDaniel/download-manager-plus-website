@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
+import { Marks } from '../components/live/Marks'
 import { AnnotationCanvas } from '../components/AnnotationCanvas'
 import { ReviewVideoControls } from '../components/ReviewVideoControls'
 import { renderNoteText, HighlightTextarea, FormatHint } from '../lib/noteFormat'
@@ -638,7 +639,7 @@ export function ReviewPage() {
     )
 
   return (
-    <ReviewShell viewerEmail={state.viewerEmail} token={token}>
+    <ReviewShell plain viewerEmail={state.viewerEmail} token={token}>
       <ReadyOrOnboarding
         token={token}
         project={state.project}
@@ -682,7 +683,7 @@ function RoundPickerScreen({
   if (sorted.length === 0) {
     return (
       <CenterCard>
-        <div className="text-center">
+        <div className="rounded-xl bg-bg-elevated p-7">
           <h1 className="text-lg font-medium text-white">אין סבבים זמינים</h1>
           <p className="mt-2 text-sm text-white/60">
             כרגע אין סבבי תיקונים פעילים בפרויקט הזה. צרו קשר עם העורך.
@@ -1093,8 +1094,11 @@ function ReviewShell({
   children,
   viewerEmail,
   token,
+  plain,
 }: {
   children: React.ReactNode
+  /** There is a film to look at: nothing goes behind it. */
+  plain?: boolean
   viewerEmail?: string
   /** The /review/:token path param — needed so the header's
    *  logout button knows which (email, password, owner-session)
@@ -1106,7 +1110,10 @@ function ReviewShell({
   return (
     <div className="flex min-h-screen flex-col bg-bg text-fg" dir="rtl">
       <ReviewHeader viewerEmail={viewerEmail} token={token} />
-      <main className="flex-1">{children}</main>
+      <main className={plain ? 'flex-1' : 'behind flex-1'}>
+        {!plain && <Marks />}
+        {children}
+      </main>
       <ReviewFooter />
     </div>
   )

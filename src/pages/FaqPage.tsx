@@ -1,6 +1,7 @@
 import '../styles/pages/faq.css'
 import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Marks } from '../components/live/Marks'
 import { FlPage } from '../components/site/FlPage'
 import { FAQ_ITEMS } from '../components/FAQ'
 
@@ -60,6 +61,7 @@ export default function FaqPage() {
   const groups = groupsWithAll()
   return (
     <FlPage name="faq" title="שאלות נפוצות">
+      <Marks />
       <div className="wrap">
         <header className="phero">
           <h1 className="display">שאלות נפוצות</h1>
@@ -72,7 +74,7 @@ export default function FaqPage() {
               </a>
             ))}
           </nav>
-          <div>
+          <div className="card">
             {groups.map((g) => (
               <section key={g.id} className="grp" id={g.id} aria-labelledby={`${g.id}-h`}>
                 <h2 id={`${g.id}-h`}>{g.title}</h2>

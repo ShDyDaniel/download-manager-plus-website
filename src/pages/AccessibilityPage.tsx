@@ -2,6 +2,7 @@ import '../styles/pages/accessibility.css'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Accessibility } from 'lucide-react'
+import { Marks } from '../components/live/Marks'
 import { FlPage } from '../components/site/FlPage'
 import {
   BUILTIN_A11Y_SECTIONS,
@@ -31,12 +32,14 @@ export default function AccessibilityPage() {
 
   return (
     <FlPage name="accessibility" title="הצהרת נגישות">
+      <Marks />
       <div className="narrow ldoc">
         <header className="phero dhead">
           <h1 className="display">הצהרת נגישות</h1>
           <p className="meta">{updated && <>הצהרת הנגישות עודכנה לאחרונה {updated}.</>}</p>
         </header>
 
+        <div className="ground soft">
         <div className="note info fabnote">
           <span className="fabi">
             <Accessibility className="ic" aria-hidden />
@@ -100,6 +103,7 @@ export default function AccessibilityPage() {
             </Link>
           </div>
         </footer>
+        </div>
       </div>
     </FlPage>
   )

@@ -34,6 +34,7 @@ const MAX_UPLOAD_BYTES = Number.POSITIVE_INFINITY
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import '../styles/app-ui.css'
+import { Marks } from './live/Marks'
 import { VoiceNotePlayer } from './workspace/revisions/VoiceNotePlayer'
 import { renderNoteText } from '../lib/noteFormat'
 import {
@@ -728,7 +729,7 @@ function ConnectedWorkspace({
   let listBody: React.ReactNode
   if (error) {
     listBody = (
-      <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 text-center text-xs text-destructive">
+      <div className="rounded-xl border border-destructive/30 bg-card p-5 text-center text-xs text-destructive">
         <div>{error}</div>
         <button
           type="button"
@@ -748,7 +749,7 @@ function ConnectedWorkspace({
     )
   } else if (isEmpty) {
     listBody = (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-white/5 bg-white/[0.02] px-6 py-14 text-center">
+      <div className="flex flex-col items-center justify-center rounded-xl bg-card px-6 py-14 text-center">
         <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <MessageSquare className="h-6 w-6" strokeWidth={1.8} />
         </div>
@@ -840,6 +841,8 @@ function ConnectedWorkspace({
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           >
+            <div className="behind long">
+            <Marks />
             <div className="w-full px-[var(--edge)] pb-10 pt-6 md:pt-12">
               {/* Header — title on the right (RTL start), primary CTA
                   on the left. The storage usage sits as one slim line
@@ -868,6 +871,7 @@ function ConnectedWorkspace({
               </header>
 
               {listBody}
+            </div>
             </div>
           </motion.div>
         )}
@@ -1808,7 +1812,7 @@ function StorageMeter({
 
   if (backend === 'drive' && drive) {
     return (
-      <div className="mt-2">
+      <div className="on-marks mt-2">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <HardDrive className="h-3 w-3" aria-hidden />
           <span>Google Drive</span>
@@ -1863,7 +1867,7 @@ function StorageMeter({
     const high = pct >= 95
     const med = pct >= 80
     return (
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+      <div className="on-marks mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <Cloud className="h-3 w-3" aria-hidden />
         <span>שטח אחסון בחשבון</span>
         <span aria-hidden>·</span>

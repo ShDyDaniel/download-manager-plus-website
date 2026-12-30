@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { makeZip, predictLength } from 'client-zip'
 import { SITE_ORIGIN } from '../lib/site'
+import { Marks } from '../components/live/Marks'
 
 /**
  * Public client-delivery page.
@@ -156,7 +157,10 @@ export function DeliveryPage() {
   return (
     <div dir="rtl" className="flex min-h-dvh flex-col bg-background text-foreground">
       <BrandBar />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 md:py-16">
+      {/* Until there is a film to look at, the page is a few words: the marks go behind them. */}
+      <div className="behind flex-1">
+      {state.kind !== 'ready' && <Marks />}
+      <main className="mx-auto w-full max-w-6xl px-5 py-10 md:py-16">
         {state.kind === 'loading' && (
           <Centered>
             <Loader2 className="h-7 w-7 animate-spin text-primary" />
@@ -180,7 +184,7 @@ export function DeliveryPage() {
         )}
 
         {state.kind === 'password' && (
-          <div className="mx-auto mt-[12vh] w-full max-w-sm">
+          <div className="mx-auto mt-[12vh] w-full max-w-md rounded-xl bg-card p-7">
             <h1 className="text-3xl">{state.title || 'מסירה מוגנת בסיסמה'}</h1>
             <p className="mb-6 mt-2 text-base text-fg-secondary">הקובץ מוגן בסיסמה. הזינו את זו שקיבלתם.</p>
             <form onSubmit={submitPassword} className="space-y-3">
@@ -209,6 +213,7 @@ export function DeliveryPage() {
 
         {state.kind === 'ready' && <DeliveryReady data={state.data} />}
       </main>
+      </div>
       <BrandFooter />
     </div>
   )
@@ -553,7 +558,7 @@ function Notice({
   body: string
 }) {
   return (
-    <div className="mx-auto mt-[12vh] w-full max-w-md">
+    <div className="mx-auto mt-[12vh] w-full max-w-md rounded-xl bg-card p-7">
       <div className="mb-3">{icon}</div>
       <h1 className="text-3xl">{title}</h1>
       <p className="mt-2 text-base text-fg-secondary">{body}</p>

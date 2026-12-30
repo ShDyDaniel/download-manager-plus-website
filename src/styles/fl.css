@@ -341,10 +341,32 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
    page gets no layer of its own, so its windows open over the header */
 .fl .page:has(>.marks){overflow-x:clip;padding-bottom:0}
 .fl .page>.marks{position:sticky;top:4rem;height:calc(100svh + 4rem);margin-bottom:calc(-100svh - 4rem)}
-.fl .page>.marks~.wrap{position:relative}
+.fl .page>.marks~:is(.wrap,.narrow){position:relative}
 .fl:has(.page>.marks) .site-f{position:relative;margin-top:0;background:var(--bg)}
 /* what is read there stands on the page's own grey, and the marks are seen at its sides */
 .fl .ground{margin-inline:-6rem;padding-inline:6rem;background:linear-gradient(90deg,transparent,var(--bg) 6rem,var(--bg) calc(100% - 6rem),transparent)}
+/* `soft`: the grey comes in from above as well, under a title that stands over the marks */
+.fl .ground.soft{position:relative;isolation:isolate;background:none;padding-bottom:clamp(4rem,9vw,6.875rem)}
+.fl .ground.soft::before{content:"";position:absolute;inset:-2rem 0 0;z-index:-1;background:var(--bg);-webkit-mask-image:linear-gradient(90deg,transparent,#000 6rem,#000 calc(100% - 6rem),transparent),linear-gradient(transparent,#000 4rem);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 6rem,#000 calc(100% - 6rem),transparent),linear-gradient(transparent,#000 4rem);mask-composite:intersect}
+/* the marks behind one part of a page (the end of a tool's page, a list, a link's few words),
+   also where there is no .fl around (the client's pages) */
+.behind{position:relative}
+.behind:not(.long){isolation:isolate}
+.behind>.marks{-webkit-mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%);mask-image:linear-gradient(90deg,#000 6%,rgba(0,0,0,.45) 34%,rgba(0,0,0,.45) 66%,#000 94%)}
+.behind:not(.long)>.marks{position:absolute;inset:0;z-index:-1}
+.behind>.marks canvas{display:block;width:100%;height:100%}
+/* the words of the ending stand on the right, so there the marks are hardly there; and they come
+   in from nothing under what was read before */
+.behind:has(>.ending)>.marks{-webkit-mask-image:linear-gradient(90deg,#000 20%,rgba(0,0,0,.25) 55%),linear-gradient(transparent 1rem,#000 7rem);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,#000 20%,rgba(0,0,0,.25) 55%),linear-gradient(transparent 1rem,#000 7rem);mask-composite:intersect}
+@media (max-width:1000px){.behind:has(>.ending)>.marks{-webkit-mask-image:linear-gradient(transparent 1rem,#000 6rem);mask-image:linear-gradient(transparent 1rem,#000 6rem);opacity:.3}}
+/* a list may be long: the marks stay in the window while it goes over them */
+.behind.long{min-height:min(46rem,calc(100svh - 4rem));overflow-x:clip}
+.behind.long>.marks{position:sticky;top:4rem;height:calc(100svh - 4rem);margin-bottom:calc(-100svh + 4rem)}
+.behind.long>.marks~*{position:relative}
+/* a line of small words there has the page's grey around it */
+.behind .on-marks{width:fit-content;max-width:100%;background:#1f1f22;box-shadow:0 0 0.75rem 0.5rem #1f1f22}
+.fl:has(.behind.long) .site-f{position:relative;margin-top:0;background:var(--bg)}
+.fl .page:has(.behind.long){padding-bottom:0}
 /* a part of a real screen of the app */
 .fl .part{position:relative;aspect-ratio:var(--shape);overflow:hidden;border-radius:0.625rem;background:var(--bg);box-shadow:0 0 0 0.0625rem #3f3f45}
 .fl .part img{position:absolute;left:var(--left);top:var(--top);width:var(--wide);max-width:none}
@@ -389,4 +411,4 @@ html.a11y-contrast .fl{--tx:#fff;--tx2:#f4f4f6;--mu:#dadadb;--mu2:#c5c5c6;--ln:#
 @media (max-width:1000px){.fl .ending{padding-block:3.5rem}
 .fl .ending p{margin-bottom:1rem}
 }
-.fl .page:has(>.ending){padding-bottom:0}
+.fl .page:has(>.behind>.ending){padding-bottom:0}

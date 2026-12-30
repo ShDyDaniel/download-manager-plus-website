@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ChevronUp } from 'lucide-react'
+import { Marks } from './live/Marks'
 import { FlPage } from './site/FlPage'
 import { useLegalDoc, type LegalKind } from './LegalModals'
 import { layoutLegalDoc } from './legalText'
@@ -65,6 +66,7 @@ export function LegalDocPage({
 
   return (
     <FlPage name={kind} title={pageTitle}>
+      <Marks />
       <div className="narrow ldoc" id={`${prefix}-top`}>
         <header className="phero dhead">
           <h1 className="display">{heading}</h1>
@@ -78,6 +80,7 @@ export function LegalDocPage({
           </p>
         </header>
 
+        <div className="ground soft">
         {state.kind === 'loading' && <LegalLoading />}
 
         {state.kind === 'error' && <LegalError message={state.message} onRetry={retry} />}
@@ -110,6 +113,7 @@ export function LegalDocPage({
             ))}
           </div>
         </footer>
+        </div>
       </div>
     </FlPage>
   )

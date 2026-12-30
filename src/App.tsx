@@ -72,6 +72,7 @@ const SupportPage = lazy(() => import('./pages/SupportPage'))
 const AdminSupportSessionPage = lazy(() => import('./pages/AdminSupportSessionPage'))
 const TrialActivatePage = lazy(() => import('./pages/TrialActivatePage'))
 const InstallPage = lazy(() => import('./pages/InstallPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 // AdminPage also pulls in Firebase Auth (signInWithEmailAndPassword),
 // so keeping it lazy keeps that weight off every non-admin visitor.
 const AdminPage = lazy(() => import('./pages/AdminPage'))
@@ -247,6 +248,7 @@ function AnimatedRoutes() {
         {/* Admin panel — 2FA-gated web twin of the desktop panel. */}
         <Route path="/admin/support/:code" element={<AdminSupportSessionPage />} />
         <Route path="/admin" element={<AdminPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       </Suspense>
     )
@@ -312,6 +314,7 @@ function AnimatedRoutes() {
             path="/manage"
             element={<Navigate to="/account" replace />}
           />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
         </Suspense>
       </motion.div>
