@@ -10610,12 +10610,18 @@ async function handleHistorySync(req: VercelRequest, res: VercelResponse) {
 
   const local = new Set<string>()
   const upload: Array<{ id: string; url: string }> = []
+  /** What this computer still holds and was deleted on another one. */
+  const gone: string[] = []
   for (const m of (b.entries || []).slice(0, HISTORY_MAX_ENTRIES)) {
     const id = safeHistoryId(m?.id)
     if (!id) continue
     local.add(id)
-    // A run deleted elsewhere stays deleted — don't let this machine revive it.
-    if (tombs[id]) continue
+    // A run deleted elsewhere stays deleted — don't let this machine revive it. The app
+    // promises "from all your computers", so it is told to delete its copy.
+    if (tombs[id]) {
+      gone.push(id)
+      continue
+    }
     const at = Number(m.updatedAt) || Number(m.createdAt) || now
     // Already older than the TTL — uploading it would only have it swept on
     // the next pass. It simply stays local, which is the intended end state.
@@ -10670,6 +10676,7 @@ async function handleHistorySync(req: VercelRequest, res: VercelResponse) {
     index: Object.values(entries),
     upload,
     download,
+    gone,
     ttlDays: Math.round(HISTORY_TTL_MS / 86_400_000),
     maxBytes: HISTORY_MAX_BYTES,
   })

@@ -2,6 +2,7 @@
 // refused, and that quota is given back only for runs, and not without end.
 import { test, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
+Object.assign(process.env, { R2_ACCOUNT_ID: 'a'.repeat(32), R2_ACCESS_KEY_ID: 'k', R2_SECRET_ACCESS_KEY: 's', R2_BUCKET: 'media' })
 const w = await import('./world.ts')
 const { db } = w
 const revisions = (await import('../../api/revisions.ts')).default as unknown as (req: object, res: object) => Promise<unknown>
@@ -89,4 +90,19 @@ test('a settled reservation cannot be settled again', async () => {
   await ask('transcription-quota-settle', { grantId: g.json.grantId, actualSec: 200 })
   await ask('transcription-quota-settle', { grantId: g.json.grantId, actualSec: 0 })
   assert.equal((await ask('transcription-quota-grant', { requestedSec: 300 })).json.allowedSec, 100)
+})
+
+test('a transcription deleted on one computer: gone from the account, and the other computer is told', async () => {
+  const run = { id: 'run1', createdAt: Date.now(), updatedAt: Date.now(), name: 'x' }
+  const first = await ask('history-sync', { entries: [run] })
+  assert.equal(first.status, 200, JSON.stringify(first.json))
+  assert.equal((first.json.upload as { id: string }[])[0].id, 'run1')
+  assert.equal((await ask('history-sync', { entries: [run], confirmed: ['run1'] })).json.ok, true)
+  // Another computer: it is offered.
+  assert.equal((((await ask('history-sync', { entries: [] })).json.download as { id: string }[])[0]).id, 'run1')
+  const del = await ask('history-sync', { entries: [], deleted: ['run1'] })
+  assert.deepEqual([del.json.index, del.json.download, del.json.gone], [[], [], []])
+  // The other one still holds it: told to delete, and can't bring it back.
+  const other = await ask('history-sync', { entries: [run] })
+  assert.deepEqual([other.json.gone, other.json.upload, other.json.index], [['run1'], [], []])
 })
