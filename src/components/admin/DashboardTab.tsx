@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { getAdminIdToken, adminApi } from '../../lib/adminApi'
 import { cachedCall, peekCall } from '../../lib/adminCache'
+import { whileSeen } from '../../lib/whileSeen'
 import { ProtectionCard } from './SettingsTab'
 
 interface AdminUsage {
@@ -822,8 +823,7 @@ function RtdbPanel({ onAuthExpired }: { onAuthExpired: () => void }) {
   }
   useEffect(() => {
     void load(true)
-    const t = window.setInterval(() => void load(), 60_000)
-    return () => window.clearInterval(t)
+    return whileSeen(() => load(), 60_000)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

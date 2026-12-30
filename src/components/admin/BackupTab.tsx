@@ -227,12 +227,14 @@ export default function BackupTab({
         } else if (typeof r.nextDueInMs === 'number') {
           setNextDueMs(r.nextDueInMs)
         }
-      } catch {
-        /* silent — background heartbeat; visible actions surface errors */
+      } catch (e) {
+        // Silent: a background heartbeat, visible actions surface errors. With the sign-in
+        // expired there is nothing to ask for any more.
+        if ((e as { code?: string })?.code === 'auth') clearInterval(id)
       }
     }
-    void tick()
     const id = setInterval(tick, 60_000)
+    void tick()
     return () => {
       cancelled = true
       clearInterval(id)

@@ -20,6 +20,7 @@ import { motion } from 'framer-motion'
 import { Portal } from '@/components/ui/Portal'
 import { adminApi } from '../../lib/adminApi'
 import { cachedAdminApi, peekAdminCache } from '../../lib/adminCache'
+import { whileSeen } from '../../lib/whileSeen'
 import { KeyDetailsModal } from './KeyDetailsModal'
 import { DevicesModal } from './DevicesModal'
 
@@ -273,21 +274,17 @@ export default function UsersTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Presence is live data: refreshed every 30 s while this tab is open.
+  // Presence is live data: refreshed every 30 s while this tab is looked at.
   // Costs one function call + a few KB of Realtime Database download — no
   // Firestore reads.
   async function loadPresence() {
-    try {
-      const r = await adminApi<{ byUid: Record<string, Presence> }>('admin-presence', {})
-      setPresence(r.byUid || {})
-    } catch {
-      // Non-fatal: rows fall back to the launch-time stamp (lastSeenAt).
-    }
+    const r = await adminApi<{ byUid: Record<string, Presence> }>('admin-presence', {})
+    setPresence(r.byUid || {})
   }
   useEffect(() => {
-    void loadPresence()
-    const t = window.setInterval(() => void loadPresence(), 30_000)
-    return () => window.clearInterval(t)
+    // Non-fatal when it fails: rows fall back to the launch-time stamp (lastSeenAt).
+    loadPresence().catch(() => undefined)
+    return whileSeen(loadPresence, 30_000)
   }, [])
   const onlineNow = presence ? Object.values(presence).filter((p) => p.online).length : 0
 
@@ -324,7 +321,7 @@ export default function UsersTab({
           onClick={() => {
             void load(true)
             void loadStorage()
-            void loadPresence()
+            loadPresence().catch(() => undefined)
           }}
           disabled={refreshing}
           className="flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-fg transition-colors hover:bg-popover disabled:opacity-60"
